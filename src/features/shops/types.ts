@@ -1,3 +1,46 @@
+const shopPermissionKeys = [
+  'orders.view',
+  'orders.view_profit',
+  'orders.create',
+  'orders.edit',
+  'orders.mark_delivered',
+  'orders.undo_delivery',
+  'orders.cancel',
+  'recipes.view',
+  'recipes.create',
+  'recipes.edit',
+  'recipes.verify',
+  'recipes.archive',
+  'receipts.view',
+  'receipts.upload',
+  'receipts.edit_draft',
+  'receipts.verify',
+  'inventory.view',
+  'inventory.adjust',
+  'payments.view',
+  'payments.record',
+  'payments.record_refund',
+  'dashboard.view_financials',
+  'settings.view',
+  'settings.edit',
+  'team.view',
+  'team.view_invitations',
+  'team.invite_member',
+  'team.invite_admin',
+  'team.cancel_member_invitation',
+  'team.cancel_admin_invitation',
+  'team.promote_member',
+  'team.demote_admin',
+  'team.remove_member',
+  'team.remove_admin',
+] as const;
+
+export type ShopPermission = (typeof shopPermissionKeys)[number];
+
+export function isShopPermission(permission: string): permission is ShopPermission {
+  return shopPermissionKeys.some((key) => key === permission);
+}
+
 export type Shop = {
   id: string;
   name: string;
@@ -19,4 +62,5 @@ export type ShopMembership = {
   shopId: string;
   role: 'owner' | 'admin' | 'member';
   shops: Shop;
+  permissions?: readonly ShopPermission[];
 };

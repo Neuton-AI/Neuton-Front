@@ -6,6 +6,7 @@ import { buildShop } from '@/test/factories/shops.factory';
 import { apiPath } from '@/test/mocks/handlers/context';
 import { server } from '@/test/mocks/server';
 import { renderHookWithProviders } from '@/test/render';
+import type { ShopPermission } from '@/features/shops/types';
 
 const user = { id: 'u1', email: 'neuton@example.test', fullName: 'Test User', avatarUrl: null };
 const credentials = { email: user.email, password: 'a long test password' };
@@ -74,6 +75,44 @@ it('preserves an established session when a background session refresh is unavai
   await act(() => auth.restoreSession());
   expect(result.current.sessionId).toBe(session.id);
   expect(result.current.unavailable).toBe(false);
+});
+
+it('reads grants from the selected membership and denies unavailable permissions', async () => {
+  const memberShop = buildShop({ id: 'member-shop' });
+  const legacyShop = buildShop({ id: 'legacy-shop' });
+  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, memberships: [
+    { shop, role: 'owner', permissions: ['orders.view_profit', 'orders.unapproved'] },
+    { shop: memberShop, role: 'member', permissions: ['payments.record'] },
+    { shop: legacyShop, role: 'owner' },
+  ] })));
+  const auth = await import('./auth');
+  const { requestScopeSignal } = await import('@/lib/api');
+  const { result } = renderHookWithProviders(() => auth.useShopMemberships(user.id));
+  expect(result.current.loading).toBe(true);
+  expect(result.current.hasPermission('orders.view_profit')).toBe(false);
+
+  await waitFor(() => expect(result.current.activeShopId).toBe(shop.id));
+  expect(result.current.hasPermission('orders.view_profit')).toBe(true);
+  expect(result.current.hasPermission('orders.unapproved' as ShopPermission)).toBe(false);
+  const previousScope = requestScopeSignal(user.id, shop.id);
+
+  const persist = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+    throw new DOMException('Storage unavailable', 'SecurityError');
+  });
+  try {
+    act(() => result.current.setActiveShopId(memberShop.id));
+  } finally {
+    persist.mockRestore();
+  }
+  expect(previousScope?.aborted).toBe(true);
+  expect(result.current.activeShopId).toBe(memberShop.id);
+  expect(result.current.hasPermission('orders.view_profit')).toBe(false);
+  expect(result.current.hasPermission('payments.record')).toBe(true);
+
+  act(() => result.current.setActiveShopId(legacyShop.id));
+  expect(result.current.activeShopId).toBe(legacyShop.id);
+  expect(result.current.hasPermission('orders.view_profit')).toBe(false);
+  expect(result.current.hasPermission('payments.record')).toBe(false);
 });
 
 it('switches away from a removed shop and clears its local data on foreground refresh', async () => {

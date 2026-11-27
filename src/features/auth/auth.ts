@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import type { ShopMembership } from '@/features/shops/types';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { isShopPermission, type ShopMembership, type ShopPermission } from '@/features/shops/types';
 import { dropUnlistedShopPartitions, logoutCleanup } from '@/features/sync/store';
 import { ApiError, apiFetch, requestScopeSignal, resetCsrf, setRequestSession, setRequestShop } from '@/lib/api';
 import type { GooglePurpose } from './google-return';
@@ -15,7 +15,7 @@ export type SessionMetadata = {
 export type DeviceSession = SessionMetadata & { deviceLabel: string | null; createdAt: string; current: boolean };
 type Session = {
   user: { id: string; email: string; fullName: string | null; avatarUrl: string | null };
-  memberships: { shop: ShopMembership['shops']; role: ShopMembership['role'] }[];
+  memberships: (Pick<ShopMembership, 'role' | 'permissions'> & { shop: ShopMembership['shops'] })[];
   session: SessionMetadata;
   hasPassword?: boolean;
   googleLinked?: boolean;
@@ -27,6 +27,7 @@ type AuthSnapshot = {
 };
 
 const activeShopKey = 'neuton.activeShopId';
+let selectedShopId = readStoredActiveShopId();
 const listeners = new Set<() => void>();
 const emptyMemberships: ShopMembership[] = [];
 const channel = typeof window.BroadcastChannel === 'function' ? new BroadcastChannel('neuton-session') : null;
@@ -48,17 +49,22 @@ function notify() {
   for (const listener of listeners) listener();
 }
 
-function readActiveShopId() {
+function readStoredActiveShopId() {
   try { return localStorage.getItem(activeShopKey); } catch { return null; }
+}
+
+function readActiveShopId() {
+  return selectedShopId;
 }
 
 function storeActiveShopId(id: string | null) {
   setRequestShop(id);
-  if (id === readActiveShopId()) return;
+  if (id === selectedShopId) return;
+  selectedShopId = id;
   try {
     if (id) localStorage.setItem(activeShopKey, id);
     else localStorage.removeItem(activeShopKey);
-  } catch { /* The API scope still changes when storage is unavailable. */ }
+  } catch { /* The current tab still tracks its shop when storage is unavailable. */ }
   notify();
 }
 
@@ -375,12 +381,17 @@ export function useShopMemberships(userId: string | undefined) {
   const selected = useSyncExternalStore(subscribe, readActiveShopId);
   const memberships = useMemo(() => {
     if (!session || user?.id !== userId) return emptyMemberships;
-    return session.memberships.map(({ shop, role }) => ({ shopId: shop.id, shops: shop, role }));
+    return session.memberships.map(({ shop, role, permissions }) => ({ shopId: shop.id, shops: shop, role, permissions }));
   }, [session, user?.id, userId]);
-  const fallbackId = memberships[0]?.shopId ?? null;
-  const activeShopId = memberships.some((row) => row.shopId === selected) ? selected : fallbackId;
+  const selectedMembership = memberships.find((row) => row.shopId === selected);
+  const fallbackId = memberships.at(0)?.shopId ?? null;
+  const activeShopId = selectedMembership?.shopId ?? fallbackId;
+  const permissions = selectedMembership?.permissions;
+  const hasPermission = useCallback((permission: ShopPermission) => (
+    !loading && isShopPermission(permission) && Array.isArray(permissions) && permissions.includes(permission)
+  ), [loading, permissions]);
   return {
-    memberships, activeShopId, loading, error: message ?? null,
+    memberships, activeShopId, hasPermission, loading, error: message ?? null,
     setActiveShopId: storeActiveShopId, reload: restoreSession,
   };
 }
