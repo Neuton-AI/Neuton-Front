@@ -1,6 +1,6 @@
 import { resetAuth } from '@/test/auth';
 import { createTestQueryClient, renderWithRouter } from '@/test/render';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { recipesKeys } from '@/features/recipes/keys';
 import { http, HttpResponse } from 'msw';
 import { apiPath } from '@/test/mocks/handlers/context';
@@ -234,8 +234,7 @@ it('blocks all-unavailable saves and restores a reactivated selection', async ()
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(writes).not.toHaveBeenCalled();
   update([first, second]);
-  await screen.findByRole('button', { name: 'Remove one Tomato Soup' });
-  expect(screen.getByRole('button', { name: 'Remove one Tomato Soup' })).toBeEnabled();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove one Tomato Soup' })).toBeEnabled());
   expect(screen.getByLabelText('Quantity of Tomato Soup')).toHaveTextContent('1');
   expect(screen.queryByText('some items are not available')).toBeNull();
 });
