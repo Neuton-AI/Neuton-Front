@@ -516,6 +516,9 @@ it('reports an unconfirmed logout-all separately when the current session is los
   await waitFor(() => expect(result.current.user).toEqual(user));
   await act(async () => { await expect(auth.signOut(true)).rejects.toThrow(); });
   expect(result.current.message).toBe('Sign-out everywhere could not be confirmed.');
+  await act(() => auth.restoreSession());
+  expect(result.current.user).toBeNull();
+  expect(result.current.message).toBe('Sign-out everywhere could not be confirmed.');
   server.use(http.get(apiPath('/session'), () => new HttpResponse(null, { status: 401 })));
   await act(() => auth.restoreSession());
   expect(result.current.message).toBe('This browser is signed out. Sign-out everywhere could not be confirmed.');

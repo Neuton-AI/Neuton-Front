@@ -38,7 +38,7 @@ let restoring: { revision: number; result: Promise<void> } | undefined;
 let renewal: Promise<void> | undefined;
 let changingPassword = false;
 let changingSignInMethod = false;
-let signingOut = false;
+let signingOut: Promise<void> | undefined;
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 let logoutUnconfirmed: string | undefined;
 
@@ -119,9 +119,9 @@ function update(next: AuthSnapshot) {
   notify();
 }
 
-async function acceptSession(session: Session, message?: string) {
+async function acceptSession(session: Session) {
   const formerUser = snapshot.session?.user.id;
-  update({ status: 'authenticated', session, message });
+  update({ status: 'authenticated', session });
   await Promise.allSettled([
     dropUnlistedShopPartitions(session.user.id, session.memberships.map(({ shop }) => shop.id)),
     reconcileOrderCache(cacheAccess(session)),
@@ -145,8 +145,8 @@ export function restoreSession() {
   const result = (async () => {
     try {
       const session = await readSession();
-      if (started !== revision) return;
-      await acceptSession(session, logoutUnconfirmed);
+      if (started !== revision || logoutUnconfirmed) return;
+      await acceptSession(session);
     } catch (error) {
       if (started !== revision) return;
       if (error instanceof ApiError && error.status === 401) {
@@ -173,6 +173,7 @@ async function authenticate(
   body: (Credentials & { fullName?: string }) | { completionId: string; purpose?: 'link' },
   notifyOtherTabs = true,
 ) {
+  if (signingOut) await signingOut.catch(() => undefined);
   const started = ++revision;
   await apiFetch(path, { method: 'POST', body });
   if (started !== revision) return;
@@ -219,6 +220,7 @@ export async function completeGoogleSignIn(completionId: string, purpose: Google
 }
 
 export async function retryGoogleSession(purpose: GooglePurpose = 'sign_in') {
+  if (signingOut) await signingOut.catch(() => undefined);
   revision++;
   await confirmSignedInSession(purpose === 'sign_in');
 }
@@ -298,27 +300,30 @@ export async function changePassword(body: { currentPassword: string; newPasswor
   }
 }
 
-export async function signOut(everywhere = false) {
-  if (signingOut) return;
+export function signOut(everywhere = false) {
+  if (signingOut) return signingOut;
   const current = snapshot.session;
-  signingOut = true;
   logoutUnconfirmed = undefined;
   update({ status: 'anonymous', session: null });
   const started = ++revision;
   const cleanup = current ? logoutCleanup(current.user.id).catch(() => undefined) : undefined;
-  try {
-    await apiFetch(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST', sessionId: current?.session.id });
-    if (started !== revision) return;
-    channel?.postMessage('changed');
-  } catch (error) {
-    if (started !== revision) return;
-    logoutUnconfirmed = everywhere ? 'Sign-out everywhere could not be confirmed.' : 'Sign-out could not be confirmed.';
-    update({ status: 'unavailable', session: null, message: logoutUnconfirmed });
-    throw error;
-  } finally {
-    await cleanup;
-    signingOut = false;
-  }
+  const result = (async () => {
+    try {
+      await apiFetch(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST', sessionId: current?.session.id });
+      if (started !== revision) return;
+      channel?.postMessage('changed');
+    } catch (error) {
+      if (started !== revision) return;
+      logoutUnconfirmed = everywhere ? 'Sign-out everywhere could not be confirmed.' : 'Sign-out could not be confirmed.';
+      update({ status: 'unavailable', session: null, message: logoutUnconfirmed });
+      throw error;
+    } finally {
+      await cleanup;
+      signingOut = undefined;
+    }
+  })();
+  signingOut = result;
+  return result;
 }
 
 export async function listSessions(signal?: AbortSignal) {
@@ -354,7 +359,7 @@ export function renewOnInteraction() {
 }
 
 channel?.addEventListener('message', () => {
-  if (signingOut) return;
+  if (signingOut || logoutUnconfirmed) return;
   revision++;
   resetCsrf();
   update({ status: 'loading', session: null });
