@@ -18,7 +18,7 @@ type TeamListProps = {
   children?: ReactNode;
 };
 
-const roleLabels = { admin: "Admin", member: "Member" };
+const roleLabels = { owner: "Owner", admin: "Admin", member: "Member" };
 
 function memberInitials(fullName: string | null, email: string) {
   const words = (fullName?.trim() || email).split(/\s+/).slice(0, 2);
@@ -46,11 +46,11 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
   userId: string; shopId: string; shopName: string; isOwner: boolean;
 }) {
   const {
-    roster, outgoing, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
+    roster, outgoing, canViewInvitations, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId,
     updateMemberRole, changingRole,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing, removalError,
-  } = useShopTeam(userId, shopId, isOwner);
+  } = useShopTeam(userId, shopId);
   const members = roster.data?.members ?? [];
   const invitations = outgoing.data?.invitations ?? [];
 
@@ -93,13 +93,13 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
               </span>
               <div className="min-w-0 flex-1"><TeamAccountIdentity account={member} /></div>
               <span className="shrink-0 rounded-pill bg-surface-card px-2 py-1 text-xs font-semibold text-ink">{roleLabels[member.role]}</span>
-              {isOwner && <TeamMemberActions member={member} busy={changingRole || removing}
+              {isOwner && member.role !== "owner" && <TeamMemberActions member={member} busy={changingRole || removing}
                 onChangeRole={(role) => void updateMemberRole(member, role)} onRemove={() => requestRemoval(member)} />}
             </li>
           ))}
         </TeamList>
       </section>
-      {isOwner && <section className="flex flex-col gap-3" aria-labelledby="team-invitations-heading">
+      {canViewInvitations && <section className="flex flex-col gap-3" aria-labelledby="team-invitations-heading">
         <h2 id="team-invitations-heading" ref={invitationsHeadingRef} tabIndex={-1} className="eyebrow font-semibold">Pending invitations</h2>
         <TeamList
           label="Pending invitations"
@@ -116,7 +116,7 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
                   Invited as {roleLabels[invitation.offeredRole]}
                 </span>
               </div>
-              <Button
+              {isOwner && <Button
                 variant="outline"
                 radius="input"
                 className="shrink-0"
@@ -126,7 +126,7 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
                 onClick={() => void cancelInvitation(invitation.id)}
               >
                 Cancel
-              </Button>
+              </Button>}
             </li>
           ))}
         </TeamList>

@@ -11,7 +11,7 @@ export type ShopAccountMatch = {
 };
 
 type AccountIdentity = Pick<ShopAccountMatch, "fullName" | "email">;
-export type ShopTeamMember = AccountIdentity & { id: string; role: InviteRole };
+export type ShopTeamMember = AccountIdentity & { id: string; role: InviteRole | "owner" };
 export type OutgoingInvitation = AccountIdentity & {
   id: string;
   recipientId: string;

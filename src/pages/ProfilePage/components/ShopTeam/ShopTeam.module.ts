@@ -1,12 +1,15 @@
+import { useShopMemberships } from "@/features/auth/auth";
 import {
   isStaleTeamAction, useCancelShopInvitation, useChangeShopTeamRole, useOutgoingInvitations,
   useRemoveShopTeamMember, useSendShopInvitation, useShopTeamMembers, type InviteRole, type ShopTeamMember,
 } from "@/features/shops/shopTeamApi";
 import { useEffect, useRef, useState } from "react";
 
-export function useShopTeam(userId: string, shopId: string, isOwner: boolean) {
+export function useShopTeam(userId: string, shopId: string) {
+  const { hasPermission } = useShopMemberships(userId);
+  const canViewInvitations = hasPermission("team.view_invitations");
   const roster = useShopTeamMembers(userId, shopId);
-  const outgoing = useOutgoingInvitations(userId, shopId, isOwner);
+  const outgoing = useOutgoingInvitations(userId, shopId, canViewInvitations);
   const send = useSendShopInvitation(userId, shopId);
   const cancel = useCancelShopInvitation(userId, shopId);
   const changeRole = useChangeShopTeamRole(userId, shopId);
@@ -98,7 +101,7 @@ export function useShopTeam(userId: string, shopId: string, isOwner: boolean) {
   }
 
   return {
-    roster, outgoing, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
+    roster, outgoing, canViewInvitations, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId: cancel.isPending ? cancel.variables : undefined,
     updateMemberRole, changingRole: changeRole.isPending,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing: remove.isPending, removalError,

@@ -16,6 +16,11 @@ const invite = {
   id: "invite-1", recipientId: "candidate", fullName: "Dana Levin", email: "dana@example.test",
   offeredRole: "admin", createdAt: "2026-11-26T00:00:00Z",
 };
+const shopOwner = { id: "owner-1", fullName: "Ari Owner", email: "ari@example.test", role: "owner" };
+const memberInvite = {
+  ...invite, id: "invite-2", recipientId: "second", fullName: "Sam Levi",
+  email: "sam@example.test", offeredRole: "member",
+};
 
 it("opens Team from Profile Shop and sends and cancels an invitation", async () => {
   let pending = false;
@@ -23,6 +28,7 @@ it("opens Team from Profile Shop and sends and cancels an invitation", async () 
     http.get(apiPath(`${team}/members`), ({ request }) => {
       expect(request.headers.get("x-shop-id")).toBe("shop-1");
       return HttpResponse.json({ members: [
+        shopOwner,
         { id: "membership-1", fullName: "Maya Cohen", email: "maya@example.test", role: "member" },
       ] });
     }),
@@ -49,6 +55,9 @@ it("opens Team from Profile Shop and sends and cancels an invitation", async () 
   await user.click(await screen.findByRole("link", { name: "Team" }));
   expect(await screen.findByRole("heading", { name: "Team" })).toBeInTheDocument();
   expect(await screen.findByText("maya@example.test")).toBeInTheDocument();
+  const ownerRow = screen.getByText(shopOwner.email).closest("li")!;
+  expect(ownerRow).toHaveTextContent("Owner");
+  expect(within(ownerRow).queryByRole("button")).toBeNull();
   expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Invite teammate" }));
   const picker = screen.getByRole("dialog", { name: "Invite teammate" });
@@ -66,21 +75,37 @@ it("opens Team from Profile Shop and sends and cancels an invitation", async () 
   expect(await screen.findByRole("tab", { name: "shop" })).toHaveAttribute("aria-selected", "true");
 });
 
-it.each(["admin", "member"] as const)("opens the roster directly as %s without Owner controls", async (role) => {
-  authState.role = role;
+it("opens the Member roster directly without requesting invitations or account search", async () => {
+  authState.role = "member";
   authState.permissions = ["team.view"];
-  const roster = vi.fn(() => HttpResponse.json({ members: [] }));
+  const roster = vi.fn(() => HttpResponse.json({ members: [shopOwner] }));
   const outgoing = vi.fn(() => new HttpResponse(null, { status: 403 }));
+  const search = vi.fn(() => new HttpResponse(null, { status: 403 }));
   server.use(
     http.get(apiPath(`${team}/members`), roster),
     http.get(apiPath(`${team}/invitations`), outgoing),
+    http.post(apiPath(`${team}/accounts/search`), search),
   );
   renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
-  expect(await screen.findByText("No team members yet")).toBeVisible();
+  expect(await screen.findByText(shopOwner.email)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Invite teammate" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Pending invitations" })).toBeNull();
   expect(roster).toHaveBeenCalledOnce();
   expect(outgoing).not.toHaveBeenCalled();
+  expect(search).not.toHaveBeenCalled();
+});
+
+it.each(["admin", "owner"] as const)("shows both invitation roles independently of the roster as %s", async (role) => {
+  authState.role = role;
+  authState.permissions = ["team.view", "team.view_invitations"];
+  server.use(
+    http.get(apiPath(`${team}/members`), () => new HttpResponse(null, { status: 500 })),
+    http.get(apiPath(`${team}/invitations`), () => HttpResponse.json({ invitations: [invite, memberInvite] })),
+  );
+  renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
+  const invitations = within(await screen.findByRole("list", { name: "Pending invitations" }));
+  expect(invitations.getByText("Invited as Admin")).toBeVisible();
+  expect(invitations.getByText("Invited as Member")).toBeVisible();
 });
 
 it("refreshes the roster and pending list when an invitation was already accepted", async () => {
