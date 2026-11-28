@@ -5,6 +5,7 @@ import { buildShop } from './factories/shops.factory';
 const ownerPermissions: ShopPermission[] = [
   'orders.view_profit', 'orders.create', 'orders.edit', 'orders.mark_delivered', 'orders.undo_delivery', 'orders.cancel',
   'settings.view', 'settings.edit', 'team.view', 'team.view_invitations',
+  'team.invite_member', 'team.invite_admin', 'team.cancel_member_invitation', 'team.cancel_admin_invitation',
 ];
 
 export const authState = {

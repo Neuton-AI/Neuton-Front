@@ -7,22 +7,24 @@ export type InviteTeammateSheetProps = {
   userId: string;
   shopId: string;
   shopName: string;
+  allowedRoles: readonly InviteRole[];
   onClose: () => void;
   onInvite: (accountId: string, role: InviteRole) => Promise<void>;
 };
 
-export function useInviteTeammateSheet({ userId, shopId, onClose, onInvite }: InviteTeammateSheetProps) {
+export function useInviteTeammateSheet({ userId, shopId, allowedRoles, onClose, onInvite }: InviteTeammateSheetProps) {
   const [input, setInput] = useState("");
   const [page, setPage] = useState(1);
   const [account, setAccount] = useState<ShopAccountMatch | null>(null);
-  const [role, setRole] = useState<InviteRole>("member");
+  const [preferredRole, setRole] = useState<InviteRole>("member");
+  const role = allowedRoles.includes(preferredRole) ? preferredRole : allowedRoles[0];
   const closeRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const roleRef = useRef<HTMLInputElement>(null);
   const query = input.trim();
   const debouncedQuery = useDebouncedValue(query);
   const settled = query === debouncedQuery;
-  const search = useShopAccountSearch(userId, shopId, debouncedQuery, page, Boolean(query) && settled && !account);
+  const search = useShopAccountSearch(userId, shopId, debouncedQuery, page, allowedRoles.length > 0 && Boolean(query) && settled && !account);
   const invite = useMutation({ mutationFn: ({ id, role }: { id: string; role: InviteRole }) => onInvite(id, role) });
   const inviting = invite.isPending;
 
@@ -49,7 +51,7 @@ export function useInviteTeammateSheet({ userId, shopId, onClose, onInvite }: In
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!account || inviting) return;
+    if (!account || !role || inviting) return;
     invite.mutate({ id: account.id, role }, { onSuccess: onClose });
   }
 

@@ -108,6 +108,43 @@ it.each(["admin", "owner"] as const)("shows both invitation roles independently 
   expect(invitations.getByText("Invited as Member")).toBeVisible();
 });
 
+it("lets an Admin search, send and cancel Member invitations only", async () => {
+  authState.role = "admin";
+  authState.permissions = ["team.view", "team.view_invitations", "team.invite_member", "team.cancel_member_invitation"];
+  const candidate = { id: "new", fullName: "New Baker", email: "baker@example.test", eligibility: "eligible" };
+  const sentInvite = {
+    ...memberInvite, id: "invite-3", recipientId: candidate.id, fullName: candidate.fullName, email: candidate.email,
+  };
+  const send = vi.fn(async ({ request }: { request: Request }) => {
+    expect(await request.json()).toEqual({ recipientId: candidate.id, offeredRole: "member" });
+    return HttpResponse.json({ invitation: sentInvite });
+  });
+  const cancel = vi.fn(() => new HttpResponse(null, { status: 204 }));
+  server.use(
+    http.get(apiPath(`${team}/members`), () => HttpResponse.json({ members: [shopOwner] })),
+    http.get(apiPath(`${team}/invitations`), () => HttpResponse.json({ invitations: [invite, memberInvite] })),
+    http.post(apiPath(`${team}/accounts/search`), () => HttpResponse.json({ accounts: [candidate], page: 1, pageCount: 1 })),
+    http.post(apiPath(`${team}/invitations`), send),
+    http.delete(apiPath(`${team}/invitations/${memberInvite.id}`), cancel),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
+  expect(await screen.findByText("Invited as Admin")).toBeVisible();
+  expect(screen.queryByRole("button", { name: `Cancel invitation for ${invite.email}` })).toBeNull();
+  await user.click(screen.getByRole("button", { name: `Cancel invitation for ${memberInvite.email}` }));
+  expect(await screen.findByText("Invitation canceled")).toBeVisible();
+  expect(cancel).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Invite teammate" }));
+  const picker = within(screen.getByRole("dialog", { name: "Invite teammate" }));
+  await user.type(picker.getByRole("searchbox"), "Baker");
+  await user.click(await picker.findByRole("button", { name: "New Baker baker@example.test" }));
+  expect(picker.getByRole("radio", { name: "Member" })).toBeChecked();
+  expect(picker.queryByRole("radio", { name: "Admin" })).toBeNull();
+  await user.click(picker.getByRole("button", { name: "Send invite" }));
+  expect(await screen.findByText("Invitation sent to New Baker")).toBeVisible();
+  expect(send).toHaveBeenCalledOnce();
+});
+
 it("refreshes the roster and pending list when an invitation was already accepted", async () => {
   let accepted = false;
   server.use(

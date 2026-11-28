@@ -46,13 +46,15 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
   userId: string; shopId: string; shopName: string; isOwner: boolean;
 }) {
   const {
-    roster, outgoing, canViewInvitations, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
+    roster, outgoing, canViewInvitations, inviteRoles, pickerOpen, setPickerOpen, invite,
+    canCancelInvitation, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId,
     updateMemberRole, changingRole,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing, removalError,
   } = useShopTeam(userId, shopId);
   const members = roster.data?.members ?? [];
   const invitations = outgoing.data?.invitations ?? [];
+  const canInvite = inviteRoles.length > 0;
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 pb-28 pt-[calc(var(--safe-top)+26px)]">
@@ -66,7 +68,7 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
             <h1 ref={headingRef} tabIndex={-1} className="font-display text-title font-semibold text-ink focus:outline-none">Team</h1>
             <p className="break-words text-body text-ink-muted">{shopName}</p>
           </div>
-          {isOwner && <button
+          {canInvite && <button
             type="button"
             onClick={() => setPickerOpen(true)}
             className="pressable inline-flex min-h-11 shrink-0 items-center gap-2 rounded-input bg-brand-primary-active px-3 text-label font-semibold text-ink-on-primary"
@@ -116,14 +118,14 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
                   Invited as {roleLabels[invitation.offeredRole]}
                 </span>
               </div>
-              {isOwner && <Button
+              {canCancelInvitation(invitation.offeredRole) && <Button
                 variant="outline"
                 radius="input"
                 className="shrink-0"
                 aria-label={`Cancel invitation for ${invitation.email}`}
                 disabled={Boolean(cancelingId)}
                 loading={cancelingId === invitation.id}
-                onClick={() => void cancelInvitation(invitation.id)}
+                onClick={() => void cancelInvitation(invitation)}
               >
                 Cancel
               </Button>}
@@ -145,11 +147,12 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
           onConfirm={() => void confirmRemoval()}
         />
       )}
-      {isOwner && pickerOpen && (
+      {canInvite && pickerOpen && (
         <InviteTeammateSheet
           userId={userId}
           shopId={shopId}
           shopName={shopName}
+          allowedRoles={inviteRoles}
           onClose={() => setPickerOpen(false)}
           onInvite={invite}
         />

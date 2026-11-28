@@ -2,21 +2,19 @@ import { ErrorState, InlineNotice, Spinner } from "@/components/feedback";
 import { IconChevronRight, IconClose, IconSearch } from "@/components/icons";
 import { Sheet } from "@/components/Sheet/Sheet";
 import { Button } from "@/components/ui";
-import type { InviteRole } from "@/features/shops/shopTeamApi";
 import { useInviteTeammateSheet, type InviteTeammateSheetProps } from "./InviteTeammateSheet.module";
 import { TeamAccountIdentity } from "./TeamAccountIdentity";
 
 const eligibilityLabels = { member: "Already on team", pending: "Invite pending" };
 const accountRow = "flex min-h-[59px] w-full items-center justify-between gap-2 px-3 py-2 text-left";
 const roleLabels = { member: "Member", admin: "Admin" };
-const roles: InviteRole[] = ["member", "admin"];
 
 export function InviteTeammateSheet(props: InviteTeammateSheetProps) {
   return <ScopedInviteTeammateSheet key={`${props.userId}/${props.shopId}`} {...props} />;
 }
 
 function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
-  const { shopName } = props;
+  const { shopName, allowedRoles } = props;
   const {
     account, role, setRole, selectAccount, input, changeInput, page, changePage, results,
     closeRef, searchRef, roleRef, close, submit, backToSearch, inviting, inviteError,
@@ -48,11 +46,11 @@ function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
             </div>
             <fieldset disabled={inviting}>
               <legend className="mb-2 text-body font-semibold text-ink">Role</legend>
-              <div className="grid grid-cols-2 gap-1 rounded-input bg-surface-soft p-1">
-                {roles.map((option) => (
+              <div className={`grid gap-1 rounded-input bg-surface-soft p-1 ${allowedRoles.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+                {allowedRoles.map((option, index) => (
                   <label key={option} className="relative">
                     <input
-                      ref={option === "member" ? roleRef : undefined}
+                      ref={index === 0 ? roleRef : undefined}
                       type="radio"
                       name="shop-invite-role"
                       value={option}
@@ -67,9 +65,8 @@ function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
                 ))}
               </div>
             </fieldset>
-            <p className="text-[13px] text-ink-muted">Members can view orders. Admins can create and edit them.</p>
             {inviteError && <InlineNotice tone="error">{inviteError}</InlineNotice>}
-            <Button type="submit" loading={inviting} block>Send invite</Button>
+            <Button type="submit" loading={inviting} disabled={!role} block>Send invite</Button>
             <Button variant="outline" disabled={inviting} onClick={backToSearch}>Back to search</Button>
           </form>
         ) : (

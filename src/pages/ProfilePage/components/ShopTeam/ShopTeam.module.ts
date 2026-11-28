@@ -1,13 +1,19 @@
 import { useShopMemberships } from "@/features/auth/auth";
 import {
   isStaleTeamAction, useCancelShopInvitation, useChangeShopTeamRole, useOutgoingInvitations,
-  useRemoveShopTeamMember, useSendShopInvitation, useShopTeamMembers, type InviteRole, type ShopTeamMember,
+  useRemoveShopTeamMember, useSendShopInvitation, useShopTeamMembers, type InviteRole, type OutgoingInvitation, type ShopTeamMember,
 } from "@/features/shops/shopTeamApi";
 import { useEffect, useRef, useState } from "react";
 
 export function useShopTeam(userId: string, shopId: string) {
   const { hasPermission } = useShopMemberships(userId);
   const canViewInvitations = hasPermission("team.view_invitations");
+  const inviteRoles: InviteRole[] = [];
+  if (hasPermission("team.invite_member")) inviteRoles.push("member");
+  if (hasPermission("team.invite_admin")) inviteRoles.push("admin");
+  const canCancelInvitation = (role: InviteRole) => hasPermission(
+    role === "admin" ? "team.cancel_admin_invitation" : "team.cancel_member_invitation",
+  );
   const roster = useShopTeamMembers(userId, shopId);
   const outgoing = useOutgoingInvitations(userId, shopId, canViewInvitations);
   const send = useSendShopInvitation(userId, shopId);
@@ -35,12 +41,15 @@ export function useShopTeam(userId: string, shopId: string) {
   }, [removalTarget]);
 
   async function invite(recipientId: string, role: InviteRole) {
+    if (!inviteRoles.includes(role)) {
+      throw new Error("Your shop permissions have changed.");
+    }
     const invitation = await send(recipientId, role);
     setNotice({ tone: "success", message: `Invitation sent to ${invitation.fullName?.trim() || invitation.email}` });
   }
 
-  async function cancelInvitation(id: string) {
-    if (cancel.isPending) return;
+  async function cancelInvitation({ id, offeredRole }: OutgoingInvitation) {
+    if (cancel.isPending || !canCancelInvitation(offeredRole)) return;
     setNotice(undefined);
     try {
       await cancel.mutateAsync(id);
@@ -101,7 +110,8 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   return {
-    roster, outgoing, canViewInvitations, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
+    roster, outgoing, canViewInvitations, inviteRoles, pickerOpen, setPickerOpen, invite,
+    canCancelInvitation, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId: cancel.isPending ? cancel.variables : undefined,
     updateMemberRole, changingRole: changeRole.isPending,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing: remove.isPending, removalError,
