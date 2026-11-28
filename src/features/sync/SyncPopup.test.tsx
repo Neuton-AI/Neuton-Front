@@ -16,7 +16,7 @@ const identity: ErrorContext = {
   revision: 1,
 };
 const errors = [
-  normalizeError(new ApiError('sensitive backend message', 403), identity)!,
+  normalizeError(new ApiError('sensitive backend message', 403), { ...identity, savedLocally: true })!,
   normalizeError(new ApiError('private stack', 503), {
     ...identity,
     entity: 'receipt',
@@ -30,6 +30,7 @@ const errors = [
 describe('sync popup', () => {
   it('opens all entity/action failures and recovery controls without rendering diagnostics', () => {
     const retry = vi.fn();
+    const exportPending = vi.fn(async () => {});
     function Harness() {
       const [opened, setOpened] = useState(false);
       return (
@@ -44,7 +45,7 @@ describe('sync popup', () => {
           opened={opened}
           setOpened={setOpened}
           retry={retry}
-          exportPending={async () => {}}
+          exportPending={exportPending}
           onSignIn={() => {}}
         />
       );
@@ -60,6 +61,9 @@ describe('sync popup', () => {
     ).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Recipe · Edit')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Ask owner' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Export work' }));
+    expect(exportPending).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: 'Retry sync' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next issue' }));
     expect(screen.getByText('Receipt · Upload')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Server unavailable');

@@ -48,6 +48,7 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
     recoveryPath,
     recover,
     recoveryLabel,
+    canExportDeniedWork,
   } = popup;
   return (
     <aside
@@ -119,6 +120,9 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
             <Link to={recoveryPath}>{recoveryLabel}</Link>
           ) : (
             <button onClick={recover}>{recoveryLabel}</button>
+          )}
+          {canExportDeniedWork && (
+            <button type="button" onClick={() => void exportPending()}>Export work</button>
           )}
         </div>
       )}

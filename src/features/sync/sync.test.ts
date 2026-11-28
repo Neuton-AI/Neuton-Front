@@ -54,6 +54,7 @@ beforeEach(async () => {
         'blobs',
         'settings',
         'syncErrors',
+        'rejected',
       ],
     (tx) => {
       for (const name of [
@@ -64,6 +65,7 @@ beforeEach(async () => {
         'blobs',
         'settings',
         'syncErrors',
+        'rejected',
       ])
         tx.objectStore(name).clear();
       tx.objectStore('documents').put(original);
@@ -394,17 +396,41 @@ describe('classified queue recovery', () => {
       return { recipe: { ...original.data, name: 'Changed' } };
     });
   }
-  it('pauses a denied recipe while allowing an independent receipt, then retries explicitly', async () => {
+  it('rolls back a denied recipe while allowing an independent receipt and never replays the denied ID', async () => {
     await queueEdit();
+    await documentFetch(`/recipes/${id}`, {
+      ...context, method: 'PATCH', body: { name: 'Dependent offline edit' },
+    });
     await queueEdit('receipt-two', 'receipt');
-    compareAndPush((path) =>
-      path.includes(id) ? new ApiError('private denial', 403) : undefined,
-    );
+    const [denied, dependent] = (await store.writes(scope.key))
+      .filter((write) => write.path.endsWith(id))
+      .sort((first, second) => first.updatedAt - second.updatedAt);
+    let denials = 0;
+    let refreshes = 0;
+    const verifiedRecipe = { ...original.data, name: 'Latest server recipe' };
+    compareAndPush((path) => {
+      if (path.includes(id)) {
+        denials++;
+        return new ApiError('private denial', 403);
+      }
+      return undefined;
+    });
+    const push = api.fetch.getMockImplementation()!;
+    api.fetch.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === `/recipes/${id}` && !options?.method) {
+        refreshes++;
+        return { recipe: verifiedRecipe, syncVersion: 110 };
+      }
+      return push(path, options);
+    });
     online();
     await expect(syncDocuments(scope, context)).rejects.toThrow(
       'private denial',
     );
-    expect(await store.writes(scope.key)).toHaveLength(1);
+    expect(await store.writes(scope.key)).toEqual([]);
+    expect(await store.get('documents', key)).toMatchObject({ data: verifiedRecipe, syncStatus: 'synced' });
+    expect(await store.get('rejected', denied.key)).toMatchObject({ work: denied, reason: 'permission_denied' });
+    expect(await store.get('rejected', dependent.key)).toMatchObject({ work: dependent, reason: 'depends_on_denied_write' });
     expect(
       (await errorsFor(scope.key)).filter((row) => row.state === 'unresolved'),
     ).toMatchObject([
@@ -415,19 +441,23 @@ describe('classified queue recovery', () => {
         message: 'Permission denied',
       },
     ]);
-    const before = api.fetch.mock.calls.filter(([path]) =>
-      path.includes(id),
-    ).length;
     await syncDocuments(scope, context);
-    expect(
-      api.fetch.mock.calls.filter(([path]) => path.includes(id)),
-    ).toHaveLength(before);
-    compareAndPush(() => undefined);
     await syncDocuments(scope, context, { force: true });
+    expect(denials).toBe(1);
+    expect(refreshes).toBe(1);
     expect(await store.writes(scope.key)).toEqual([]);
     expect(
       (await errorsFor(scope.key)).filter((row) => row.state === 'unresolved'),
-    ).toEqual([]);
+    ).toHaveLength(1);
+  });
+  it('does not transfer a shop queue with a different account or shop context', async () => {
+    await queueEdit();
+    const [queued] = await store.writes(scope.key);
+    online();
+    await expect(syncDocuments(scope, { ...context, userId: 'other-user' })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(syncDocuments(scope, { ...context, shopId: 'other-shop' })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(api.fetch).not.toHaveBeenCalled();
+    expect(await store.writes(scope.key)).toEqual([queued]);
   });
   it('pauses authenticated work after 401 until a refreshed session arrives', async () => {
     await queueEdit();
@@ -440,7 +470,7 @@ describe('classified queue recovery', () => {
     expect(api.fetch).toHaveBeenCalledTimes(calls);
     expect(await store.writes(scope.key)).toHaveLength(2);
     compareAndPush(() => undefined);
-    await syncDocuments(scope, { ...context, userId: userId + '-refreshed' });
+    await syncDocuments(scope, context, { sessionId: 'replacement-session' });
     expect(await store.writes(scope.key)).toEqual([]);
   });
   it('backs off transient failures without accumulating duplicates', async () => {
@@ -474,9 +504,8 @@ describe('classified queue recovery', () => {
     compareAndPush(() => undefined);
     online();
     await syncDocuments(scope, context);
-    expect((await store.writes(scope.key)).map((row) => row.id)).toEqual([
-      newer.id,
-    ]);
+    expect(await store.writes(scope.key)).toEqual([]);
+    expect(await store.get('rejected', newer.id)).toMatchObject({ work: newer, reason: 'permission_denied' });
     expect(
       (await errorsFor(scope.key)).filter(
         (row) => row.state === 'unresolved',
@@ -608,6 +637,25 @@ describe('local-first persistence and synchronization', () => {
     await expect(syncDocuments(scope, context)).rejects.toThrow('offline');
     expect(await store.scans(scope.key)).toHaveLength(1);
     expect(await store.get('blobs', scan.key)).toBeDefined();
+  });
+
+  it.each(['/uploads/complete', '/uploads/presign'])('removes a denied scan placeholder and never retries %s', async (deniedPath) => {
+    await saveScan([new File(['scan'], 'recipe.jpg', { type: 'image/jpeg' })], 'recipe', context);
+    const [scan] = await store.scans(scope.key);
+    api.fetch.mockImplementation(async (path: string) => {
+      if (path === deniedPath) throw new ApiError('Forbidden', 403, 'FORBIDDEN');
+      if (path === '/uploads/complete') throw new ApiError('No upload yet', 404);
+      return { toPush: [], toPull: [] };
+    });
+    online();
+    await expect(syncDocuments(scope, context)).rejects.toThrow();
+    expect(await store.scans(scope.key)).toEqual([]);
+    expect(await store.get('documents', scan.documentKey)).toBeUndefined();
+    expect(await store.get('blobs', scan.key)).toBeDefined();
+    expect(await store.get('rejected', scan.key)).toMatchObject({ work: scan, reason: 'permission_denied' });
+    await syncDocuments(scope, context, { force: true });
+    expect(api.fetch.mock.calls.filter(([path]) => path === deniedPath)).toHaveLength(1);
+    expect(await errorsFor(scope.key)).toMatchObject([{ category: 'permission_denied', retryable: false }]);
   });
 
   it('does not acknowledge or overwrite an edit made while an older push is in flight', async () => {

@@ -58,6 +58,12 @@ export type PendingPull = {
   updatedAt: number;
   deleted?: boolean;
 };
+export type RejectedSyncWork = {
+  key: string;
+  scope: string;
+  work: PendingWrite | PendingScan;
+  reason: 'permission_denied' | 'depends_on_denied_write';
+};
 export const documentKey = (scope: Scope, kind: Kind, id: string) =>
   `${scope.key}:${kind}:${id}`;
 

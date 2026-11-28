@@ -201,10 +201,11 @@ export function useSyncStatus() {
     const scope = scopeFor(userId, activeShopId);
     try {
       const signal = requestScopeSignal(userId, activeShopId);
-      const [documents, writes, scans, blobs] = await Promise.all([
+      const [documents, writes, scans, rejected, blobs] = await Promise.all([
         store.documents(scope.key),
         store.writes(scope.key),
         store.scans(scope.key),
+        store.rejectedWork(scope.key),
         store.rows<{ key: string; files: Blob[] }>('blobs', scope.key),
       ]);
       const binary = await Promise.all(
@@ -226,7 +227,7 @@ export function useSyncStatus() {
       signal?.throwIfAborted();
       const url = URL.createObjectURL(
         new Blob(
-          [JSON.stringify({ documents, writes, scans, blobs: binary })],
+          [JSON.stringify({ documents, writes, scans, rejected, blobs: binary })],
           { type: 'application/json' },
         ),
       );

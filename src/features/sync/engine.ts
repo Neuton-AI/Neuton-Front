@@ -9,6 +9,7 @@ import { mergeDraft } from './merge';
 import { rebaseBody } from './rebaseBody';
 import {
   errorsFor,
+  isPermissionDenial,
   recordError,
   resolveErrors,
   pruneErrors,
@@ -52,8 +53,17 @@ export function syncDocuments(
     queueIfRunning?: boolean;
   } = {},
 ): Promise<void> {
+  if (context.userId !== scope.userId || context.shopId !== scope.shopId ||
+    scope.key !== `${scope.userId}:${scope.shopId}`) {
+    return Promise.reject(new DOMException('The queue belongs to a different account or shop', 'AbortError'));
+  }
   if (!navigator.onLine) return Promise.resolve();
-  const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
+  let signal: AbortSignal | undefined;
+  try {
+    signal = requestScopeSignal(scope.userId, scope.shopId, context.signal);
+  } catch (error) {
+    return Promise.reject(error);
+  }
   if (signal?.aborted) return Promise.reject(signal.reason);
   const previous = running.get(scope.key);
   if (previous) {
@@ -137,7 +147,10 @@ async function transfer(
   const attempt = async (
     identity: ErrorContext,
     work: () => Promise<void>,
-    notify = true,
+    { notify = true, rejectWork }: {
+      notify?: boolean;
+      rejectWork?: (signal?: AbortSignal) => Promise<void>;
+    } = {},
   ) => {
     if (authenticationFailed) return false;
     context.signal?.throwIfAborted();
@@ -147,6 +160,10 @@ async function transfer(
         row.operationId === identity.operationId &&
         row.revision === identity.revision,
     );
+    if (rejectWork && blocked.some((row) => row.category === 'permission_denied' && row.phase !== 'storage-put')) {
+      await rejectWork(context.signal);
+      return false;
+    }
     if (
       !force &&
       blocked.some(
@@ -164,6 +181,7 @@ async function transfer(
     });
     store.changed();
     try {
+      context.signal?.throwIfAborted();
       await work();
       await resolveErrors(identity);
       if (notify)
@@ -188,6 +206,19 @@ async function transfer(
       )
         return false;
       const upload = error instanceof UploadSourcesError ? error : null;
+      const denied = isPermissionDenial(error) || upload?.failures.some(
+        ({ phase, error }) => (phase === 'presign' || phase === 'completion') && isPermissionDenial(error),
+      );
+      let currentSignal = context.signal;
+      if (denied && rejectWork) {
+        // The permission refresh may have rotated the epoch. Roll back only if this shop is still active.
+        try {
+          currentSignal = requestScopeSignal(scope.userId, scope.shopId);
+        } catch {
+          failures.push(error);
+          return false;
+        }
+      }
       if (upload?.failures.length) {
         for (const failure of upload.failures)
           await recordError(failure.error, {
@@ -197,6 +228,7 @@ async function transfer(
             sourceId: failure.sourceId,
           });
       } else await recordError(upload?.cause ?? error, identity);
+      if (denied && rejectWork) await rejectWork(currentSignal);
       if (
         (error instanceof ApiError && error.status === 401) ||
         (upload?.cause instanceof ApiError && upload.cause.status === 401)
@@ -220,6 +252,7 @@ async function transfer(
           revision: scan.createdAt,
         },
         () => pushScan(scope, context, scan),
+        { rejectWork: (signal) => store.rejectScan(scan, signal) },
       );
     }
     let comparedVersions = new Map<string, number>();
@@ -270,7 +303,7 @@ async function transfer(
         async () => {
           comparison = await compare();
         },
-        false,
+        { notify: false },
       ))
     ) {
       if (failures.length) throw failures[0];
@@ -318,7 +351,7 @@ async function transfer(
           });
           // The server's version negotiation is a successful protocol response, not a rejected edit.
           if (response?.syncConflict) conflicted = true;
-        });
+        }, { rejectWork: (signal) => store.rejectDocumentWrite(write, signal) });
         if (conflicted) {
           failedDocuments.add(write.documentKey);
           continue;
@@ -338,6 +371,7 @@ async function transfer(
               const current = (await store.result(
                 tx.objectStore('documents').get(write.documentKey),
               )) as LocalDocument | undefined;
+              context.signal?.throwIfAborted();
               if (current)
                 tx.objectStore('documents').put({
                   ...current,
@@ -373,13 +407,14 @@ async function transfer(
         async () => {
           final = await compare();
         },
-        false,
+        { notify: false },
       ))
     ) {
       if (failures.length) throw failures[0];
       return;
     }
     await store.transaction(['pulls', 'documents'], async (tx) => {
+      context.signal?.throwIfAborted();
       for (const meta of final.toPull) {
         const key = documentKey(scope, meta.kind, meta.id);
         tx.objectStore('pulls').put({
@@ -390,6 +425,7 @@ async function transfer(
         const current = (await store.result(
           tx.objectStore('documents').get(key),
         )) as LocalDocument | undefined;
+        context.signal?.throwIfAborted();
         if (current && current.updatedAt <= meta.updatedAt)
           tx.objectStore('documents').put({
             ...current,
@@ -409,7 +445,7 @@ async function transfer(
           revision: meta.updatedAt,
         },
         () => pull(scope, context, meta),
-        false,
+        { notify: false },
       );
     }
     await store.transaction(['documents', 'settings', 'writes'], async (tx) => {

@@ -1,5 +1,5 @@
 import { currentOrderCacheAccess, orderCacheAccess, projectOrderCache, type OrderCacheAccess } from '@/features/orders/cacheProjection';
-import type { LocalDocument, PendingPull, PendingScan, PendingWrite } from './types';
+import type { LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork } from './types';
 
 const DATABASE = 'neuton-documents-v1';
 const STORES = [
@@ -10,6 +10,7 @@ const STORES = [
   'blobs',
   'settings',
   'syncErrors',
+  'rejected',
 ] as const;
 type StoreName = (typeof STORES)[number];
 let opening: Promise<IDBDatabase> | undefined;
@@ -31,7 +32,7 @@ export function changed() {
 }
 export function database() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 3);
+    const request = indexedDB.open(DATABASE, 4);
     request.onupgradeneeded = () => {
       for (const name of STORES) {
         if (request.result.objectStoreNames.contains(name)) continue;
@@ -119,6 +120,65 @@ export async function documents(scope: string) {
 }
 export const writes = (scope: string) => rows<PendingWrite>('writes', scope);
 export const scans = (scope: string) => rows<PendingScan>('scans', scope);
+export const rejectedWork = (scope: string) => rows<RejectedSyncWork>('rejected', scope);
+
+export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSignal) {
+  await transaction(['writes', 'rejected', 'documents', 'pulls'], async (tx) => {
+    const queue = tx.objectStore('writes');
+    const docs = tx.objectStore('documents');
+    const pending = await result<PendingWrite[]>(queue.index('scope').getAll(write.scope));
+    const current = await result<LocalDocument | undefined>(docs.get(write.documentKey));
+    signal?.throwIfAborted();
+    if (!pending.some((row) => row.key === write.key && row.id === write.id)) return;
+    for (const row of pending) {
+      if (row.documentKey !== write.documentKey || row.updatedAt < write.updatedAt) continue;
+      tx.objectStore('rejected').put({
+        key: row.key, scope: row.scope, work: row,
+        reason: row.key === write.key ? 'permission_denied' : 'depends_on_denied_write',
+      } satisfies RejectedSyncWork);
+      queue.delete(row.key);
+    }
+    if (!current || current.scope !== write.scope) return;
+    const version = current.serverVersion ?? write.baseVersion;
+    if (current.serverData && version !== undefined) {
+      const restored: LocalDocument = {
+        ...current,
+        data: current.serverData, updatedAt: version, deleted: current.remoteDeleted === true,
+        syncStatus: 'synced', remoteDeleted: undefined, conflicts: undefined,
+      };
+      docs.put(restored.kind === 'order' ? projectStoredOrder(restored) : restored);
+    } else {
+      docs.delete(current.key);
+    }
+    const pulls = tx.objectStore('pulls');
+    const existing = await result<PendingPull | undefined>(pulls.get(current.key));
+    signal?.throwIfAborted();
+    if (!existing) pulls.put({
+      key: current.key, scope: current.scope, kind: current.kind, id: current.id,
+      updatedAt: version ?? current.updatedAt,
+    } satisfies PendingPull);
+  });
+  changed();
+}
+
+export async function rejectScan(scan: PendingScan, signal?: AbortSignal) {
+  await transaction(['scans', 'rejected', 'documents'], async (tx) => {
+    const queue = tx.objectStore('scans');
+    const docs = tx.objectStore('documents');
+    const current = await result<PendingScan | undefined>(queue.get(scan.key));
+    const placeholder = await result<LocalDocument | undefined>(docs.get(scan.documentKey));
+    signal?.throwIfAborted();
+    if (current?.scope !== scan.scope || current.id !== scan.id) return;
+    tx.objectStore('rejected').put({
+      key: current.key, scope: current.scope, work: current, reason: 'permission_denied',
+    } satisfies RejectedSyncWork);
+    queue.delete(current.key);
+    if (placeholder?.scope === scan.scope && placeholder.localOnly && placeholder.id === scan.id) {
+      docs.delete(placeholder.key);
+    }
+  });
+  changed();
+}
 
 export async function reconcileOrderCache(scopes: ReadonlyMap<string, OrderCacheAccess>) {
   if (!scopes.size) return;
