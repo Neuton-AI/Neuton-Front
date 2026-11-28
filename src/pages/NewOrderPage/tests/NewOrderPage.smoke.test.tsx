@@ -1,4 +1,4 @@
-import { resetAuth } from '@/test/auth';
+import { authState, resetAuth } from '@/test/auth';
 import { createTestQueryClient, renderWithRouter } from '@/test/render';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { recipesKeys } from '@/features/recipes/keys';
@@ -39,8 +39,16 @@ it('keeps the add, totals and save controls together outside the scrollable orde
   expect(add).toHaveFocus();
 });
 
-it('prices locally and saves required fields through real HTTP', async () => {
-  server.use(http.get(apiPath('/recipes'), () => HttpResponse.json({ recipes: [buildRecipe({ status: 'verified' })] })));
+it('lets a Member price and save an order with redacted totals', async () => {
+  authState.role = 'member';
+  authState.permissions = ['orders.create'];
+  server.use(
+    http.get(apiPath('/recipes'), () => HttpResponse.json({ recipes: [buildRecipe({ status: 'verified' })] })),
+    http.post(apiPath('/orders'), () => HttpResponse.json({
+      order: { id: 'saved' },
+      totals: { totalAmount: 10, deliveryFee: 0 },
+    }, { status: 201 })),
+  );
   const user = userEvent.setup();
   renderPage();
   expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled();

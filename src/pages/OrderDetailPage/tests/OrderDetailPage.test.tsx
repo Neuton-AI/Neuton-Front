@@ -7,14 +7,6 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * A processing order rests in the detail sheet until a human hands it over, so
- * the sheet is the only place that move can happen. These tests pin that the
- * sheet offers the move to every shop member (no owner/admin gate), sends the
- * transition the server accepts, flips to delivered on success, and explains a
- * failed transition inline without losing the button.
- */
-
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 
 vi.mock("@/lib/api", async (importOriginal) => ({
@@ -111,7 +103,7 @@ function mockApi(beforeUndo?: () => void) {
 beforeEach(() => {
   api.apiFetch.mockReset();
   state.role = "owner";
-  state.permissions = ["orders.view_profit"];
+  state.permissions = ["orders.view_profit", "orders.edit", "orders.mark_delivered", "orders.undo_delivery", "orders.cancel"];
 });
 
 /** The sheet reads `:id` off the route, so it needs a real route to mount on. */
@@ -326,14 +318,13 @@ describe("OrderDetailPage delivery", () => {
     expect(await screen.findByRole("heading", { name: "Edit order" })).toBeInTheDocument();
   });
 
-  it("offers the action to members too, not just owners", async () => {
+  it("gives Members an edit action on processing orders", async () => {
     state.role = "member";
+    state.permissions = ["orders.edit"];
     mockApi();
     renderDetail();
-
-    expect(
-      await screen.findByRole("button", { name: "Deliver" }),
-    ).toBeInTheDocument();
+    const footer = await screen.findByRole("group", { name: "Order actions" });
+    expect(within(footer).getAllByRole("button").map(button => button.textContent?.trim())).toEqual(["Edit"]);
   });
 
   it("lets an owner dismiss or confirm undo delivery while keeping the order open", async () => {
@@ -364,6 +355,7 @@ describe("OrderDetailPage delivery", () => {
 
   it("hides undo delivery from members", async () => {
     state.role = "member";
+    state.permissions = ["orders.edit"];
     mockApi().status = "delivered";
     renderDetail();
     expect(await screen.findByText("Delivered")).toBeInTheDocument();
@@ -390,6 +382,8 @@ describe("OrderDetailPage delivery", () => {
   });
 
   it("sends the delivered transition and flips the sheet to delivered", async () => {
+    state.role = "admin";
+    state.permissions = ["orders.edit", "orders.mark_delivered", "orders.undo_delivery", "orders.cancel"];
     const user = userEvent.setup();
     mockApi();
     renderDetail();

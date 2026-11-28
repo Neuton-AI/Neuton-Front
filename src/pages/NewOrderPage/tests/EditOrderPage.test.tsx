@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { EditOrderPage } from '../NewOrderPage';
+import { EditOrderPage, NewOrderPage } from '../NewOrderPage';
 
 vi.mock('@/features/auth/auth', async () => (await import('@/test/auth')).authMock);
 vi.mock('@/features/sync/documentsApi', async () => ({ documentFetch: (await import('@/lib/api')).apiFetch }));
@@ -21,15 +21,16 @@ const recipe = buildRecipe({
   orderPricing: { unitPrice: '7.50', unitCost: '3.00', costComplete: true },
 });
 const order = {
-  ...buildOrder({ id: 'saved', customerName: 'Maya', destinationAddress: '12 Main St', deliveryFee: '0.00', status: 'processing' }),
+  ...buildOrder({ id: 'saved', shopId: 'shop-1', customerName: 'Maya', destinationAddress: '12 Main St', deliveryFee: '0.00', status: 'processing' }),
   orderDate: '2026-09-28T12:00:00.000Z',
   deliveryDate: null,
-  items: [{ id: 'saved-line', recipeId: 'old-recipe', name: 'Original recipe', quantity: '2', unitPrice: '4.00', unitCost: '2.00' }],
+  items: [{ id: 'saved-line', recipeId: 'old-recipe', name: 'Original recipe', quantity: '2', unitPrice: '4.00' }],
 };
 
 function mount(path = '/orders/saved/edit') {
   return renderWithRouter(
     <Routes>
+      <Route path="/orders/new" element={<NewOrderPage />} />
       <Route path="/orders/:id" element={<OrderDetailPage />} />
       <Route path="/orders/:id/edit" element={<EditOrderPage />} />
     </Routes>,
@@ -37,7 +38,9 @@ function mount(path = '/orders/saved/edit') {
   );
 }
 
-it('opens the shared editor and updates the current order with distinct saved and new line payloads', async () => {
+it('lets a Member open and edit an order with distinct saved and new line payloads', async () => {
+  authState.role = 'member';
+  authState.permissions = ['orders.create', 'orders.edit'];
   let current = order;
   const save = vi.fn();
   server.use(
@@ -91,7 +94,23 @@ it('keeps unsaved fields in the editor when the server rejects a stale edit', as
 
 it('rejects an edit link for a shop member without edit permission', async () => {
   authState.role = 'member';
+  authState.permissions = ['orders.create'];
   mount();
-  expect(await screen.findByText(/Only shop owners and admins/)).toBeVisible();
+  expect(await screen.findByText('You don’t have permission to edit orders in this shop.')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+});
+
+it('allows a direct Member edit link with the edit grant alone', async () => {
+  authState.role = 'member';
+  authState.permissions = ['orders.edit'];
+  server.use(http.get(apiPath('/orders/saved'), () => HttpResponse.json({ order, syncVersion: 1000 })));
+  mount();
+  expect(await screen.findByLabelText('Customer name')).toHaveValue('Maya');
+});
+
+it('rejects a direct new-order link without the create grant', async () => {
+  authState.permissions = ['orders.edit'];
+  mount('/orders/new');
+  expect(await screen.findByText('You don’t have permission to create orders in this shop.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Save order' })).toBeNull();
 });

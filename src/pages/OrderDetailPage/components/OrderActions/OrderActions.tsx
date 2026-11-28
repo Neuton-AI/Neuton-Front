@@ -10,7 +10,7 @@ const iconClassName = "h-[18px] w-[18px] shrink-0";
 export function OrderActions({ model }: { model: OrderDetailPageModel }) {
   const status = model.order?.status;
   if (status === "delivered") {
-    if (!model.canEdit) return null;
+    if (!model.canUndoDelivery) return null;
     return (
       <div className="shrink-0 px-5">
         <div role="group" aria-label="Order actions" className="flex border-t border-hairline-soft pt-3">
@@ -26,20 +26,21 @@ export function OrderActions({ model }: { model: OrderDetailPageModel }) {
     );
   }
   if (status !== "processing") return null;
+  if (!model.canCancel && !model.canEdit && !model.canMarkDelivered) return null;
 
   const actionPending = model.cancellation.pending || model.markOrderPending;
 
   return (
     <div className="shrink-0 px-5">
       <div className="flex flex-col gap-3 border-t border-hairline-soft pt-3">
-        {model.markError ? (
+        {model.canMarkDelivered && model.markError ? (
           <InlineNotice tone="error">{model.markError}</InlineNotice>
         ) : null}
         <div role="group" aria-label="Order actions" className="flex gap-3">
-          <button
+          {model.canCancel && <button
             type="button"
             className={`${actionClassName} pressable bg-[#F6DEDA] text-[#A63B3B] disabled:opacity-45`}
-            disabled={!model.canEdit || actionPending}
+            disabled={actionPending}
             aria-busy={model.cancellation.pending}
             onClick={model.cancellation.start}
           >
@@ -60,17 +61,17 @@ export function OrderActions({ model }: { model: OrderDetailPageModel }) {
               />
             </svg>
             Cancel
-          </button>
-          <button
+          </button>}
+          {model.canEdit && <button
             type="button"
-            disabled={!model.canEdit || actionPending}
+            disabled={actionPending}
             onClick={model.edit}
             className={`${actionClassName} pressable border border-hairline bg-surface-canvas text-ink disabled:cursor-not-allowed disabled:opacity-45`}
           >
             <IconEdit className={iconClassName} strokeWidth={1.5} />
             Edit
-          </button>
-          <button
+          </button>}
+          {model.canMarkDelivered && <button
             type="button"
             className={`${actionClassName} pressable bg-brand-teal text-ink disabled:opacity-45`}
             disabled={actionPending}
@@ -79,7 +80,7 @@ export function OrderActions({ model }: { model: OrderDetailPageModel }) {
           >
             <VerificationStatusIcon verified className={iconClassName} />
             Deliver
-          </button>
+          </button>}
         </div>
       </div>
     </div>

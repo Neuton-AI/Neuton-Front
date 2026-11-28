@@ -14,29 +14,35 @@ import { earlyDeliveryDateMessage, orderDateTimestamp, validOrderDate } from './
 import { useOrderDraft } from './useOrderDraft';
 import { useOrderForm } from './useOrderForm';
 
+export function useNewOrderEntry() {
+  const { user, loading } = useAuth();
+  const { hasPermission, loading: shopsLoading } = useShopMemberships(user?.id);
+  return { loading: loading || shopsLoading, canCreate: hasPermission('orders.create') };
+}
+
 export function useEditOrderEntry() {
   const { id = '' } = useParams();
   const { user, userId, sessionId, loading } = useAuth();
-  const { memberships, activeShopId, loading: shopsLoading } = useShopMemberships(user?.id);
-  const role = memberships.find(membership => membership.shopId === activeShopId)?.role;
-  const canEdit = role === 'owner' || role === 'admin';
+  const { activeShopId, hasPermission, loading: shopsLoading } = useShopMemberships(user?.id);
+  const canEdit = hasPermission('orders.edit');
   const query = useOrderForEdit(userId, activeShopId, id, canEdit);
   let message = 'Only processing orders can be edited.';
-  if (!canEdit) message = 'Only shop owners and admins can edit orders.';
+  if (!canEdit) message = 'You don’t have permission to edit orders in this shop.';
   else if (query.error) message = query.error.message;
   return {
     loading: loading || shopsLoading || (canEdit && query.isPending),
-    snapshot: canEdit && query.data?.order.status === 'processing' ? query.data : undefined,
+    snapshot: canEdit && query.data?.order.shopId === activeShopId && query.data.order.status === 'processing'
+      ? query.data : undefined,
     editorKey: JSON.stringify([sessionId, activeShopId, id]),
     message,
-    retry: query.error ? () => void query.refetch() : undefined,
+    retry: canEdit && query.error ? () => void query.refetch() : undefined,
     detailPath: `/orders/${id}`,
   };
 }
 
 export function useNewOrderPage(edit?: OrderEditSnapshot) {
   const { user, userId, sessionId, loading: authLoading } = useAuth();
-  const { memberships, activeShopId, loading: shopsLoading } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission, loading: shopsLoading } = useShopMemberships(user?.id);
   const shop = useCurrentShop(memberships, activeShopId);
   const scope = JSON.stringify([userId, activeShopId, edit?.order.id]);
   const activeScope = useRef({ scope, sessionId });
@@ -82,7 +88,10 @@ export function useNewOrderPage(edit?: OrderEditSnapshot) {
   const datesChanged = !edit || orderDate !== form.initialValues.orderDate || deliveryDate !== form.initialValues.deliveryDate;
   const deliveryDateError = datesChanged && datesAreValid && deliveryDate && deliveryDate < orderDate ? earlyDeliveryDateMessage : '';
   const save = async (confirmedUnavailableRecipeIds?: string[]) => {
-    if (!userId || !activeShopId || draft.lines.length === 0 || submitting.current === scopeToken) return;
+    if (!hasPermission(edit ? 'orders.edit' : 'orders.create') || !userId || !activeShopId ||
+      draft.lines.length === 0 || submitting.current === scopeToken) {
+      return;
+    }
     if (draft.availableCount === 0) { setError('No available items to save'); return; }
     const invalidField = Object.values(validateFields(form.fields, form.formValues))[0];
     if (invalidField) { setError(invalidField); return; }

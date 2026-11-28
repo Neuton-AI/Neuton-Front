@@ -41,7 +41,7 @@ export const OrderDetailPage: React.FC = () => {
               profit={model.profit}
             />
             <OrderItems order={order} currency={currency} />
-            <OrderPayments key={order.id} order={order} currency={currency} canEdit={model.canEdit}
+            <OrderPayments key={order.id} order={order} currency={currency} canEdit={model.canManagePayments}
               userId={model.userId} shopId={model.activeShopId} />
             {order.status === "cancelled" && <OrderCancellation order={order} />}
             <OrderDelivery
@@ -99,7 +99,7 @@ export const OrderDetailPage: React.FC = () => {
         onConfirm={model.confirmUndo}
         onCancel={model.closeUndo}
       />
-      {model.cancellation.dialog && <CancelOrderDialog key={model.cancellation.dialog.review}
+      {model.canCancel && model.cancellation.dialog && <CancelOrderDialog key={model.cancellation.dialog.review}
         currency={currency} {...model.cancellation.dialog} />}
     </Sheet>
   );

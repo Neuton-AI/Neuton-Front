@@ -2,11 +2,15 @@ import { vi } from 'vitest';
 import type { ShopPermission } from '@/features/shops/types';
 import { buildShop } from './factories/shops.factory';
 
+const orderPermissions: ShopPermission[] = [
+  'orders.view_profit', 'orders.create', 'orders.edit', 'orders.mark_delivered', 'orders.undo_delivery', 'orders.cancel',
+];
+
 export const authState = {
   userId: 'userId-1' as string | null,
   activeShopId: 'shop-1' as string | null,
   role: 'owner' as 'owner' | 'admin' | 'member',
-  permissions: ['orders.view_profit'] as ShopPermission[],
+  permissions: [...orderPermissions],
   loading: false,
   shop: buildShop(),
   hasMembership: true,
@@ -40,7 +44,7 @@ export function resetAuth() {
     userId: 'userId-1',
     activeShopId: 'shop-1',
     role: 'owner',
-    permissions: ['orders.view_profit'],
+    permissions: [...orderPermissions],
     loading: false,
     shop: buildShop(),
     hasMembership: true,
