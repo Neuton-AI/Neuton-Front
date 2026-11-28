@@ -39,7 +39,7 @@ export const ProfilePage: React.FC = () => {
   if (teamOpen && canViewTeam && userId && activeShopId && activeShop) {
     return (
       <Layout
-        mainContent={<ShopTeam key={`${userId}/${activeShopId}/${role}`} userId={userId} shopId={activeShopId} shopName={activeShop.name} isOwner={role === "owner"} />}
+        mainContent={<ShopTeam key={`${userId}/${activeShopId}/${role}`} userId={userId} shopId={activeShopId} shopName={activeShop.name} />}
         footer={<BottomNav />}
       />
     );

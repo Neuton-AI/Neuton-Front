@@ -42,14 +42,14 @@ function TeamList({ label, loading, errorMessage, retry, emptyMessage, children 
   );
 }
 
-export function ShopTeam({ userId, shopId, shopName, isOwner }: {
-  userId: string; shopId: string; shopName: string; isOwner: boolean;
+export function ShopTeam({ userId, shopId, shopName }: {
+  userId: string; shopId: string; shopName: string;
 }) {
   const {
     roster, outgoing, canViewInvitations, inviteRoles, pickerOpen, setPickerOpen, invite,
     canCancelInvitation, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId,
-    updateMemberRole, changingRole,
+    canChangeMemberRole, canRemoveMember, updateMemberRole, changingRole,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing, removalError,
   } = useShopTeam(userId, shopId);
   const members = roster.data?.members ?? [];
@@ -88,17 +88,27 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
           retry={() => void roster.refetch()}
           emptyMessage="No team members yet"
         >
-          {members.length > 0 && members.map((member) => (
-            <li key={member.id} className="flex min-h-[68px] items-center gap-2.5 px-3 py-2.5">
-              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-card text-xs font-semibold text-brand-primary-active">
-                {memberInitials(member.fullName, member.email)}
-              </span>
-              <div className="min-w-0 flex-1"><TeamAccountIdentity account={member} /></div>
-              <span className="shrink-0 rounded-pill bg-surface-card px-2 py-1 text-xs font-semibold text-ink">{roleLabels[member.role]}</span>
-              {isOwner && member.role !== "owner" && <TeamMemberActions member={member} busy={changingRole || removing}
-                onChangeRole={(role) => void updateMemberRole(member, role)} onRemove={() => requestRemoval(member)} />}
-            </li>
-          ))}
+          {members.length > 0 && members.map((member) => {
+            const canChange = canChangeMemberRole(member);
+            const canRemove = canRemoveMember(member);
+            return (
+              <li key={member.id} className="flex min-h-[68px] items-center gap-2.5 px-3 py-2.5">
+                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-card text-xs font-semibold text-brand-primary-active">
+                  {memberInitials(member.fullName, member.email)}
+                </span>
+                <div className="min-w-0 flex-1"><TeamAccountIdentity account={member} /></div>
+                <span className="shrink-0 rounded-pill bg-surface-card px-2 py-1 text-xs font-semibold text-ink">{roleLabels[member.role]}</span>
+                {(canChange || canRemove) && (
+                  <TeamMemberActions
+                    member={member}
+                    busy={changingRole || removing}
+                    onChangeRole={canChange ? (role) => void updateMemberRole(member, role) : undefined}
+                    onRemove={canRemove ? () => requestRemoval(member) : undefined}
+                  />
+                )}
+              </li>
+            );
+          })}
         </TeamList>
       </section>
       {canViewInvitations && <section className="flex flex-col gap-3" aria-labelledby="team-invitations-heading">
@@ -133,7 +143,7 @@ export function ShopTeam({ userId, shopId, shopName, isOwner }: {
           ))}
         </TeamList>
       </section>}
-      {isOwner && removalTarget && (
+      {removalTarget && canRemoveMember(removalTarget) && (
         <ConfirmDialog
           open
           variant="standard"

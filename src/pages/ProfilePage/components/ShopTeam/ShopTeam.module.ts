@@ -14,6 +14,12 @@ export function useShopTeam(userId: string, shopId: string) {
   const canCancelInvitation = (role: InviteRole) => hasPermission(
     role === "admin" ? "team.cancel_admin_invitation" : "team.cancel_member_invitation",
   );
+  const canChangeMemberRole = (member: ShopTeamMember) => member.role !== "owner" && hasPermission(
+    member.role === "admin" ? "team.demote_admin" : "team.promote_member",
+  );
+  const canRemoveMember = (member: ShopTeamMember) => member.role !== "owner" && hasPermission(
+    member.role === "admin" ? "team.remove_admin" : "team.remove_member",
+  );
   const roster = useShopTeamMembers(userId, shopId);
   const outgoing = useOutgoingInvitations(userId, shopId, canViewInvitations);
   const send = useSendShopInvitation(userId, shopId);
@@ -65,7 +71,7 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   async function updateMemberRole(member: ShopTeamMember, role: InviteRole) {
-    if (changeRole.isPending) return;
+    if (changeRole.isPending || !canChangeMemberRole(member) || role === member.role) return;
     setNotice(undefined);
     const name = member.fullName?.trim() || member.email;
     try {
@@ -82,6 +88,7 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   function requestRemoval(member: ShopTeamMember) {
+    if (!canRemoveMember(member)) return;
     setRemovalError("");
     setRemovalTarget(member);
   }
@@ -91,7 +98,7 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   async function confirmRemoval() {
-    if (!removalTarget || remove.isPending) return;
+    if (!removalTarget || !canRemoveMember(removalTarget) || remove.isPending) return;
     setRemovalError("");
     setNotice(undefined);
     try {
@@ -113,7 +120,7 @@ export function useShopTeam(userId: string, shopId: string) {
     roster, outgoing, canViewInvitations, inviteRoles, pickerOpen, setPickerOpen, invite,
     canCancelInvitation, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId: cancel.isPending ? cancel.variables : undefined,
-    updateMemberRole, changingRole: changeRole.isPending,
+    canChangeMemberRole, canRemoveMember, updateMemberRole, changingRole: changeRole.isPending,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing: remove.isPending, removalError,
   };
 }

@@ -224,3 +224,33 @@ it("keeps access when removal is canceled and revokes it after explicit confirma
   expect(screen.getByRole("heading", { name: "Team members" })).toHaveFocus();
   expect(remove).toHaveBeenCalledOnce();
 });
+
+it("lets Admin remove a Member without exposing role changes or actions on elevated roles", async () => {
+  authState.role = "admin";
+  authState.permissions = ["team.view", "team.remove_member"];
+  const admin = { id: "admin-1", fullName: "Alex Admin", email: "alex@example.test", role: "admin" };
+  const member = { id: "member-1", fullName: "Maya Cohen", email: "maya@example.test", role: "member" };
+  let removed = false;
+  const remove = vi.fn(() => {
+    removed = true;
+    return new HttpResponse(null, { status: 204 });
+  });
+  server.use(
+    http.get(apiPath(`${team}/members`), () => HttpResponse.json({
+      members: removed ? [shopOwner, admin] : [shopOwner, admin, member],
+    })),
+    http.delete(apiPath(`${team}/members/${member.id}`), remove),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
+  await user.click(await screen.findByRole("button", { name: "Actions for Maya Cohen" }));
+  expect(screen.queryByRole("button", { name: "Actions for Ari Owner" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Actions for Alex Admin" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Promote to Admin" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Remove access" }));
+  const confirm = within(await screen.findByRole("dialog", { name: "Remove Maya Cohen?" }));
+  await user.click(confirm.getByRole("button", { name: "Remove access" }));
+  expect(await screen.findByText("Access removed for Maya Cohen.")).toBeVisible();
+  expect(screen.queryByText(member.email)).toBeNull();
+  expect(remove).toHaveBeenCalledOnce();
+});
