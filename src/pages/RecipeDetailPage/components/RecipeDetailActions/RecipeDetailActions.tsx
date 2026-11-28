@@ -1,6 +1,6 @@
 import type React from "react";
 import { VerificationStatusIcon } from "@/components/VerificationStatus/VerificationStatus";
-import { IconEdit, IconTrash } from "@/components/icons";
+import { IconEdit, IconBox } from "@/components/icons";
 import { InlineNotice } from "@/components/feedback";
 import type { RecipeDetailPageModel } from "../../RecipeDetailPage.module";
 
@@ -50,8 +50,8 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
       {model.verifyError ? (
         <InlineNotice tone="error">{model.verifyError}</InlineNotice>
       ) : null}
-      {model.deleteError ? (
-        <InlineNotice tone="error">{model.deleteError}</InlineNotice>
+      {model.archiveError ? (
+        <InlineNotice tone="error">{model.archiveError}</InlineNotice>
       ) : null}
       <div className="relative flex items-center gap-3">
         {model.showCostWarning ? (
@@ -73,7 +73,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
         {model.canVerify && (
           <button
             type="button"
-            disabled={model.verifyPending || model.deletePending}
+            disabled={model.verifyPending || model.archivePending}
             aria-busy={model.verifyPending}
             aria-describedby={`recipe-review-description${model.showCostWarning ? " recipe-cost-warning" : ""}`}
             onClick={() => void model.verify()}
@@ -89,16 +89,16 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
         {model.canArchive && (
           <button
             type="button"
-            disabled={model.deletePending}
-            aria-busy={model.deletePending}
-            onClick={() => void model.remove()}
-            className={`${actionClassName} pressable bg-[#F6DEDA] text-[#A63B3B] disabled:cursor-not-allowed disabled:opacity-45`}
+            disabled={model.archivePending}
+            aria-busy={model.archivePending}
+            onClick={() => void model.archive()}
+            className={`${actionClassName} pressable border border-hairline bg-surface-card text-ink disabled:cursor-not-allowed disabled:opacity-45`}
           >
-            <IconTrash
+            <IconBox
               className="h-[18px] w-[18px] shrink-0"
               strokeWidth={1.5}
             />
-            {model.deletePending ? "Deleting…" : "Delete Recipe"}
+            {model.archivePending ? "Archiving…" : "Archive Recipe"}
           </button>
         )}
       </div>

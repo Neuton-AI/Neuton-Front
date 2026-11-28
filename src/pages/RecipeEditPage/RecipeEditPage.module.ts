@@ -2,7 +2,7 @@ import { useAuth, useShopMemberships } from "@/features/auth/auth";
 import {
   useBarcodePrice,
   useManualProduct,
-  useDeleteRecipe,
+  useArchiveRecipe,
   useRecipe,
   useUpdateRecipe,
 } from "@/features/recipes/recipesApi";
@@ -79,11 +79,11 @@ export function useRecipeEditPage() {
     loading: membershipsLoading,
   } = useShopMemberships(user?.id);
   const canManage = hasPermission("recipes.edit");
-  const canArchive = hasPermission("recipes.archive");
   const query = useRecipe(userId, activeShopId, id);
   const recipe = query.data?.recipe;
+  const canArchive = hasPermission("recipes.archive") && recipe?.isActive === true;
   const update = useUpdateRecipe(userId, activeShopId);
-  const deletion = useDeleteRecipe(userId, activeShopId);
+  const archiveMutation = useArchiveRecipe(userId, activeShopId);
   const barcode = useBarcodePrice(userId, activeShopId);
   const manual = useManualProduct(userId, activeShopId);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -101,7 +101,7 @@ export function useRecipeEditPage() {
   const carouselRef = useRef<HTMLDivElement>(null);
   const focusIngredient = params.get("ingredient");
   const focusedContext = useRef("");
-  const busy = update.isPending || deletion.isPending;
+  const busy = update.isPending || archiveMutation.isPending;
   const editorReady =
     Boolean(draft && recipe && canManage) &&
     !authLoading &&
@@ -431,21 +431,22 @@ export function useRecipeEditPage() {
     }
   }
 
-  async function remove() {
+  async function archive() {
     if (!canArchive || !canManage || busy || !userId || !activeShopId) return;
     if (
       !window.confirm(
-        "Delete this recipe? If it has sales history it will be deactivated instead of permanently removed.",
+        "Archive this recipe? It will be removed from the catalog and new orders. Its ingredients, scans, and order history will be kept.",
       )
-    )
+    ) {
       return;
+    }
     setError(null);
     try {
-      await deletion.mutateAsync({ id });
+      await archiveMutation.mutateAsync({ id });
       navigate("/catalog?tab=recipes", { replace: true });
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Could not delete the recipe.",
+        cause instanceof Error ? cause.message : "Could not archive the recipe.",
       );
     }
   }
@@ -531,7 +532,7 @@ export function useRecipeEditPage() {
     toggleAllergen,
     allergenResetKey,
     save,
-    remove,
+    archive,
     reset,
     close: showDetails,
     retry: () => void query.refetch(),

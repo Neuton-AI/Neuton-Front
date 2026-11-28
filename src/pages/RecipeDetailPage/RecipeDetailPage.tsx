@@ -1,6 +1,6 @@
 import type React from "react";
 import { DocumentSources } from "@/components/DocumentSources/DocumentSources";
-import { Sheet, SheetSection } from "@/components/Sheet/Sheet";
+import { Sheet, SheetBadge, SheetSection } from "@/components/Sheet/Sheet";
 import { ErrorState } from "@/components/feedback";
 import { IconBox } from "@/components/icons";
 import { RecipeDetailActions } from "./components/RecipeDetailActions/RecipeDetailActions";
@@ -56,6 +56,9 @@ export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
               currency={currency}
               incomplete={incomplete}
             />
+            {recipe.isActive === false && (
+              <div><SheetBadge>Archived</SheetBadge></div>
+            )}
             <RecipeIngredientsSection
               recipe={recipe}
               currency={currency}

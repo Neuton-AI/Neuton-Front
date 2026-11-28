@@ -114,6 +114,8 @@ async function mutate<T>(
     revision: 0,
   };
   let response: unknown;
+  const removing = context.method === 'DELETE';
+  const archivingRecipe = removing && kind === 'recipe';
   try {
     await store.transaction(['documents', 'writes'], async (tx) => {
       const docs = tx.objectStore('documents');
@@ -121,9 +123,13 @@ async function mutate<T>(
         LocalDocument | undefined;
       if (!old || old.deleted || old.localOnly)
         throw new ApiError('Sync required', 422, 'SYNC_REQUIRED');
+      if (archivingRecipe && old.data.isActive === false) {
+        response = { ok: true, mode: 'soft' };
+        return;
+      }
       const updatedAt = Math.max(Date.now(), old.updatedAt + 1);
       const body = context.body as Record<string, unknown> | undefined;
-      const deleted = context.method === 'DELETE';
+      const deleted = removing && !archivingRecipe;
       if (deleted && kind === 'receipt' && old.data.status === 'verified')
         throw new ApiError('Deletion unavailable', 422, 'VERIFIED_RECEIPT');
       const data: DocumentData = {
@@ -131,6 +137,7 @@ async function mutate<T>(
           ? optimisticRecipe(old.data, body)
           : old.data),
         ...(action ? {} : body),
+        ...(archivingRecipe ? { isActive: false } : {}),
         id,
         ...(action === 'verify'
           ? { status: kind === 'order' ? 'delivered' : 'verified' }
@@ -159,7 +166,7 @@ async function mutate<T>(
         body: context.body,
         baseVersion: old.updatedAt,
       } satisfies PendingWrite);
-      response = deleted
+      response = removing
         ? { ok: true, mode: 'soft' }
         : kind === 'receipt' && action === 'verify'
           ? {

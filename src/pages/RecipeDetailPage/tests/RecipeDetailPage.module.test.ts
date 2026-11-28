@@ -38,9 +38,9 @@ it("rejects member actions through the public hook as well as the UI", async () 
   await waitFor(() => expect(result.current.recipe).not.toBeNull());
   expect(result.current.canVerify).toBe(false);
   await act(() => result.current.verify());
-  await act(() => result.current.remove());
+  await act(() => result.current.archive());
   expect(result.current.verifyError).toBeNull();
-  expect(result.current.deleteError).toBeNull();
+  expect(result.current.archiveError).toBeNull();
 });
 
 vi.mock("@/features/sync/documentsApi", async () => ({

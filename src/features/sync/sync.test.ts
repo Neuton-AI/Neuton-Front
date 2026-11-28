@@ -127,6 +127,22 @@ const online = () =>
     configurable: true,
   });
 
+it('archives a recipe offline while keeping the detail and queueing one legacy request', async () => {
+  const recipe = { ...buildRecipe(), id, storagePath: 'shop-one/recipes/scan.jpg' };
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put({ ...original, data: recipe });
+  });
+  const path = `/recipes/${id}`;
+  await documentFetch(path, { ...context, method: 'DELETE' });
+  await documentFetch(path, { ...context, method: 'DELETE' });
+
+  expect(await documentFetch(path, context)).toMatchObject({
+    recipe: { id, isActive: false, storagePath: recipe.storagePath, costing: recipe.costing },
+  });
+  expect(await store.get<LocalDocument>('documents', key)).toMatchObject({ deleted: false });
+  expect(await store.writes(scope.key)).toMatchObject([{ path, method: 'DELETE' }]);
+});
+
 it('keeps initialized legacy pricing usable without an extra download or pricing request', async () => {
   const recipe = { ...buildRecipe(), id };
   await store.transaction(['documents', 'settings'], (tx) => {

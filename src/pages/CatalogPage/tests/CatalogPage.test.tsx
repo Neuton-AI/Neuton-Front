@@ -303,7 +303,9 @@ describe("CatalogPage recipes tab incomplete cost", () => {
 
   it("shows only incomplete in the cost field instead of a fake zero price", async () => {
     api.apiFetch.mockImplementation(async (path: string) => {
-      if (path.startsWith("/recipes")) return { recipes: [makeRecipe()] };
+      if (path.startsWith("/recipes")) {
+        return { recipes: [makeRecipe(), { ...makeRecipe(), id: "archived", name: "Archived cake", isActive: false }] };
+      }
       if (path.startsWith("/inventory")) return { items: [] };
       return { receipts: [] };
     });
@@ -311,6 +313,7 @@ describe("CatalogPage recipes tab incomplete cost", () => {
     renderWithRouter(<CatalogPage />, { route: "/catalog" });
 
     expect(await screen.findByText("incomplete")).toBeInTheDocument();
+    expect(screen.queryByText("Archived cake")).toBeNull();
     expect(screen.queryByText("No price yet")).toBeNull();
     expect(screen.queryByText(/ingredients linked/)).toBeNull();
     expect(screen.queryByText("$0.00")).toBeNull();

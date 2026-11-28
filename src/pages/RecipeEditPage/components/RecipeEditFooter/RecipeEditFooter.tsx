@@ -1,5 +1,5 @@
 import type React from "react";
-import { IconTrash } from "@/components/icons";
+import { IconBox } from "@/components/icons";
 import { Button } from "@/components/ui";
 import type { RecipeEditPageModel } from "../../RecipeEditPage.module";
 
@@ -14,12 +14,12 @@ export const RecipeEditFooter: React.FC<IRecipeEditFooter> = ({ model }) => {
         <Button
           variant="outline"
           radius="input"
-          aria-label="Delete recipe"
+          aria-label="Archive recipe"
           disabled={model.busy}
-          onClick={() => void model.remove()}
-          className="h-12 w-12 shrink-0 p-0 text-semantic-error"
+          onClick={() => void model.archive()}
+          className="h-12 w-12 shrink-0 p-0 text-ink"
         >
-          <IconTrash className="h-5 w-5" />
+          <IconBox className="h-5 w-5" />
         </Button>
       )}
       <Button

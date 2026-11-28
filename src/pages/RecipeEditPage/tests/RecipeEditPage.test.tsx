@@ -589,7 +589,7 @@ it("deletes through the existing delete endpoint after confirmation", async () =
   );
   renderEditor();
   await user.click(
-    await screen.findByRole("button", { name: "Delete recipe" }),
+    await screen.findByRole("button", { name: "Archive recipe" }),
   );
   expect(await screen.findByText("Catalog destination")).toBeInTheDocument();
 });

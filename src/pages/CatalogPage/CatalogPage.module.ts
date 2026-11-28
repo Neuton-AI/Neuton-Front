@@ -45,10 +45,9 @@ export function useCatalogPage() {
 
   const receiptsQuery = useReceipts(userId, activeShopId, tab === "receipts");
 
-  const recipes = (recipesQuery.data?.recipes ?? []).map((recipe) => ({
-    ...recipe,
-    ...ingredientLinkSummary(recipe.costing),
-  }));
+  const recipes = (recipesQuery.data?.recipes ?? [])
+    .filter((recipe) => recipe.isActive !== false)
+    .map((recipe) => ({ ...recipe, ...ingredientLinkSummary(recipe.costing) }));
 
   const inventory = inventoryQuery.data?.items ?? [];
 
