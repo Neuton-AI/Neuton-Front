@@ -103,23 +103,3 @@ export function useUpdateReceiptMerchant(userId: UserId, shopId: ShopId) {
     },
   });
 }
-
-export function useDeleteReceipt(
-  userId: UserId,
-  shopId: ShopId,
-): UseMutationResult<{ ok: true }, Error, { id: string }> {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id }) =>
-      apiFetch<{ ok: true }>(`/receipts/${id}`, {
-        method: 'DELETE',
-        userId,
-        shopId,
-      }),
-    onSuccess: (_data, { id }) => {
-      queryClient.removeQueries({ queryKey: receiptsKeys.receipt(shopId, id) });
-      void queryClient.invalidateQueries({ queryKey: receiptsKeys.receipts(shopId) });
-      void queryClient.invalidateQueries({ queryKey: inventoryKeys.inventory(shopId) });
-    },
-  });
-}

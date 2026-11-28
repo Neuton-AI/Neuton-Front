@@ -1,5 +1,4 @@
 import type React from "react";
-import { IconTrash } from "@/components/icons";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import type { ReceiptDetailPageModel } from "../../ReceiptDetailPage.module";
 import { ReceiptDetailStatus } from "../ReceiptDetailStatus/ReceiptDetailStatus";
@@ -9,13 +8,11 @@ type Receipt = NonNullable<ReceiptDetailPageModel["receipt"]>;
 interface IReceiptLines {
   receipt: Receipt;
   currency: string;
-  canVerify: boolean;
 }
 
 export const ReceiptLines: React.FC<IReceiptLines> = ({
   receipt,
   currency,
-  canVerify,
 }) => {
   return (
     <section
@@ -50,7 +47,6 @@ export const ReceiptLines: React.FC<IReceiptLines> = ({
               key={item.id}
               item={item}
               currency={currency}
-              canDelete={receipt.status === "unverified" && canVerify}
             />
           ))}
         </ul>
@@ -62,10 +58,9 @@ export const ReceiptLines: React.FC<IReceiptLines> = ({
 interface IReceiptLine {
   item: Receipt["items"][number];
   currency: string;
-  canDelete: boolean;
 }
 
-const ReceiptLine: React.FC<IReceiptLine> = ({ item, currency, canDelete }) => {
+const ReceiptLine: React.FC<IReceiptLine> = ({ item, currency }) => {
   return (
     <li className="flex items-center justify-between gap-3 border-b border-hairline-soft py-2">
       <div className="flex min-w-0 flex-col">
@@ -85,17 +80,6 @@ const ReceiptLine: React.FC<IReceiptLine> = ({ item, currency, canDelete }) => {
             ? "—"
             : formatMoney(item.totalPrice, currency)}
         </span>
-        {canDelete ? (
-          <button
-            type="button"
-            disabled
-            aria-label={`Delete ${item.rawName}`}
-            title="Line item deletion is coming soon"
-            className="flex h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center text-ink-muted-soft"
-          >
-            <IconTrash className="h-[18px] w-[18px]" strokeWidth={1.5} />
-          </button>
-        ) : null}
       </div>
     </li>
   );
