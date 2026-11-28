@@ -1,4 +1,5 @@
 import type { OrderDetail, OrderStatus } from "@/features/orders/types";
+import type { ShopPermission } from "@/features/shops/types";
 import { ApiError } from "@/lib/api";
 import { renderWithRouter } from "@/test/render";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -23,6 +24,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 
 const state = vi.hoisted(() => ({
   role: "owner" as "owner" | "admin" | "member",
+  permissions: ["orders.view_profit"] as ShopPermission[],
 }));
 
 vi.mock("@/features/auth/auth", async () => {
@@ -38,6 +40,7 @@ vi.mock("@/features/auth/auth", async () => {
     useShopMemberships: () => ({
       memberships: [{ shopId: "shop-1", role: state.role, shops: shop }],
       activeShopId: "shop-1",
+      hasPermission: (permission: ShopPermission) => state.permissions.includes(permission),
       loading: false,
       error: null,
       setActiveShopId: vi.fn(),
@@ -108,6 +111,7 @@ function mockApi(beforeUndo?: () => void) {
 beforeEach(() => {
   api.apiFetch.mockReset();
   state.role = "owner";
+  state.permissions = ["orders.view_profit"];
 });
 
 /** The sheet reads `:id` off the route, so it needs a real route to mount on. */
@@ -121,6 +125,36 @@ function renderDetail() {
     { route: "/orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" },
   );
 }
+
+describe("OrderDetailPage profit", () => {
+  it.each(["admin", "member"] as const)("hides profit and costs from %s even on an older response", async (role) => {
+    state.role = role;
+    state.permissions = [];
+    const order = makeOrderDetail("processing");
+    const paymentSummary = { status: "deposited", totalReceived: "20.00", balanceDue: "42.12",
+      refundDue: "0.00", depositAmount: "20.00", depositDate: null };
+    api.apiFetch.mockResolvedValue({ order: { ...order, paymentSummary } });
+    renderDetail();
+    expect(await screen.findByText("Focaccia")).toBeInTheDocument();
+    expect(screen.getByText("2 × $31.06")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Payments" })).getByText("$42.12")).toBeInTheDocument();
+    expect(screen.queryByText("Profit")).not.toBeInTheDocument();
+    expect(screen.queryByText(/% margin/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Production cost")).not.toBeInTheDocument();
+    expect(screen.queryByText("$22.12")).not.toBeInTheDocument();
+    expect(screen.queryByText("$40.00")).not.toBeInTheDocument();
+  });
+
+  it("renders an order with redacted amounts while the active shop grants profit access", async () => {
+    const { netProfit: _profit, totalCost: _cost, appliedProfitMargin: _margin, items, ...order } = makeOrderDetail("processing");
+    api.apiFetch.mockResolvedValue({ order: { ...order, items: items.map(({ unitCost: _unitCost, ...item }) => item) } });
+    renderDetail();
+    expect(await screen.findByText("Focaccia")).toBeInTheDocument();
+    expect(screen.getByText("2 × $31.06")).toBeInTheDocument();
+    expect(screen.queryByText("Profit")).not.toBeInTheDocument();
+    expect(screen.queryByText(/% margin|NaN|Production cost/)).not.toBeInTheDocument();
+  });
+});
 
 describe("OrderDetailPage payments", () => {
   it("records a deposit and shows the payment history and balance from the server", async () => {

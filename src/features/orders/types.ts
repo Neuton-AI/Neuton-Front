@@ -35,7 +35,7 @@ export type FinishedStock = {
   sourceOrderItemId: string;
   quantityAdded: number;
   quantityRemaining: number;
-  unitCost: string;
+  unitCost?: string;
   costComplete: boolean | null;
   createdAt: string;
 };
@@ -57,13 +57,13 @@ export type Order = {
   destinationAddress: string | null;
   deliveryDistanceKm: string;
   deliveryFee: string;
-  appliedProfitMargin: string | null;
-  totalCost: string;
+  appliedProfitMargin?: string | null;
+  totalCost?: string;
   totalAmount: string;
   documentUrl: string | null;
   status: OrderStatus;
   paymentSummary?: OrderPaymentSummary;
-  netProfit: number;
+  netProfit?: number;
   createdAt: string;
 };
 
@@ -83,7 +83,7 @@ export type OrderDetailItem = {
   name: string;
   quantity: string;
   costComplete?: boolean | null;
-  unitCost: string;
+  unitCost?: string;
   unitPrice: string;
 };
 
@@ -130,3 +130,8 @@ export type UpdateOrderBody = Partial<Pick<ReviewedCreateOrderBody,
 };
 
 export type OrderEditSnapshot = { order: OrderDetail; syncVersion: number };
+
+export type CreateOrderResult = {
+  order: Order;
+  totals: { totalAmount: number; deliveryFee: number; totalCost?: number; netProfit?: number; profitMarginPercent?: number };
+};

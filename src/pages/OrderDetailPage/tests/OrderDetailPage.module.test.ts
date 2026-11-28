@@ -26,7 +26,7 @@ it("derives margin from server money and exposes failed delivery near its action
   );
   const { result } = renderHookWithProviders(() => useOrderDetailPage());
   await waitFor(() => expect(result.current.order).not.toBeNull());
-  expect(result.current.marginPercent).toBeCloseTo((22.12 / 62.12) * 100);
+  expect(result.current.profit?.marginPercent).toBeCloseTo((22.12 / 62.12) * 100);
   await act(() => result.current.markDelivered());
   expect(result.current.markError).toBe("Delivery failed");
   expect(result.current.error).toBeNull();

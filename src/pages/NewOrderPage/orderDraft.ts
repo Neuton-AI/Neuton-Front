@@ -21,7 +21,7 @@ export type DraftLine = {
   name: string;
   imageUrl: string | null;
   unitPrice: string;
-  unitCost: string;
+  unitCost?: string;
   costComplete: boolean;
   available: boolean;
   pricingPending: boolean;

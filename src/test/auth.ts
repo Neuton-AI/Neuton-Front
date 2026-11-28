@@ -1,10 +1,12 @@
 import { vi } from 'vitest';
+import type { ShopPermission } from '@/features/shops/types';
 import { buildShop } from './factories/shops.factory';
 
 export const authState = {
   userId: 'userId-1' as string | null,
   activeShopId: 'shop-1' as string | null,
   role: 'owner' as 'owner' | 'admin' | 'member',
+  permissions: ['orders.view_profit'] as ShopPermission[],
   loading: false,
   shop: buildShop(),
   hasMembership: true,
@@ -24,6 +26,8 @@ export const authMock = {
       ? [{ shopId: 'shop-1', role: authState.role, shops: authState.shop }]
       : [],
     activeShopId: authState.activeShopId,
+    hasPermission: (permission: ShopPermission) => !authState.loading && authState.hasMembership &&
+      authState.activeShopId === 'shop-1' && authState.permissions.includes(permission),
     loading: authState.loading,
     error: null,
     setActiveShopId: selectShop,
@@ -36,6 +40,7 @@ export function resetAuth() {
     userId: 'userId-1',
     activeShopId: 'shop-1',
     role: 'owner',
+    permissions: ['orders.view_profit'],
     loading: false,
     shop: buildShop(),
     hasMembership: true,

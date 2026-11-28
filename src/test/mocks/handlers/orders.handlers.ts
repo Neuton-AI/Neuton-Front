@@ -11,7 +11,7 @@ export const ordersHandlers = [
     apiPath('/orders/:id'),
     ({ request, params }) =>
       requireContext(request) ??
-      HttpResponse.json({ order: { ...buildOrder({ id: String(params.id) }), items: [] } }),
+      HttpResponse.json({ order: { ...buildOrder({ id: String(params.id), shopId: request.headers.get('x-shop-id')! }), items: [] } }),
   ),
   http.post(
     apiPath('/orders'),

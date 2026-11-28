@@ -14,7 +14,7 @@ vi.mock('@/features/auth/auth', async () => (await import('@/test/auth')).authMo
 vi.mock('@/features/sync/documentsApi', async () => ({ documentFetch: (await import('@/lib/api')).apiFetch }));
 beforeEach(resetAuth);
 const snapshot = (deliveryDate: string | null | undefined, costComplete?: boolean | null) => ({
-  ...buildOrder({ id: 'saved', deliveryFee: '0.00', totalAmount: '20.00', totalCost: '4.00', netProfit: 0 }),
+  ...buildOrder({ id: 'saved', shopId: 'shop-1', deliveryFee: '0.00', totalAmount: '20.00', totalCost: '4.00', netProfit: 0 }),
   deliveryDistanceKm: '50.00', deliveryDate,
   items: [{ id: 'line', recipeId: 'deleted-recipe', name: 'Original recipe name', quantity: '1', unitPrice: '20.00', unitCost: '4.00', costComplete }],
 });

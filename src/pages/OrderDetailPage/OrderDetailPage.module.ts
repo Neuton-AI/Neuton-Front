@@ -25,7 +25,7 @@ export function useOrderDetailPage() {
 
   const { user, userId } = useAuth();
 
-  const { memberships, activeShopId } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
   const role = memberships.find(membership => membership.shopId === activeShopId)?.role;
   const canEdit = role === "owner" || role === "admin";
 
@@ -133,10 +133,14 @@ export function useOrderDetailPage() {
     }
   };
 
-  const marginPercent =
-    order && toNumber(order.totalAmount) > 0
-      ? (order.netProfit / toNumber(order.totalAmount)) * 100
-      : 0;
+  const canViewFinancials = order?.shopId === activeShopId && hasPermission("orders.view_profit");
+  const netProfit = order?.netProfit;
+  let profit: { amount: number; marginPercent: number } | null = null;
+  if (canViewFinancials && typeof netProfit === "number" && Number.isFinite(netProfit)) {
+    const orderTotal = toNumber(order?.totalAmount);
+    profit = { amount: netProfit, marginPercent: orderTotal > 0 ? netProfit / orderTotal * 100 : 0 };
+  }
+  const productionCost = canViewFinancials ? order?.totalCost : undefined;
 
   const markOrderPending = markOrder.isPending;
   return {
@@ -162,7 +166,8 @@ export function useOrderDetailPage() {
     markDelivered,
     canEdit,
     edit: () => navigate(`/orders/${id}/edit`, { state: { fromOrderDetail: true } }),
-    marginPercent,
+    profit,
+    productionCost,
     markOrderPending,
   };
 }

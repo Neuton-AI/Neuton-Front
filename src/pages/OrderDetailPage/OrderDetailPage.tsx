@@ -38,7 +38,7 @@ export const OrderDetailPage: React.FC = () => {
             <OrderSummary
               order={order}
               currency={currency}
-              marginPercent={model.marginPercent}
+              profit={model.profit}
             />
             <OrderItems order={order} currency={currency} />
             <OrderPayments key={order.id} order={order} currency={currency} canEdit={model.canEdit}
@@ -48,16 +48,16 @@ export const OrderDetailPage: React.FC = () => {
               order={order}
               currency={currency}
             />
-            <SheetSection title="Cost">
+            {model.productionCost !== undefined && <SheetSection title="Cost">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-label text-ink-muted">
                   {order.items.some(item => item.costComplete === false) ? 'Known production cost' : 'Production cost'}
                 </span>
                 <span className="text-body text-ink">
-                  {formatMoney(order.totalCost, currency)}
+                  {formatMoney(model.productionCost, currency)}
                 </span>
               </div>
-            </SheetSection>
+            </SheetSection>}
             {order.sources?.length ? (
               <SheetSection title="Original scans">
                 <DocumentSources
