@@ -19,24 +19,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * The symptom was a dead flat line on 7D/30D/90D while 1Y still looked right.
  */
 
-const SHOP_ID = "shop-1";
+const auth = vi.hoisted(() => ({ role: "owner", shopId: "shop-1", shopLoading: false }));
 
 vi.mock("@/features/auth/auth", () => ({
   useAuth: () => ({ user: { id: "u1" }, userId: "test-userId", loading: false }),
   useShopMemberships: () => ({
     memberships: [
       {
-        shopId: SHOP_ID,
-        role: "owner" as const,
-        shops: { id: SHOP_ID, name: "testShop", currency: "USD" },
+        shopId: auth.shopId,
+        role: auth.role,
+        shops: { id: auth.shopId, name: "testShop", currency: "USD" },
       },
     ],
-    activeShopId: SHOP_ID,
-    loading: false,
+    activeShopId: auth.shopId,
+    loading: auth.shopLoading,
+    hasPermission: (grant: string) => !auth.shopLoading && (
+      grant === "orders.view" || grant === "inventory.view" ||
+      (auth.role === "owner" && grant === "dashboard.view_financials")
+    ),
     error: null,
     setActiveShopId: vi.fn(),
   }),
-  useCurrentShop: () => ({ id: SHOP_ID, name: "testShop", currency: "USD" }),
+  useCurrentShop: () => ({ id: auth.shopId, name: "testShop", currency: "USD" }),
 }));
 
 /** Only the days that had orders, exactly as the backend reports them. */
@@ -130,11 +134,67 @@ async function showPeriod(tab: "7D" | "30D" | "90D" | "1Y", buckets: number) {
 }
 
 beforeEach(() => {
+  Object.assign(auth, { role: "owner", shopId: "shop-1", shopLoading: false });
   stubDashboard();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("DashboardPage shop permissions", () => {
+  function prepareTraffic(empty: boolean) {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const path = new URL(url, window.location.origin).pathname;
+      calls.push(path);
+      const responses = {
+        "/api/v1/analytics/dashboard": summary("30d"),
+        "/api/v1/analytics/low-stock": { lowStock: empty ? [] : [
+          { id: "flour", name: "Flour", unit: "g", currentQuantity: 2, reorderLevel: 4 },
+        ] },
+        "/api/v1/analytics/recent-orders": { orders: empty ? [] : [
+          { id: "order-1", orderNumber: 5, customerName: "Maya", totalAmount: "42.00", status: "processing" },
+        ] },
+      };
+      return { ok: true, status: 200, text: async () => JSON.stringify(responses[path as keyof typeof responses]) };
+    }));
+    return calls;
+  }
+
+  it.each(["admin", "member"])("serves the operational dashboard to %s without financial requests", async role => {
+    auth.role = role;
+    const calls = prepareTraffic(false);
+    renderWithRouter(<DashboardPage />);
+    expect(await screen.findByText("Flour")).toBeVisible();
+    expect(await screen.findByRole("link", { name: /Maya/ })).toHaveAttribute("href", "/orders/order-1");
+    expect(screen.queryByRole("region", { name: "Net profit" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Revenue")).not.toBeInTheDocument();
+    expect(calls.sort()).toEqual(["/api/v1/analytics/low-stock", "/api/v1/analytics/recent-orders"]);
+  });
+
+  it("keeps empty operational sections when there is no data", async () => {
+    auth.role = "member";
+    const calls = prepareTraffic(true);
+    renderWithRouter(<DashboardPage />);
+    expect(await screen.findByText("No recent orders.")).toBeVisible();
+    expect(await screen.findByText("No items are low on stock.")).toBeVisible();
+    expect(calls).not.toContain("/api/v1/analytics/dashboard");
+  });
+
+  it("loads populated financial and operational sections for the Owner", async () => {
+    const calls = prepareTraffic(false);
+    const view = renderWithRouter(<DashboardPage />);
+    expect(await screen.findByText("$125.00")).toBeVisible();
+    expect(await screen.findByText("Flour")).toBeVisible();
+    expect(calls).toContain("/api/v1/analytics/dashboard");
+    auth.role = "member";
+    auth.shopId = "shop-2";
+    view.rerender(<DashboardPage />);
+    expect(screen.queryByText("$125.00")).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Maya/ })).toBeVisible();
+    expect(calls.filter(path => path === "/api/v1/analytics/dashboard")).toHaveLength(1);
+  });
 });
 
 describe("DashboardPage profit chart", () => {

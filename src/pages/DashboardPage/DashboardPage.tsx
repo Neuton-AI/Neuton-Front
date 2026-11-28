@@ -8,6 +8,7 @@ import { DashboardHeader } from "./components/DashboardHeader/DashboardHeader";
 import { DashboardMetrics } from "./components/DashboardMetrics/DashboardMetrics";
 import { useDashboardPage } from "./DashboardPage.module";
 import { ProfitPanel } from "./components/ProfitPanel/ProfitPanel";
+import { DashboardOperations } from "./components/DashboardOperations/DashboardOperations";
 
 export const DashboardPage: React.FC = () => {
   const model = useDashboardPage();
@@ -23,14 +24,12 @@ export const DashboardPage: React.FC = () => {
         <div className="flex-1 space-y-3 px-4 pb-32">
           <DashboardHeader {...model} />
           <InstallAppPopover />
-          {model.error ? (
-            <ErrorState
-              message={model.errorMessage}
-              onRetry={model.handleRetry}
-            />
-          ) : null}
-          <ProfitPanel {...model} />
-          <DashboardMetrics {...model} />
+          {model.canViewFinancials && <>
+            {model.error && <ErrorState message={model.errorMessage} onRetry={model.handleRetry} />}
+            <ProfitPanel {...model} />
+            <DashboardMetrics {...model} />
+          </>}
+          <DashboardOperations lowStock={model.lowStock} recentOrders={model.recentOrders} currency={model.currency} />
         </div>
       }
       footer={<BottomNav />}

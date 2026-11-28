@@ -6,4 +6,8 @@ export const analyticsHandlers = [
     apiPath('/analytics/dashboard'),
     ({ request }) => requireContext(request) ?? HttpResponse.json(buildDashboard()),
   ),
+  http.get(apiPath('/analytics/low-stock'), ({ request }) =>
+    requireContext(request) ?? HttpResponse.json({ lowStock: [] })),
+  http.get(apiPath('/analytics/recent-orders'), ({ request }) =>
+    requireContext(request) ?? HttpResponse.json({ orders: [] })),
 ];

@@ -1,4 +1,4 @@
-import { useDashboardSummary } from "@/features/analytics/analyticsApi";
+import { useDashboardLowStock, useDashboardRecentOrders, useDashboardSummary } from "@/features/analytics/analyticsApi";
 import type { DashboardPeriod } from "@/features/analytics/types";
 import { useChartSeries } from "@/features/analytics/usePeriodSeries";
 import {
@@ -23,6 +23,7 @@ export function useDashboardPage() {
     loading: shopsLoading,
     error: shopsError,
     setActiveShopId,
+    hasPermission,
   } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
@@ -35,11 +36,19 @@ export function useDashboardPage() {
     "average",
   );
 
-  const { data, isLoading, error, refetch } = useDashboardSummary(
+  const canViewFinancials = hasPermission("dashboard.view_financials");
+  const canViewLowStock = hasPermission("inventory.view");
+  const canViewRecentOrders = hasPermission("orders.view");
+  const financialQuery = useDashboardSummary(
     userId,
     activeShopId,
     period,
+    canViewFinancials,
   );
+  const lowStock = useDashboardLowStock(userId, activeShopId, canViewLowStock);
+  const recentOrders = useDashboardRecentOrders(userId, activeShopId, canViewRecentOrders);
+  const { isLoading, error, refetch } = financialQuery;
+  const data = canViewFinancials ? financialQuery.data : undefined;
 
   const series = useChartSeries(data?.graph ?? [], period);
 
@@ -55,7 +64,7 @@ export function useDashboardPage() {
     DASHBOARD_PERIODS.find((entry) => entry.key === period)?.label ?? period;
   const handleSetUpShop = () => navigate("/profile");
   const handleRetry = () => {
-    void refetch();
+    if (canViewFinancials) void refetch();
   };
   const dateLabel = new Date()
     .toLocaleDateString("en-US", {
@@ -94,6 +103,9 @@ export function useDashboardPage() {
     trend,
     periodLabel,
     handleSetUpShop,
+    canViewFinancials,
+    lowStock: canViewLowStock ? lowStock : null,
+    recentOrders: canViewRecentOrders ? recentOrders : null,
   };
 }
 export type DashboardPageModel = ReturnType<typeof useDashboardPage>;
