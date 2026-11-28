@@ -1,4 +1,3 @@
-import type { MediaKind } from "@/features/uploads/types";
 import {
   useAuth,
   useCurrentShop,
@@ -17,14 +16,11 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "inventory", label: "Inventory" },
 ];
 
-const CAPTURE_KIND: Partial<Record<Tab, MediaKind>> = {
-  recipes: "recipe",
-};
 export function useCatalogPage() {
   const location = useLocation();
   const { user, userId } = useAuth();
 
-  const { memberships, activeShopId } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
 
@@ -36,6 +32,9 @@ export function useCatalogPage() {
   const tab: Tab = TABS.some((t) => t.key === requestedTab)
     ? (requestedTab as Tab)
     : "recipes";
+  const canCreateRecipe = hasPermission("recipes.create");
+  const captureKind: "recipe" | undefined = tab === "recipes" && canCreateRecipe ? "recipe" : undefined;
+  const canCaptureForTab = tab === "recipes" ? canCreateRecipe : hasPermission("receipts.upload");
 
   // Each tab is its own query, enabled only while visible: `/recipes` costs
   // every recipe against live inventory, so fetching all three on mount is both
@@ -110,7 +109,8 @@ export function useCatalogPage() {
     },
     shop,
     tab,
-    captureKind: CAPTURE_KIND[tab],
+    captureKind,
+    canCaptureForTab,
     recipes,
     inventory,
     receipts,

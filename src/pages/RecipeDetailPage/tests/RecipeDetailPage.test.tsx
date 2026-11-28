@@ -37,6 +37,8 @@ vi.mock("@/features/auth/auth", async () => {
     useShopMemberships: () => ({
       memberships: [{ shopId: "shop-1", role: state.role, shops: shop }],
       activeShopId: "shop-1",
+      hasPermission: (permission: string) => state.role !== "member" &&
+        ["recipes.edit", "recipes.verify", "recipes.archive"].includes(permission),
       loading: false,
       error: null,
       setActiveShopId: vi.fn(),

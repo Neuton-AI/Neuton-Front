@@ -21,7 +21,7 @@ export function useRecipeDetailPage() {
 
   const { user, userId } = useAuth();
 
-  const { memberships, activeShopId } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
 
@@ -66,11 +66,10 @@ export function useRecipeDetailPage() {
 
   const navigate = useNavigate();
 
-  // Verification is an owner/admin action server-side, so a member would only
-  // ever earn a 403 from a button they could see.
-  const role = memberships.find((row) => row.shopId === activeShopId)?.role;
-
-  const canVerify = role === "owner" || role === "admin";
+  const canVerify = hasPermission("recipes.verify") && recipe?.status === "unverified";
+  const canEdit = hasPermission("recipes.edit") &&
+    (recipe?.status === "unverified" || recipe?.status === "verified");
+  const canArchive = hasPermission("recipes.archive") && Boolean(recipe) && recipe?.status !== "unverified";
 
   // Polling while the worker is extracting is baked into the query hook:
   // it keeps a quiet 3s refetch while status is pending/processing.
@@ -87,8 +86,9 @@ export function useRecipeDetailPage() {
       !id ||
       !canVerify ||
       verifyMutation.isPending
-    )
+    ) {
       return;
+    }
 
     setVerifyError(null);
     try {
@@ -114,10 +114,11 @@ export function useRecipeDetailPage() {
       !userId ||
       !activeShopId ||
       !id ||
-      !canVerify ||
+      !canArchive ||
       deleteMutation.isPending
-    )
+    ) {
       return;
+    }
     if (
       !window.confirm(
         "Delete this recipe? If it has sales history it will be deactivated instead of permanently removed.",
@@ -175,7 +176,7 @@ export function useRecipeDetailPage() {
   const verifyPending = verifyMutation.isPending;
   const deletePending = deleteMutation.isPending;
   const edit = (ingredient?: number) => {
-    if (!canVerify || !id) return;
+    if (!canEdit || !id) return;
     openEditor(ingredient);
   };
   return {
@@ -190,6 +191,8 @@ export function useRecipeDetailPage() {
     currency,
     close,
     canVerify,
+    canEdit,
+    canArchive,
     verify,
     steps,
     remove,

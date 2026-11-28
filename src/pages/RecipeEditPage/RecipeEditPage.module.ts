@@ -74,11 +74,12 @@ export function useRecipeEditPage() {
   const { user, userId, loading: authLoading } = useAuth();
   const {
     memberships,
+    hasPermission,
     activeShopId,
     loading: membershipsLoading,
   } = useShopMemberships(user?.id);
-  const role = memberships.find((row) => row.shopId === activeShopId)?.role;
-  const canManage = role === "owner" || role === "admin";
+  const canManage = hasPermission("recipes.edit");
+  const canArchive = hasPermission("recipes.archive");
   const query = useRecipe(userId, activeShopId, id);
   const recipe = query.data?.recipe;
   const update = useUpdateRecipe(userId, activeShopId);
@@ -431,7 +432,7 @@ export function useRecipeEditPage() {
   }
 
   async function remove() {
-    if (!canManage || busy || !userId || !activeShopId) return;
+    if (!canArchive || !canManage || busy || !userId || !activeShopId) return;
     if (
       !window.confirm(
         "Delete this recipe? If it has sales history it will be deactivated instead of permanently removed.",
@@ -519,6 +520,7 @@ export function useRecipeEditPage() {
     error: error ?? (query.error instanceof Error ? query.error.message : null),
     loading: authLoading || membershipsLoading || query.isLoading,
     canManage,
+    canArchive,
     busy,
     saving: update.isPending,
     changeField,

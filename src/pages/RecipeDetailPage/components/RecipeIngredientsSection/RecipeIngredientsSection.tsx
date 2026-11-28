@@ -16,7 +16,7 @@ interface IRecipeIngredientsSection {
   incomplete: boolean;
   total: number;
   linked: number;
-  canVerify: boolean;
+  canEdit: boolean;
   onLink: RecipeDetailPageModel["edit"];
 }
 
@@ -26,7 +26,7 @@ export const RecipeIngredientsSection: React.FC<IRecipeIngredientsSection> = ({
   incomplete,
   total,
   linked,
-  canVerify,
+  canEdit,
   onLink,
 }) => {
   const isUnverified = recipe.status === "unverified";
@@ -62,7 +62,7 @@ export const RecipeIngredientsSection: React.FC<IRecipeIngredientsSection> = ({
         ingredients={recipe.costing.ingredients}
         showLinkStatus={linked < total}
         onLink={onLink}
-        canManage={canVerify}
+        canManage={canEdit}
       />
       {recipe.costing.ingredients.length > 0 ? (
         <p className="text-label font-medium text-ink-muted">

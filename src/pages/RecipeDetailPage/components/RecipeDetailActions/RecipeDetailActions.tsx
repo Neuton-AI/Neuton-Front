@@ -44,10 +44,7 @@ interface IRecipeDetailActions {
 export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
   model,
 }) => {
-  const recipe = model.recipe;
-  if (!recipe || !model.canVerify) return null;
-  const isUnverified = recipe.status === "unverified";
-  const isReviewedState = isUnverified || recipe.status === "verified";
+  if (!model.canEdit && !model.canVerify && !model.canArchive) return null;
   return (
     <div className="relative flex shrink-0 flex-col gap-3 border-t border-hairline px-5 pt-3">
       {model.verifyError ? (
@@ -60,7 +57,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
         {model.showCostWarning ? (
           <RecipeCostWarning exiting={model.costWarningExiting} />
         ) : null}
-        {isReviewedState ? (
+        {model.canEdit && (
           <button
             type="button"
             onClick={() => model.edit()}
@@ -72,8 +69,8 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             />
             Edit Recipe
           </button>
-        ) : null}
-        {isUnverified ? (
+        )}
+        {model.canVerify && (
           <button
             type="button"
             disabled={model.verifyPending || model.deletePending}
@@ -88,7 +85,8 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             />
             {model.verifyPending ? "Verifying…" : "Verify Recipe"}
           </button>
-        ) : (
+        )}
+        {model.canArchive && (
           <button
             type="button"
             disabled={model.deletePending}

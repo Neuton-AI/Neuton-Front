@@ -1,4 +1,4 @@
-import { resetAuth } from "@/test/auth";
+import { authState, resetAuth } from "@/test/auth";
 import { buildRecipe } from "@/test/factories/recipes.factory";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
@@ -11,7 +11,20 @@ vi.mock(
   "@/features/auth/auth",
   async () => (await import("@/test/auth")).authMock,
 );
-beforeEach(resetAuth);
+beforeEach(() => {
+  resetAuth();
+  authState.permissions.push("recipes.create", "receipts.upload");
+});
+
+it("keeps recipe capture out of a Member's catalog entry point", async () => {
+  authState.role = "member";
+  authState.permissions = ["recipes.view", "receipts.upload"];
+  server.use(http.get(apiPath("/recipes"), () => HttpResponse.json({ recipes: [] })));
+  renderWithRouter(<CatalogPage />, { route: "/catalog" });
+  expect(await screen.findByRole("heading", { name: "No recipes yet" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Scan or upload" })).toHaveAttribute("href", "/capture");
+  expect(screen.queryByText("Tap + to scan or upload")).toBeNull();
+});
 it("shows the unit cost for supermarket-linked ingredients without optional server counts", async () => {
   const recipe = buildRecipe();
   recipe.costing.ingredients[0]!.generalPriceId = "price-1";
