@@ -39,15 +39,20 @@ it('keeps the add, totals and save controls together outside the scrollable orde
   expect(add).toHaveFocus();
 });
 
-it('lets a Member price and save an order with redacted totals', async () => {
+it('lets a Member save an order using only bootstrap shop defaults and redacted totals', async () => {
   authState.role = 'member';
   authState.permissions = ['orders.create'];
+  authState.shop = { id: 'shop-1', name: 'Test shop', currency: 'USD', timezone: 'UTC', deliveryBaseFee: '5.75' };
+  let payload: unknown;
   server.use(
     http.get(apiPath('/recipes'), () => HttpResponse.json({ recipes: [buildRecipe({ status: 'verified' })] })),
-    http.post(apiPath('/orders'), () => HttpResponse.json({
-      order: { id: 'saved' },
-      totals: { totalAmount: 10, deliveryFee: 0 },
-    }, { status: 201 })),
+    http.post(apiPath('/orders'), async ({ request }) => {
+      payload = await request.json();
+      return HttpResponse.json({
+        order: { id: 'saved' },
+        totals: { totalAmount: 15.75, deliveryFee: 5.75 },
+      }, { status: 201 });
+    }),
   );
   const user = userEvent.setup();
   renderPage();
@@ -60,6 +65,7 @@ it('lets a Member price and save an order with redacted totals', async () => {
   expect(screen.getByLabelText('Delivery date')).toHaveValue(screen.getByLabelText('Order date').getAttribute('value'));
   await user.click(screen.getByRole('button', { name: 'Save order' }));
   expect(await screen.findByRole('heading', { name: 'Saved order' })).toBeInTheDocument();
+  expect(payload).toMatchObject({ deliveryFee: '5.75' });
 });
 
 it('blocks delivery before the order date and saves after correcting it to the same day', async () => {

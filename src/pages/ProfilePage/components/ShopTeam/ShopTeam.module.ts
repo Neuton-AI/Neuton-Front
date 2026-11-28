@@ -4,9 +4,9 @@ import {
 } from "@/features/shops/shopTeamApi";
 import { useEffect, useRef, useState } from "react";
 
-export function useShopTeam(userId: string, shopId: string) {
+export function useShopTeam(userId: string, shopId: string, isOwner: boolean) {
   const roster = useShopTeamMembers(userId, shopId);
-  const outgoing = useOutgoingInvitations(userId, shopId);
+  const outgoing = useOutgoingInvitations(userId, shopId, isOwner);
   const send = useSendShopInvitation(userId, shopId);
   const cancel = useCancelShopInvitation(userId, shopId);
   const changeRole = useChangeShopTeamRole(userId, shopId);

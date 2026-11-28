@@ -1,18 +1,19 @@
 import { vi } from 'vitest';
-import type { ShopPermission } from '@/features/shops/types';
+import type { SessionShop, ShopPermission } from '@/features/shops/types';
 import { buildShop } from './factories/shops.factory';
 
-const orderPermissions: ShopPermission[] = [
+const ownerPermissions: ShopPermission[] = [
   'orders.view_profit', 'orders.create', 'orders.edit', 'orders.mark_delivered', 'orders.undo_delivery', 'orders.cancel',
+  'settings.view', 'settings.edit', 'team.view',
 ];
 
 export const authState = {
   userId: 'userId-1' as string | null,
   activeShopId: 'shop-1' as string | null,
   role: 'owner' as 'owner' | 'admin' | 'member',
-  permissions: [...orderPermissions],
+  permissions: [...ownerPermissions],
   loading: false,
-  shop: buildShop(),
+  shop: buildShop() as SessionShop,
   hasMembership: true,
 };
 export const selectShop = vi.fn();
@@ -44,7 +45,7 @@ export function resetAuth() {
     userId: 'userId-1',
     activeShopId: 'shop-1',
     role: 'owner',
-    permissions: [...orderPermissions],
+    permissions: [...ownerPermissions],
     loading: false,
     shop: buildShop(),
     hasMembership: true,

@@ -58,9 +58,12 @@ export type Shop = {
   updatedAt: string;
 };
 
+type SessionShopFields = 'id' | 'name' | 'currency' | 'timezone' | 'deliveryBaseFee';
+export type SessionShop = Pick<Shop, SessionShopFields> & Partial<Omit<Shop, SessionShopFields>>;
+
 export type ShopMembership = {
   shopId: string;
   role: 'owner' | 'admin' | 'member';
-  shops: Shop;
+  shops: SessionShop;
   permissions?: readonly ShopPermission[];
 };

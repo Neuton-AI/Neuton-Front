@@ -54,10 +54,11 @@ export function useRemoveShopTeamMember(userId: string, shopId: string) {
   });
 }
 
-export function useOutgoingInvitations(userId: string, shopId: string) {
+export function useOutgoingInvitations(userId: string, shopId: string, enabled: boolean) {
   return useQuery({
     queryKey: [...teamKey(userId, shopId), "invitations"],
     queryFn: ({ signal }) => apiFetch<{ invitations: OutgoingInvitation[] }>(`${teamPath}/invitations`, { userId, shopId, signal }),
+    enabled,
     gcTime: 0,
   });
 }

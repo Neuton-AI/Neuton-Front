@@ -9,6 +9,9 @@ vi.mock("@/features/auth/auth", () => ({ useAuth: () => ({ session: null }) }));
 it("renders account status and forwards tab and sign-out actions", async () => {
   const model: ProfilePageModel = {
     role: undefined,
+    canViewTeam: false,
+    canViewSettings: false,
+    canEditSettings: false,
     handleSelectShop: vi.fn(),
     handleSaved: vi.fn(),
     user: null,

@@ -2,7 +2,7 @@ import { authState, resetAuth } from "@/test/auth";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -66,15 +66,21 @@ it("opens Team from Profile Shop and sends and cancels an invitation", async () 
   expect(await screen.findByRole("tab", { name: "shop" })).toHaveAttribute("aria-selected", "true");
 });
 
-it.each(["admin", "member"] as const)("keeps Team hidden from a shop %s, including direct navigation", async (role) => {
+it.each(["admin", "member"] as const)("opens the roster directly as %s without Owner controls", async (role) => {
   authState.role = role;
+  authState.permissions = ["team.view"];
   const roster = vi.fn(() => HttpResponse.json({ members: [] }));
-  server.use(http.get(apiPath(`${team}/members`), roster));
+  const outgoing = vi.fn(() => new HttpResponse(null, { status: 403 }));
+  server.use(
+    http.get(apiPath(`${team}/members`), roster),
+    http.get(apiPath(`${team}/invitations`), outgoing),
+  );
   renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
-  await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Target profit margin" })).toBeInTheDocument());
-  expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Team" })).toBeNull();
-  expect(roster).not.toHaveBeenCalled();
+  expect(await screen.findByText("No team members yet")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Invite teammate" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Pending invitations" })).toBeNull();
+  expect(roster).toHaveBeenCalledOnce();
+  expect(outgoing).not.toHaveBeenCalled();
 });
 
 it("refreshes the roster and pending list when an invitation was already accepted", async () => {

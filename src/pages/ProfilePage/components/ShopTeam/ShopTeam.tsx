@@ -42,13 +42,15 @@ function TeamList({ label, loading, errorMessage, retry, emptyMessage, children 
   );
 }
 
-export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId: string; shopName: string }) {
+export function ShopTeam({ userId, shopId, shopName, isOwner }: {
+  userId: string; shopId: string; shopName: string; isOwner: boolean;
+}) {
   const {
     roster, outgoing, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId,
     updateMemberRole, changingRole,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing, removalError,
-  } = useShopTeam(userId, shopId);
+  } = useShopTeam(userId, shopId, isOwner);
   const members = roster.data?.members ?? [];
   const invitations = outgoing.data?.invitations ?? [];
 
@@ -64,14 +66,14 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
             <h1 ref={headingRef} tabIndex={-1} className="font-display text-title font-semibold text-ink focus:outline-none">Team</h1>
             <p className="break-words text-body text-ink-muted">{shopName}</p>
           </div>
-          <button
+          {isOwner && <button
             type="button"
             onClick={() => setPickerOpen(true)}
             className="pressable inline-flex min-h-11 shrink-0 items-center gap-2 rounded-input bg-brand-primary-active px-3 text-label font-semibold text-ink-on-primary"
           >
             <IconPlus className="h-[17px] w-[17px]" />
             Invite teammate
-          </button>
+          </button>}
         </div>
       </header>
       {notice && <InlineNotice tone={notice.tone}>{notice.message}</InlineNotice>}
@@ -91,13 +93,13 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
               </span>
               <div className="min-w-0 flex-1"><TeamAccountIdentity account={member} /></div>
               <span className="shrink-0 rounded-pill bg-surface-card px-2 py-1 text-xs font-semibold text-ink">{roleLabels[member.role]}</span>
-              <TeamMemberActions member={member} busy={changingRole || removing}
-                onChangeRole={(role) => void updateMemberRole(member, role)} onRemove={() => requestRemoval(member)} />
+              {isOwner && <TeamMemberActions member={member} busy={changingRole || removing}
+                onChangeRole={(role) => void updateMemberRole(member, role)} onRemove={() => requestRemoval(member)} />}
             </li>
           ))}
         </TeamList>
       </section>
-      <section className="flex flex-col gap-3" aria-labelledby="team-invitations-heading">
+      {isOwner && <section className="flex flex-col gap-3" aria-labelledby="team-invitations-heading">
         <h2 id="team-invitations-heading" ref={invitationsHeadingRef} tabIndex={-1} className="eyebrow font-semibold">Pending invitations</h2>
         <TeamList
           label="Pending invitations"
@@ -128,8 +130,8 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
             </li>
           ))}
         </TeamList>
-      </section>
-      {removalTarget && (
+      </section>}
+      {isOwner && removalTarget && (
         <ConfirmDialog
           open
           variant="standard"
@@ -143,7 +145,7 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
           onConfirm={() => void confirmRemoval()}
         />
       )}
-      {pickerOpen && (
+      {isOwner && pickerOpen && (
         <InviteTeammateSheet
           userId={userId}
           shopId={shopId}

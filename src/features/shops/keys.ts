@@ -1,4 +1,4 @@
-import type { ShopId } from '@/lib/queryTypes';
+import type { ShopId, UserId } from '@/lib/queryTypes';
 export const shopsKeys = {
-  shop: (shopId: ShopId) => ['shop', shopId] as const,
+  shop: (userId: UserId, shopId: ShopId) => ['shop', userId, shopId] as const,
 };

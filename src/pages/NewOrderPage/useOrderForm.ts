@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { Shop } from '@/features/shops/types';
+import type { SessionShop } from '@/features/shops/types';
 import type { OrderDetail } from '@/features/orders/types';
 import { orderFields, todayInShop, type OrderForm } from './orderForm';
 
-export function useOrderForm(scope: string, shop: Shop | null, order?: OrderDetail) {
+export function useOrderForm(scope: string, shop: SessionShop | null, order?: OrderDetail) {
   const key = JSON.stringify([scope, shop?.id, order?.id]);
   const initialize = () => {
     const day = todayInShop(shop?.timezone ?? 'UTC');

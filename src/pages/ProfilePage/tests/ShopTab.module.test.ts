@@ -14,7 +14,7 @@ const props = {
   userId: "userId-1",
   shopId: "shop-1",
   role: "owner" as const,
-  fallbackName: "testShop",
+  canEdit: true,
   onSaved,
   onNotice,
 };
@@ -67,9 +67,9 @@ describe("useShopTab", () => {
     );
     expect(result.current.formValues.targetProfitMargin).toBe("45");
   });
-  it("prevents member writes even when save is called directly", async () => {
+  it("prevents Admin writes even when save is called directly", async () => {
     const { result } = renderHookWithProviders(() =>
-      useShopTab({ ...props, role: "member" }),
+      useShopTab({ ...props, role: "admin", canEdit: false }),
     );
     await waitFor(() => expect(result.current.shop).not.toBeNull());
     expect(result.current.canEdit).toBe(false);
@@ -147,9 +147,9 @@ describe("useShopTab", () => {
     const { result } = renderHookWithProviders(() => useShopTab(props));
     await waitFor(() => expect(result.current.shopName).toBe("testShop"));
     expect(result.current.canDelete).toBe(true);
-    const member = renderHookWithProviders(() => useShopTab({ ...props, role: "member" }));
-    await waitFor(() => expect(member.result.current.shopName).toBe("testShop"));
-    expect(member.result.current.canDelete).toBe(false);
+    const admin = renderHookWithProviders(() => useShopTab({ ...props, role: "admin", canEdit: false }));
+    await waitFor(() => expect(admin.result.current.shopName).toBe("testShop"));
+    expect(admin.result.current.canDelete).toBe(false);
     act(() => result.current.openDelete());
     act(() => result.current.setTypedName("testshop"));
     expect(result.current.confirmDeleteDisabled).toBe(true);
