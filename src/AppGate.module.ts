@@ -12,7 +12,7 @@ export function useRequireAuth() {
   const location = useLocation();
   useForegroundSessionRefresh();
   const userId = session?.user.id;
-  const { activeShopId, memberships } = useShopMemberships(userId);
+  const { activeShopId, memberships, scopeRevision } = useShopMemberships(userId);
   const previous = useRef<{ userId: string; shopId: string | null }>();
   const oldShopId = previous.current?.userId === userId ? previous.current?.shopId : undefined;
   const shopRemoved = Boolean(oldShopId && activeShopId !== oldShopId &&
@@ -23,7 +23,7 @@ export function useRequireAuth() {
     if (userId) previous.current = { userId, shopId: activeShopId };
   }, [userId, activeShopId]);
   return {
-    session, loading, from: location.pathname + location.search + location.hash,
+    session, loading, scopeRevision, from: location.pathname + location.search + location.hash,
     leaveRevokedShop: shopRemoved && !accountView && location.pathname !== "/dashboard",
   };
 }

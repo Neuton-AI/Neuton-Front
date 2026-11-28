@@ -53,6 +53,8 @@ export function syncDocuments(
   } = {},
 ): Promise<void> {
   if (!navigator.onLine) return Promise.resolve();
+  const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
+  if (signal?.aborted) return Promise.reject(signal.reason);
   const previous = running.get(scope.key);
   if (previous) {
     if (!options.queueIfRunning) return previous;
@@ -62,12 +64,11 @@ export function syncDocuments(
     // The active run may already have read the durable scan queue.
     const next = previous.catch(() => undefined).then(() => {
       queued.delete(scope.key);
-      return syncDocuments(scope, context, options);
+      return syncDocuments(scope, { ...context, signal }, options);
     });
     queued.set(scope.key, next);
     return next;
   }
-  const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   const sessionId = options.sessionId ?? context.userId;
   const reauthenticated = !authenticatedSessions.has(scope.key) || authenticatedSessions.get(scope.key) !== sessionId;
   authenticatedSessions.set(scope.key, sessionId);
@@ -139,6 +140,7 @@ async function transfer(
     notify = true,
   ) => {
     if (authenticationFailed) return false;
+    context.signal?.throwIfAborted();
     const blocked = (await errorsFor(scope.key)).filter(
       (row) =>
         row.state === 'unresolved' &&
@@ -418,6 +420,7 @@ async function transfer(
       const remaining = (await store.result(
         tx.objectStore('writes').index('scope').getAll(scope.key),
       )) as { documentKey: string }[];
+      context.signal?.throwIfAborted();
       for (const row of all) {
         // Equal revisions require no full transfer. Pending edits racing this run keep their state.
         if (
@@ -441,7 +444,7 @@ async function transfer(
     if (acknowledged) store.changed();
     await pruneErrors(scope.key);
   } catch (error) {
-    if (!failures.includes(error))
+    if (!context.signal?.aborted && !failures.includes(error))
       await recordError(error, { ...metadata, phase: 'local-persistence' });
     throw error;
   }
@@ -478,6 +481,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
       const writes = (await store.result(
         tx.objectStore('writes').index('scope').getAll(scope.key),
       )) as PendingWrite[];
+      context.signal?.throwIfAborted();
       const pending = writes.filter((write) => write.documentKey === key);
       if (current && pending.length) {
         const base = current.serverData;
@@ -526,7 +530,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
           rebasedVersion = revision - 1;
           rerun.add(scope.key);
         }
-        docs.put({
+        const draft: LocalDocument = {
           ...current,
           data: merged.data,
           serverData: data,
@@ -535,7 +539,8 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
           conflicts: [...conflicts],
           remoteDeleted: deleted,
           syncStatus: 'pending-push',
-        } satisfies LocalDocument);
+        };
+        docs.put(draft.kind === 'order' ? store.projectStoredOrder(draft) : draft);
         updated = true;
         return;
       }
@@ -553,7 +558,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         (data.status === 'pending' || data.status === 'processing')
       )
         data = { ...current.data, ...data };
-      docs.put({
+      const snapshot: LocalDocument = {
         key,
         scope: scope.key,
         kind: meta.kind,
@@ -565,7 +570,8 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         lastSyncedAt: Date.now(),
         serverVersion: meta.updatedAt,
         serverData: data,
-      } satisfies LocalDocument);
+      };
+      docs.put(snapshot.kind === 'order' ? store.projectStoredOrder(snapshot) : snapshot);
       const queue = tx.objectStore('writes');
       for (const write of writes)
         if (
@@ -671,6 +677,7 @@ async function pushScan(
       orderId: scan.orderId,
       persistProgress: async (progress) => {
         await store.transaction(['scans'], (tx) => {
+          context.signal?.throwIfAborted();
           tx.objectStore('scans').put({
             ...scan,
             upload: {
@@ -689,6 +696,7 @@ async function pushScan(
   }
   context.signal?.throwIfAborted();
   await store.transaction(['scans', 'blobs'], (tx) => {
+    context.signal?.throwIfAborted();
     tx.objectStore('scans').delete(scan.key);
     tx.objectStore('blobs').delete(scan.key);
   });

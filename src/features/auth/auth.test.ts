@@ -115,6 +115,139 @@ it('reads grants from the selected membership and denies unavailable permissions
   expect(result.current.hasPermission('payments.record')).toBe(false);
 });
 
+it('cancels a late Owner response and clears queries when switching to a Member shop', async () => {
+  const memberShop = buildShop({ id: 'member-switch' });
+  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, memberships: [
+    { shop, role: 'owner', permissions: ['orders.view_profit'] },
+    { shop: memberShop, role: 'member', permissions: ['payments.view'] },
+  ] })));
+  let requested!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => { requested = resolve; });
+  const delayed = new Promise<void>((resolve) => { release = resolve; });
+  server.use(http.get(apiPath('/orders/late'), async () => {
+    requested();
+    await delayed;
+    return HttpResponse.json({ order: { netProfit: 42 } });
+  }));
+  const auth = await import('./auth');
+  const { apiFetch } = await import('@/lib/api');
+  const { bindRequestScopeCache } = await import('@/lib/queryClient');
+  await auth.restoreSession();
+  const { result, queryClient } = renderHookWithProviders(() => auth.useShopMemberships(user.id));
+  const unbind = bindRequestScopeCache(queryClient);
+  const key = ['order', shop.id, 'late'];
+  queryClient.setQueryData(key, { order: { netProfit: 25 } });
+  const pending = apiFetch('/orders/late', { userId: user.id, shopId: shop.id });
+  const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  try {
+    await started;
+    act(() => result.current.setActiveShopId(memberShop.id));
+    expect(queryClient.getQueryData(key)).toBeUndefined();
+    expect(result.current.hasPermission('orders.view_profit')).toBe(false);
+  } finally {
+    release();
+    unbind();
+  }
+  await rejected;
+});
+
+it('refreshes a denied request once, cancels the downgraded scope, and scrubs legacy order projections', async () => {
+  let role = 'owner';
+  let checks = 0;
+  let denials = 0;
+  const permissions = () => role === 'owner'
+    ? ['orders.view', 'orders.view_profit', 'payments.view']
+    : ['orders.view', 'payments.view'];
+  server.use(
+    http.get(apiPath('/session'), () => {
+      checks++;
+      return HttpResponse.json({ user, session, memberships: [{ shop, role, permissions: permissions() }] });
+    }),
+    http.get(apiPath('/shop-settings'), () => {
+      denials++;
+      return HttpResponse.json({ error: { code: 'FORBIDDEN', message: 'Forbidden' } }, { status: 403 });
+    }),
+  );
+  const auth = await import('./auth');
+  const store = await import('@/features/sync/store');
+  const { apiFetch, requestScopeSignal } = await import('@/lib/api');
+  const { bindRequestScopeCache } = await import('@/lib/queryClient');
+  await auth.restoreSession();
+  const scope = `${user.id}:${shop.id}`;
+  const key = `${scope}:order:pending`;
+  const ownerData = { id: 'pending', totalAmount: '44.00', netProfit: 20, items: [{ unitCost: '24.00', unitPrice: '44.00' }] };
+  const write = { key: 'permission-work', scope, documentKey: key, id: 'permission-work', body: { customerName: 'Draft' } };
+  await store.transaction(['documents', 'writes'], (tx) => {
+    tx.objectStore('documents').put({ key, scope, kind: 'order', id: 'pending', data: ownerData, serverData: ownerData,
+      syncStatus: 'pending-push', updatedAt: 5, serverVersion: 4, deleted: false });
+    tx.objectStore('writes').put(write);
+  });
+  const { result, queryClient } = renderHookWithProviders(() => auth.useShopMemberships(user.id));
+  const unbind = bindRequestScopeCache(queryClient);
+  queryClient.setQueryData(['order', shop.id, 'pending'], { order: ownerData });
+  const oldRequest = requestScopeSignal(user.id, shop.id);
+  role = 'member';
+  try {
+    await act(async () => {
+      await expect(apiFetch('/shop-settings', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 403 });
+      await expect(apiFetch('/shop-settings', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 403 });
+    });
+    expect(checks).toBe(2);
+    expect(denials).toBe(2);
+    expect(oldRequest?.aborted).toBe(true);
+    expect(result.current.hasPermission('orders.view_profit')).toBe(false);
+    expect(queryClient.getQueryData(['order', shop.id, 'pending'])).toBeUndefined();
+    const data = { id: 'pending', totalAmount: '44.00', items: [{ unitPrice: '44.00' }] };
+    expect(await store.get('documents', key)).toMatchObject({ data, serverData: data, syncStatus: 'pending-push', serverVersion: 4 });
+    expect(JSON.stringify(await store.get('documents', key))).not.toMatch(/netProfit|unitCost/);
+    expect(await store.writes(scope)).toEqual([write]);
+  } finally {
+    unbind();
+    await store.dropShopPartition(user.id, shop.id);
+  }
+});
+
+it('scrubs legacy order data at startup and clears synced records when signing out', async () => {
+  server.use(
+    http.get(apiPath('/session'), () => HttpResponse.json({ user, session, memberships: [
+      { shop, role: 'member', permissions: ['orders.view', 'payments.view'] },
+    ] })),
+    http.post(apiPath('/auth/logout'), () => HttpResponse.json({ ok: true })),
+  );
+  const auth = await import('./auth');
+  const store = await import('@/features/sync/store');
+  const { requestScopeSignal } = await import('@/lib/api');
+  const scope = `${user.id}:${shop.id}`;
+  const data = { id: 'synced', netProfit: 12, paymentSummary: { balanceDue: '40.00' } };
+  const synced = { key: `${scope}:order:synced`, id: 'synced', scope, kind: 'order', data, serverData: data,
+    syncStatus: 'synced', updatedAt: 8, deleted: false };
+  const draft = { ...synced, key: `${scope}:order:draft`, id: 'draft', syncStatus: 'pending-push' };
+  const write = { key: 'logout-work', id: 'logout-work', scope, documentKey: draft.key };
+  await store.transaction(['documents', 'writes'], (tx) => {
+    tx.objectStore('documents').put(synced);
+    tx.objectStore('documents').put(draft);
+    tx.objectStore('writes').put(write);
+  });
+  try {
+    await auth.restoreSession();
+    expect(await store.get('documents', synced.key)).toMatchObject({
+      data: { paymentSummary: { balanceDue: '40.00' } },
+    });
+    expect(JSON.stringify(await store.get('documents', synced.key))).not.toContain('netProfit');
+    const signal = requestScopeSignal(user.id, shop.id);
+    const logout = auth.signOut();
+    expect(signal?.aborted).toBe(true);
+    await logout;
+    expect(await store.get('documents', synced.key)).toBeUndefined();
+    expect(await store.get('documents', draft.key)).toMatchObject({ syncStatus: 'pending-push' });
+    expect(JSON.stringify(await store.get('documents', draft.key))).not.toMatch(/netProfit|paymentSummary/);
+    expect(await store.writes(scope)).toEqual([write]);
+  } finally {
+    await store.dropShopPartition(user.id, shop.id);
+  }
+});
+
 it('switches away from a removed shop and clears its local data on foreground refresh', async () => {
   const otherShop = buildShop({ id: 'retained-shop' });
   const memberships = [{ shop, role: 'member' }, { shop: otherShop, role: 'owner' }];
@@ -142,7 +275,7 @@ it('switches away from a removed shop and clears its local data on foreground re
   await waitFor(() => expect(result.current.activeShopId).toBe(otherShop.id));
   expect(result.current.memberships.map((item) => item.shopId)).toEqual([otherShop.id]);
   expect(oldRequest?.aborted).toBe(true);
-  expect(await store.rows('settings', oldScope)).toEqual([]);
+  await waitFor(async () => expect(await store.rows('settings', oldScope)).toEqual([]));
   expect(await store.rows('settings', keptScope)).toEqual([retained]);
   await store.dropShopPartition(user.id, otherShop.id);
 });

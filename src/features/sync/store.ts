@@ -1,4 +1,5 @@
-import type { LocalDocument, PendingScan, PendingWrite } from './types';
+import { currentOrderCacheAccess, orderCacheAccess, projectOrderCache, type OrderCacheAccess } from '@/features/orders/cacheProjection';
+import type { LocalDocument, PendingPull, PendingScan, PendingWrite } from './types';
 
 const DATABASE = 'neuton-documents-v1';
 const STORES = [
@@ -102,10 +103,49 @@ export async function get<T>(
     T | undefined
   >;
 }
-export const documents = (scope: string) =>
-  rows<LocalDocument>('documents', scope);
+export function projectStoredOrder(row: LocalDocument, access = currentOrderCacheAccess(row.scope)) {
+  return {
+    ...row,
+    data: projectOrderCache(row.data, access),
+    serverData: projectOrderCache(row.serverData, access),
+    orderCacheAccess: access,
+  };
+}
+
+export async function documents(scope: string) {
+  const local = await rows<LocalDocument>('documents', scope);
+  const access = currentOrderCacheAccess(scope);
+  return local.map((row) => row.kind === 'order' ? projectStoredOrder(row, access) : row);
+}
 export const writes = (scope: string) => rows<PendingWrite>('writes', scope);
 export const scans = (scope: string) => rows<PendingScan>('scans', scope);
+
+export async function reconcileOrderCache(scopes: ReadonlyMap<string, OrderCacheAccess>) {
+  if (!scopes.size) return;
+  let updated = false;
+  await transaction(['documents', 'pulls'], async (tx) => {
+    const docs = tx.objectStore('documents');
+    const pulls = tx.objectStore('pulls');
+    for (const [scope, access] of scopes) {
+      const local = await result<LocalDocument[]>(docs.index('scope').getAll(scope));
+      for (const row of local) {
+        if (row.kind !== 'order') continue;
+        const prior = row.orderCacheAccess;
+        const projected = projectStoredOrder(row, access);
+        if (prior?.profit === access.profit && prior.payments === access.payments &&
+          row.data === projected.data && row.serverData === projected.serverData) continue;
+        const needsRefresh = prior && ((!prior.profit && access.profit) || (!prior.payments && access.payments));
+        if (needsRefresh && !row.deleted && !row.localOnly) {
+          const pull = await result<PendingPull | undefined>(pulls.get(row.key));
+          if (!pull) pulls.put({ key: row.key, scope, kind: 'order', id: row.id, updatedAt: row.serverVersion ?? row.updatedAt } satisfies PendingPull);
+        }
+        docs.put(projected);
+        updated = true;
+      }
+    }
+  });
+  if (updated) changed();
+}
 
 /** Remove every local row for one account and shop. Other shops in the same database stay. */
 export async function dropShopPartition(userId: string, shopId: string) {
@@ -151,18 +191,19 @@ export async function dropUnlistedShopPartitions(userId: string, shopIds: readon
 
 /** Retain private pending work for the same account; drop synced records on explicit sign-out. */
 export async function logoutCleanup(userId: string) {
-  await transaction(['documents', 'settings'], async (tx) => {
-    for (const name of ['documents', 'settings'] as const) {
+  await transaction(['documents', 'settings', 'pulls'], async (tx) => {
+    for (const name of ['documents', 'settings', 'pulls'] as const) {
       const store = tx.objectStore(name);
       const values = (await result(store.getAll())) as (LocalDocument & {
         scope: string;
       })[];
       for (const value of values) {
-        if (
-          value.scope.startsWith(`${userId}:`) &&
-          (name === 'settings' || value.syncStatus === 'synced')
-        )
+        if (!value.scope?.startsWith(`${userId}:`)) continue;
+        if (name !== 'documents' || value.syncStatus === 'synced') {
           store.delete(value.key);
+        } else if (value.kind === 'order') {
+          store.put(projectStoredOrder(value, orderCacheAccess(undefined)));
+        }
       }
     }
   });

@@ -1,4 +1,5 @@
 import type React from "react";
+import { Fragment } from "react";
 import { FullPageLoader } from "@/components/feedback";
 import { LandingPage } from "@/pages/LandingPage/LandingPage";
 import type { ReactElement } from "react";
@@ -17,9 +18,9 @@ interface IRequireAuth {
 }
 
 export const RequireAuth: React.FC<IRequireAuth> = ({ children }) => {
-  const { session, loading, from, leaveRevokedShop } = useRequireAuth();
+  const { session, loading, from, leaveRevokedShop, scopeRevision } = useRequireAuth();
   if (loading) return <FullPageLoader />;
   if (!session) return <Navigate to="/signin" replace state={{ from }} />;
   if (leaveRevokedShop) return <Navigate to="/dashboard" replace />;
-  return children;
+  return <Fragment key={scopeRevision}>{children}</Fragment>;
 };

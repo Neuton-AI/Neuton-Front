@@ -1,5 +1,9 @@
-import { ApiError } from '@/lib/api';
+import { ApiError, subscribeRequestScope } from '@/lib/api';
 import { QueryClient } from '@tanstack/react-query';
+
+export function bindRequestScopeCache(client: QueryClient) {
+  return subscribeRequestScope(() => client.clear());
+}
 
 /**
  * Shared cache policy for every server read/write in the app.

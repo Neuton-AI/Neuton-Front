@@ -10,6 +10,7 @@ import { errorsFor, type SyncError } from './errors';
 import * as store from './store';
 import { scopeFor } from './types';
 import { connectLiveSync, createSyncScheduler } from './liveSync';
+import { refreshDeniedShopAccess, requestScopeSignal } from '@/lib/api';
 
 const label = (value: string) =>
   value === 'metadata-check'
@@ -26,7 +27,7 @@ type Snapshot = {
 
 export function useSyncStatus() {
   const { userId, user, sessionId } = useAuth();
-  const { activeShopId } = useShopMemberships(user?.id);
+  const { activeShopId, scopeRevision } = useShopMemberships(user?.id);
   const client = useQueryClient();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [online, setOnline] = useState(navigator.onLine);
@@ -38,7 +39,7 @@ export function useSyncStatus() {
   useEffect(() => {
     setOpened(false);
     setLocalMessage('');
-  }, [scopeKey]);
+  }, [scopeKey, scopeRevision]);
   useEffect(() => {
     const close = (event: PointerEvent) => {
       if (!popup.current?.contains(event.target as Node)) setOpened(false);
@@ -55,7 +56,6 @@ export function useSyncStatus() {
   }, []);
   useEffect(() => {
     const clear = () => {
-      client.clear();
       setSnapshot(undefined);
       setOpened(false);
     };
@@ -66,6 +66,7 @@ export function useSyncStatus() {
     if (!userId || !activeShopId) return;
     const scope = scopeFor(userId, activeShopId);
     const transfer = new AbortController();
+    const signal = requestScopeSignal(userId, activeShopId, transfer.signal);
     let active = true;
     let refreshing = false;
     let documentVersion: string | undefined;
@@ -80,23 +81,22 @@ export function useSyncStatus() {
           errorsFor(scope.key),
           store.documents(scope.key),
         ]);
-        if (active)
-          setSnapshot({
-            scope: scope.key,
-            errors: errors.filter((row) => row.state === 'unresolved'),
-            pending: writes.length + scans.length + pulls.length,
-            activity: syncActivity.get(scope.key),
-            processing: documents.filter(
-              (row) =>
-                !row.localOnly &&
-                ['pending', 'processing'].includes(String(row.data.status)),
-            ).length,
-          });
+        if (!active || signal?.aborted) return;
+        setSnapshot({
+          scope: scope.key,
+          errors: errors.filter((row) => row.state === 'unresolved'),
+          pending: writes.length + scans.length + pulls.length,
+          activity: syncActivity.get(scope.key),
+          processing: documents.filter(
+            (row) =>
+              !row.localOnly &&
+              ['pending', 'processing'].includes(String(row.data.status)),
+          ).length,
+        });
         const nextVersion = documents
           .map((row) => `${row.key}:${row.updatedAt}:${row.syncStatus}`)
           .join('|');
         if (
-          active &&
           documentVersion !== undefined &&
           nextVersion !== documentVersion
         ) {
@@ -123,7 +123,7 @@ export function useSyncStatus() {
     const scheduler = createSyncScheduler(async () => {
       if (!active) return;
       setOnline(navigator.onLine);
-      await syncDocuments(scope, { userId, shopId: activeShopId, signal: transfer.signal }, { sessionId });
+      await syncDocuments(scope, { userId, shopId: activeShopId, signal }, { sessionId, queueIfRunning: true });
       if (active) await refresh();
       if (
         active &&
@@ -135,7 +135,15 @@ export function useSyncStatus() {
         throw new Error('Synchronization is waiting for its retry backoff');
     });
     const sync = () => scheduler.request();
-    const disconnect = connectLiveSync({ shopId: activeShopId, sessionId, onInvalid: () => void restoreSession() }, sync);
+    const disconnect = connectLiveSync({
+      shopId: activeShopId,
+      sessionId,
+      signal,
+      onInvalid: (status) => {
+        if (status === 403) void refreshDeniedShopAccess();
+        else void restoreSession();
+      },
+    }, sync);
     const unsubscribe = store.subscribe(() => {
       void refresh();
     });
@@ -158,7 +166,7 @@ export function useSyncStatus() {
       window.removeEventListener('offline', sync);
       window.removeEventListener('focus', sync);
     };
-  }, [userId, activeShopId, client, sessionId]);
+  }, [userId, activeShopId, client, sessionId, scopeRevision]);
   if (!userId || !activeShopId) return null;
   const current = snapshot?.scope === scopeKey ? snapshot : undefined;
   const errors = current?.errors ?? [];
@@ -192,6 +200,7 @@ export function useSyncStatus() {
   const exportPending = async () => {
     const scope = scopeFor(userId, activeShopId);
     try {
+      const signal = requestScopeSignal(userId, activeShopId);
       const [documents, writes, scans, blobs] = await Promise.all([
         store.documents(scope.key),
         store.writes(scope.key),
@@ -214,6 +223,7 @@ export function useSyncStatus() {
           ),
         })),
       );
+      signal?.throwIfAborted();
       const url = URL.createObjectURL(
         new Blob(
           [JSON.stringify({ documents, writes, scans, blobs: binary })],
@@ -225,7 +235,8 @@ export function useSyncStatus() {
       link.download = 'neuton-pending-work.json';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       setLocalMessage('Export failed');
     }
   };

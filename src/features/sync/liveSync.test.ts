@@ -82,15 +82,32 @@ describe('live sync', () => {
       vi.useFakeTimers();
       const fetch = vi.fn().mockResolvedValue(new Response(null, { status }));
       vi.stubGlobal('fetch', fetch);
-      const stop = connectLiveSync(
-        { shopId: 'shop' },
-        vi.fn(),
-      );
+      const onInvalid = vi.fn();
+      const stop = connectLiveSync({ shopId: 'shop', onInvalid }, vi.fn());
       await vi.advanceTimersByTimeAsync(60000);
       expect(fetch).toHaveBeenCalledTimes(1);
+      expect(onInvalid).toHaveBeenCalledExactlyOnceWith(status);
       stop();
     },
   );
+
+  it('ignores hints from a stream response that arrives after a scope change', async () => {
+    vi.useFakeTimers();
+    const scope = new AbortController();
+    let finish!: (value: Response) => void;
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    vi.stubGlobal('fetch', fetch);
+    const receive = vi.fn();
+    const stop = connectLiveSync({ shopId: 'old-shop', signal: scope.signal }, receive);
+    scope.abort();
+    finish(new Response('event: reconcile\ndata: {}\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    }));
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(receive).not.toHaveBeenCalled();
+    stop();
+  });
 
   it('retries failed synchronization, and disposal stops retry work', async () => {
     vi.useFakeTimers();

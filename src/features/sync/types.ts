@@ -1,5 +1,6 @@
 import type { RequestOptions } from '@/lib/api';
 import type { MediaKind } from '@/features/uploads/types';
+import type { OrderCacheAccess } from '@/features/orders/cacheProjection';
 
 export type Kind = 'receipt' | 'recipe' | 'order';
 export type Scope = { userId: string; shopId: string; key: string };
@@ -17,6 +18,7 @@ export type LocalDocument = {
   lastSyncedAt?: number;
   serverVersion?: number;
   serverData?: DocumentData;
+  orderCacheAccess?: OrderCacheAccess;
   conflicts?: string[];
   remoteDeleted?: boolean;
 };

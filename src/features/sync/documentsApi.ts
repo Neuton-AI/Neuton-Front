@@ -1,4 +1,4 @@
-import { apiFetch, ApiError, type RequestOptions } from '@/lib/api';
+import { apiFetch, ApiError, requestScopeSignal, type RequestOptions } from '@/lib/api';
 import { type MediaKind } from '@/features/uploads/types';
 import { validateUploadFiles } from '@/features/uploads/uploadSources';
 import { syncDocuments } from './engine';
@@ -41,13 +41,16 @@ export async function documentFetch<T>(
   )
     return apiFetch<T>(path, context);
   const scope = scopeFor(context.userId, context.shopId);
+  const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
+  signal?.throwIfAborted();
   if (context.method && context.method !== 'GET')
-    return mutate<T>(path, kind, id, action, scope, context);
+    return mutate<T>(path, kind, id, action, scope, { ...context, signal });
   const local = await store.documents(scope.key);
   if (!local.length && !(await store.get('settings', scope.key))) {
     try {
-      await syncDocuments(scope, context);
+      await syncDocuments(scope, { ...context, signal });
     } catch {
+      signal?.throwIfAborted();
       throw new Error(
         (await errorsFor(scope.key)).find((row) => row.state === 'unresolved')
           ?.message ?? 'Sync failed',
@@ -57,6 +60,7 @@ export async function documentFetch<T>(
   const records = (await store.documents(scope.key)).filter(
     (row) => row.kind === kind && !row.deleted,
   );
+  signal?.throwIfAborted();
   if (id) {
     const record = records.find((row) => row.id === id);
     if (!record) throw new Error('Document unavailable');
@@ -121,6 +125,7 @@ async function mutate<T>(
       const docs = tx.objectStore('documents');
       const old = (await store.result(docs.get(key))) as
         LocalDocument | undefined;
+      context.signal?.throwIfAborted();
       if (!old || old.deleted || old.localOnly)
         throw new ApiError('Sync required', 422, 'SYNC_REQUIRED');
       if (archivingRecipe && old.data.isActive === false) {
@@ -144,7 +149,7 @@ async function mutate<T>(
           : {}),
         updatedAt: new Date(updatedAt).toISOString(),
       };
-      docs.put({
+      const draft: LocalDocument = {
         ...old,
         serverVersion: old.serverVersion ?? old.updatedAt,
         serverData: old.serverData ?? old.data,
@@ -152,7 +157,9 @@ async function mutate<T>(
         deleted,
         updatedAt,
         syncStatus: 'pending-push',
-      } satisfies LocalDocument);
+      };
+      const cached = kind === 'order' ? store.projectStoredOrder(draft) : draft;
+      docs.put(cached);
       const mutationId = crypto.randomUUID();
       tx.objectStore('writes').put({
         key: mutationId,
@@ -179,9 +186,10 @@ async function mutate<T>(
                 (item) => !item.accepted,
               ).length,
             }
-          : { [kind]: data };
+          : { [kind]: cached.data };
     });
   } catch (error) {
+    context.signal?.throwIfAborted();
     await recordError(error, identity);
     throw new Error(
       (error instanceof Error || error instanceof DOMException) &&
@@ -191,6 +199,7 @@ async function mutate<T>(
     );
   }
   await supersedeLocalErrors({ ...identity, revision: Date.now() });
+  context.signal?.throwIfAborted();
   store.changed();
   void syncDocuments(scope, context).catch(() => undefined);
   return response as T;
@@ -205,6 +214,7 @@ export async function saveScan(
   const error = validateUploadFiles(files);
   if (error) throw new Error(error);
   const scope = scopeFor(context.userId, context.shopId);
+  const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   const id = crypto.randomUUID();
   const documentKind: Kind = kind === 'product' ? 'recipe' : kind;
   const key = documentKey(scope, documentKind, id);
@@ -242,6 +252,7 @@ export async function saveScan(
   };
   try {
     await store.transaction(['documents', 'scans', 'blobs'], (tx) => {
+      signal?.throwIfAborted();
       // Attachments to an existing order do not create another order card.
       if (kind !== 'order')
         tx.objectStore('documents').put({
@@ -272,6 +283,7 @@ export async function saveScan(
       });
     });
   } catch (error) {
+    signal?.throwIfAborted();
     await recordError(error, {
       scope,
       entity: kind,
