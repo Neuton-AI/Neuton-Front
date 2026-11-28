@@ -26,8 +26,6 @@ export function useOrderDetailPage() {
   const { user, userId } = useAuth();
 
   const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
-  const role = memberships.find(membership => membership.shopId === activeShopId)?.role;
-  const canManagePayments = role === "owner" || role === "admin";
 
   const shop = useCurrentShop(memberships, activeShopId);
 
@@ -39,6 +37,9 @@ export function useOrderDetailPage() {
   const canMarkDelivered = isActiveShopOrder && hasPermission("orders.mark_delivered");
   const canUndoDelivery = isActiveShopOrder && hasPermission("orders.undo_delivery");
   const canCancel = isActiveShopOrder && hasPermission("orders.cancel");
+  const canViewPayments = isActiveShopOrder && hasPermission("payments.view");
+  const canRecordPayment = canViewPayments && hasPermission("payments.record");
+  const canRecordRefund = canViewPayments && hasPermission("payments.record_refund");
   const order = sourceOrder
     ? {
         ...sourceOrder,
@@ -169,7 +170,9 @@ export function useOrderDetailPage() {
     justSaved,
     markDelivered,
     canEdit,
-    canManagePayments,
+    canViewPayments,
+    canRecordPayment,
+    canRecordRefund,
     canMarkDelivered,
     canUndoDelivery,
     canCancel,

@@ -103,7 +103,8 @@ function mockApi(beforeUndo?: () => void) {
 beforeEach(() => {
   api.apiFetch.mockReset();
   state.role = "owner";
-  state.permissions = ["orders.view_profit", "orders.edit", "orders.mark_delivered", "orders.undo_delivery", "orders.cancel"];
+  state.permissions = ["orders.view_profit", "orders.edit", "orders.mark_delivered", "orders.undo_delivery",
+    "orders.cancel", "payments.view", "payments.record", "payments.record_refund"];
 });
 
 /** The sheet reads `:id` off the route, so it needs a real route to mount on. */
@@ -121,7 +122,7 @@ function renderDetail() {
 describe("OrderDetailPage profit", () => {
   it.each(["admin", "member"] as const)("hides profit and costs from %s even on an older response", async (role) => {
     state.role = role;
-    state.permissions = [];
+    state.permissions = ["payments.view"];
     const order = makeOrderDetail("processing");
     const paymentSummary = { status: "deposited", totalReceived: "20.00", balanceDue: "42.12",
       refundDue: "0.00", depositAmount: "20.00", depositDate: null };
@@ -149,9 +150,11 @@ describe("OrderDetailPage profit", () => {
 });
 
 describe("OrderDetailPage payments", () => {
-  it("records a deposit and shows the payment history and balance from the server", async () => {
+  it("lets a Member record a deposit and see the updated history and balance", async () => {
+    state.role = "member";
+    state.permissions = ["payments.view", "payments.record"];
     const user = userEvent.setup();
-    const order = makeOrderDetail("processing");
+    const { netProfit: _profit, totalCost: _cost, appliedProfitMargin: _margin, ...order } = makeOrderDetail("processing");
     const initial = { status: "unpaid" as const, totalReceived: "0.00", balanceDue: "62.12",
       refundDue: "0.00", depositAmount: "0.00", depositDate: null };
     let snapshot: { order: OrderDetail; syncVersion: number } = { order: { ...order, paymentSummary: initial }, syncVersion: 100 };
@@ -181,6 +184,14 @@ describe("OrderDetailPage payments", () => {
       method: "POST", body: expect.objectContaining({ kind: "deposit", amount: "20.00" }),
       sync: expect.objectContaining({ baseVersion: 100 }),
     }));
+  });
+
+  it("keeps order prices visible when the session has no payment-history grant", async () => {
+    state.permissions = ["orders.view_profit"];
+    mockApi();
+    renderDetail();
+    expect(await screen.findByText("2 × $31.06")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Payments" })).not.toBeInTheDocument();
   });
 
   it("preserves a stale payment draft and requires another confirmation after reload", async () => {
@@ -244,6 +255,8 @@ describe("OrderDetailPage refunds", () => {
   }
 
   it("requires confirmation, preserves a failed refund, and retries the same mutation", async () => {
+    state.role = "admin";
+    state.permissions = ["payments.view", "payments.record_refund"];
     const user = userEvent.setup();
     const submissions = mockRefund();
     renderDetail();
@@ -280,6 +293,7 @@ describe("OrderDetailPage refunds", () => {
 
   it("shows refund information to members without offering the action", async () => {
     state.role = "member";
+    state.permissions = ["payments.view", "payments.record"];
     mockRefund();
     renderDetail();
     expect(await screen.findByText("Pending refund")).toBeInTheDocument();

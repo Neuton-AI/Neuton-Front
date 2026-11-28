@@ -1,14 +1,16 @@
 import { useCacheOrderSnapshot, useOrderForEdit, useRecordOrderRefund } from '@/features/orders/ordersApi';
+import type { OrderDetail } from '@/features/orders/types';
 import { ApiError } from '@/lib/api';
 import type { ShopId, UserId } from '@/lib/queryTypes';
 import { useRef, useState } from 'react';
 
-export function useOrderRefund(id: string, userId: UserId, shopId: ShopId) {
+export function useOrderRefund(order: OrderDetail, allowed: boolean, userId: UserId, shopId: ShopId) {
+  const { id } = order;
   const [open, setOpen] = useState(false);
   const [refundedOn, setRefundedOn] = useState('');
   const [confirmedVersion, setConfirmedVersion] = useState<number | null>(null);
   const [requiresReload, setRequiresReload] = useState(false);
-  const snapshot = useOrderForEdit(userId, shopId, id, open);
+  const snapshot = useOrderForEdit(userId, shopId, id, open && allowed);
   const cache = useCacheOrderSnapshot(userId, shopId);
   const mutation = useRecordOrderRefund(userId, shopId);
   const request = useRef<Parameters<typeof mutation.mutateAsync>[0] | null>(null);
@@ -17,12 +19,14 @@ export function useOrderRefund(id: string, userId: UserId, shopId: ShopId) {
   const baseVersion = snapshot.data?.syncVersion;
   const summary = current?.paymentSummary;
   const refundDue = current?.status === 'cancelled' && summary?.status === 'pending_refund' ? summary.refundDue : null;
-  const ready = Boolean(refundDue) && !requiresReload && !snapshot.isFetching && !snapshot.error;
+  const canRecord = allowed && order.paymentSummary?.status === 'pending_refund';
+  const ready = allowed && Boolean(refundDue) && !requiresReload && !snapshot.isFetching && !snapshot.error;
   const confirmed = baseVersion !== undefined && confirmedVersion === baseVersion;
   const date = new Date(`${refundedOn}T00:00`);
   const canConfirm = ready && confirmed && Number.isFinite(date.getTime());
 
   const openForm = () => {
+    if (!canRecord) return;
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
     request.current = null;
@@ -34,6 +38,7 @@ export function useOrderRefund(id: string, userId: UserId, shopId: ShopId) {
   };
   const closeForm = () => { if (!submitting.current) setOpen(false); };
   const reload = async () => {
+    if (!allowed) return;
     request.current = null;
     mutation.reset();
     setConfirmedVersion(null);
@@ -67,7 +72,7 @@ export function useOrderRefund(id: string, userId: UserId, shopId: ShopId) {
 
   let error = mutation.error?.message ?? snapshot.error?.message;
   if (!error && snapshot.data && !snapshot.isFetching && !refundDue) error = 'This order has no refund due.';
-  return { open, openForm, closeForm, confirm, reload, refundDue, ready, canConfirm, refundedOn, setRefundedOn,
+  return { open: open && allowed, canRecord, openForm, closeForm, confirm, reload, refundDue, ready, canConfirm, refundedOn, setRefundedOn,
     confirmed, setConfirmed: (checked: boolean) => setConfirmedVersion(checked ? baseVersion ?? null : null),
     pending: mutation.isPending, loading: snapshot.isFetching, error, showReload: requiresReload || !!snapshot.error };
 }

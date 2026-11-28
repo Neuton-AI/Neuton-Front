@@ -41,8 +41,9 @@ export const OrderDetailPage: React.FC = () => {
               profit={model.profit}
             />
             <OrderItems order={order} currency={currency} />
-            <OrderPayments key={order.id} order={order} currency={currency} canEdit={model.canManagePayments}
-              userId={model.userId} shopId={model.activeShopId} />
+            {model.canViewPayments && <OrderPayments key={JSON.stringify([model.userId, model.activeShopId, order.id])}
+              order={order} currency={currency} canRecordPayment={model.canRecordPayment}
+              canRecordRefund={model.canRecordRefund} userId={model.userId} shopId={model.activeShopId} />}
             {order.status === "cancelled" && <OrderCancellation order={order} />}
             <OrderDelivery
               order={order}

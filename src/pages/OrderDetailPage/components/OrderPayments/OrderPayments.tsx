@@ -12,15 +12,16 @@ import { OrderRefund } from './OrderRefund';
 interface IOrderPayments {
   order: OrderDetail;
   currency: string;
-  canEdit: boolean;
+  canRecordPayment: boolean;
+  canRecordRefund: boolean;
   userId: UserId;
   shopId: ShopId;
 }
 
 const kindLabels = { deposit: 'Deposit', payment: 'Payment', refund: 'Refund' };
 
-export const OrderPayments: React.FC<IOrderPayments> = ({ order, currency, canEdit, userId, shopId }) => {
-  const model = useOrderPayments(order, currency, canEdit, userId, shopId);
+export const OrderPayments: React.FC<IOrderPayments> = ({ order, currency, canRecordPayment, canRecordRefund, userId, shopId }) => {
+  const model = useOrderPayments(order, currency, canRecordPayment, userId, shopId);
   const { summary, renderMoney } = model;
   const refund = order.paymentHistory?.find(payment => payment.kind === 'refund');
   return (
@@ -49,8 +50,8 @@ export const OrderPayments: React.FC<IOrderPayments> = ({ order, currency, canEd
       </ul>}
       {model.canRecord && <button type="button" className="pressable min-h-11 rounded-[10px] border border-hairline bg-surface-canvas text-label font-semibold text-ink"
         onClick={model.openForm}>Record payment</button>}
-      {canEdit && order.status === 'cancelled' &&
-        <OrderRefund order={order} renderMoney={renderMoney} userId={userId} shopId={shopId} />}
+      {order.status === 'cancelled' &&
+        <OrderRefund order={order} renderMoney={renderMoney} allowed={canRecordRefund} userId={userId} shopId={shopId} />}
       <ConfirmDialog open={model.open} variant="standard" title="Record payment" cancelLabel="Back"
         description={`Order #${order.orderNumber}${order.customerName ? ` · ${order.customerName}` : ''}`}
         confirmLabel={model.pending ? 'Recording…' : 'Record payment'} onCancel={model.closeForm} onConfirm={model.confirm}

@@ -22,7 +22,7 @@ function cents(amount: string) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
-export const useOrderPayments = (order: OrderDetail, currency: string, canEdit: boolean, userId: UserId, shopId: ShopId) => {
+export const useOrderPayments = (order: OrderDetail, currency: string, allowed: boolean, userId: UserId, shopId: ShopId) => {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<RecordPaymentBody['kind']>('payment');
   const [enteredAmount, setAmount] = useState<string | null>(null);
@@ -30,9 +30,10 @@ export const useOrderPayments = (order: OrderDetail, currency: string, canEdit: 
   const [requiresReload, setRequiresReload] = useState(false);
   const request = useRef<PaymentRequest | null>(null);
   const submitting = useRef(false);
-  const snapshot = useOrderForEdit(userId, shopId, order.id, open && canEdit);
+  const snapshot = useOrderForEdit(userId, shopId, order.id, open && allowed);
   const mutation = useRecordOrderPayment(userId, shopId);
   const summary = order.paymentSummary;
+  const canRecord = allowed && order.status === 'processing' && cents(summary?.balanceDue ?? order.totalAmount) > 0;
   const live = snapshot.data?.order;
   const availableBalance = live?.paymentSummary?.balanceDue ?? '0.00';
   const amount = enteredAmount ?? availableBalance;
@@ -40,13 +41,14 @@ export const useOrderPayments = (order: OrderDetail, currency: string, canEdit: 
   const balanceCents = cents(availableBalance);
   const timestamp = new Date(receivedOn);
   const eligible = live?.status === 'processing' && balanceCents > 0;
-  const ready = canEdit && eligible && !requiresReload && !snapshot.isFetching && !snapshot.error;
+  const ready = allowed && eligible && !requiresReload && !snapshot.isFetching && !snapshot.error;
   const validAmount = amountCents > 0 && amountCents <= balanceCents;
   const baseVersion = snapshot.data?.syncVersion;
   const canConfirm = ready && validAmount && Number.isFinite(timestamp.getTime()) && baseVersion !== undefined;
   const renderMoney = (value: string | number) => formatMoney(value, currency, { exact: true });
 
   const openForm = () => {
+    if (!canRecord) return;
     request.current = null;
     mutation.reset();
     setRequiresReload(false);
@@ -57,6 +59,7 @@ export const useOrderPayments = (order: OrderDetail, currency: string, canEdit: 
   };
   const closeForm = () => { if (!submitting.current) setOpen(false); };
   const reload = async () => {
+    if (!allowed) return;
     request.current = null;
     mutation.reset();
     const result = await snapshot.refetch();
@@ -88,8 +91,8 @@ export const useOrderPayments = (order: OrderDetail, currency: string, canEdit: 
   let error = mutation.error?.message ?? snapshot.error?.message;
   if (!error && snapshot.data && !snapshot.isFetching && !eligible) error = 'This order can no longer receive a payment.';
   if (!error && ready && amount && !validAmount) error = 'Enter a positive amount up to the current balance.';
-  return { summary, status: summary && statusLabel[summary.status], renderMoney, open, amount, kind, receivedOn,
-    canRecord: canEdit && order.status === 'processing' && cents(summary?.balanceDue ?? order.totalAmount) > 0,
+  return { summary, status: summary && statusLabel[summary.status], renderMoney, open: open && allowed, amount, kind, receivedOn,
+    canRecord,
     openForm, closeForm, confirm, reload, setAmount, setKind, setReceivedOn, canConfirm,
     pending: mutation.isPending, loading: snapshot.isFetching, error, showReload: requiresReload || !!snapshot.error,
     remaining: ready && validAmount ? renderMoney((balanceCents - amountCents) / 100) : null };
