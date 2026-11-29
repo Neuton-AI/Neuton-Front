@@ -8,7 +8,6 @@ import { DashboardHeader } from "./components/DashboardHeader/DashboardHeader";
 import { DashboardMetrics } from "./components/DashboardMetrics/DashboardMetrics";
 import { useDashboardPage } from "./DashboardPage.module";
 import { ProfitPanel } from "./components/ProfitPanel/ProfitPanel";
-import { DashboardOperations } from "./components/DashboardOperations/DashboardOperations";
 
 export const DashboardPage: React.FC = () => {
   const model = useDashboardPage();
@@ -29,7 +28,6 @@ export const DashboardPage: React.FC = () => {
             <ProfitPanel {...model} />
             <DashboardMetrics {...model} />
           </>}
-          <DashboardOperations lowStock={model.lowStock} recentOrders={model.recentOrders} currency={model.currency} />
         </div>
       }
       footer={<BottomNav />}

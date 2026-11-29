@@ -1,4 +1,4 @@
-import { useDashboardLowStock, useDashboardRecentOrders, useDashboardSummary } from "@/features/analytics/analyticsApi";
+import { useDashboardSummary } from "@/features/analytics/analyticsApi";
 import type { DashboardPeriod } from "@/features/analytics/types";
 import { useChartSeries } from "@/features/analytics/usePeriodSeries";
 import {
@@ -37,16 +37,12 @@ export function useDashboardPage() {
   );
 
   const canViewFinancials = hasPermission("dashboard.view_financials");
-  const canViewLowStock = hasPermission("inventory.view");
-  const canViewRecentOrders = hasPermission("orders.view");
   const financialQuery = useDashboardSummary(
     userId,
     activeShopId,
     period,
     canViewFinancials,
   );
-  const lowStock = useDashboardLowStock(userId, activeShopId, canViewLowStock);
-  const recentOrders = useDashboardRecentOrders(userId, activeShopId, canViewRecentOrders);
   const { isLoading, error, refetch } = financialQuery;
   const data = canViewFinancials ? financialQuery.data : undefined;
 
@@ -104,8 +100,6 @@ export function useDashboardPage() {
     periodLabel,
     handleSetUpShop,
     canViewFinancials,
-    lowStock: canViewLowStock ? lowStock : null,
-    recentOrders: canViewRecentOrders ? recentOrders : null,
   };
 }
 export type DashboardPageModel = ReturnType<typeof useDashboardPage>;
