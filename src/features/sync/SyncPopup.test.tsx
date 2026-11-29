@@ -128,4 +128,34 @@ describe('sync popup', () => {
     );
     expect(screen.queryByText(/queued/)).not.toBeInTheDocument();
   });
+
+  it('links a quota-blocked draft to usage and retries only the selected operation', () => {
+    const retry = vi.fn();
+    const error = normalizeError(new ApiError('Limit reached', 409, 'QUOTA_EXCEEDED', undefined, undefined, {
+      resource: 'receipts', limit: 25, resetsAt: '2027-01-01T05:00:00.000Z',
+    }), { ...identity, entity: 'receipt', operation: 'upload', savedLocally: true })!;
+    render(
+      <MemoryRouter>
+        <SyncPopup
+          tone="error"
+          title="Receipt · Upload"
+          message={error.message}
+          errors={[error]}
+          pending={1}
+          processing={0}
+          online
+          opened
+          setOpened={() => {}}
+          retry={retry}
+          exportPending={async () => {}}
+          onSignIn={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Monthly receipt limit reached (25)');
+    expect(screen.getByText('Draft saved on this device')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Plan & usage' })).toHaveAttribute('href', '/profile?tab=shop&view=plan');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry draft' }));
+    expect(retry).toHaveBeenCalledExactlyOnceWith(identity.operationId);
+  });
 });

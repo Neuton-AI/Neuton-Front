@@ -14,7 +14,7 @@ interface ISyncPopup {
   online: boolean;
   opened: boolean;
   setOpened: (update: (value: boolean) => boolean) => void;
-  retry: () => void;
+  retry: (quotaOperationId?: string) => void;
   exportPending: () => Promise<void>;
   onSignIn: () => void;
 }
@@ -113,14 +113,16 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
             <span>File {selected.sourceIndex + 1}</span>
           )}
           {selected.savedLocally === false && <span>Change unsaved</span>}
+          {selected.recovery === "review-usage" && selected.savedLocally && <span>Draft saved on this device</span>}
           {recoveryPath &&
-          ["request-access", "review-document", "resolve-conflict"].includes(
+          ["request-access", "review-document", "resolve-conflict", "review-usage"].includes(
             selected.recovery,
           ) ? (
             <Link to={recoveryPath}>{recoveryLabel}</Link>
           ) : (
             <button onClick={recover}>{recoveryLabel}</button>
           )}
+          {selected.recovery === "review-usage" && <button type="button" onClick={recover}>Retry draft</button>}
           {canExportDeniedWork && (
             <button type="button" onClick={() => void exportPending()}>Export work</button>
           )}

@@ -2,7 +2,7 @@ import { authState, resetAuth } from "@/test/auth";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -42,4 +42,34 @@ it("keeps Team reachable when Admin settings fail to load", async () => {
   renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop" });
   expect(await screen.findByText("Settings unavailable")).toBeVisible();
   expect(screen.getByRole("link", { name: "Team" })).toBeVisible();
+});
+
+it.each([
+  { plan: 'free', label: 'Free', owner: false, recipes: { used: 5, limit: 5 }, receipts: { used: 2, limit: 10 } },
+  { plan: 'solo', label: 'Solo', owner: true, recipes: { used: 4, limit: 10 }, receipts: { used: 25, limit: 25 } },
+])('shows separate quota states for the $label plan', async ({ plan, label, owner, recipes, receipts }) => {
+  authState.role = owner ? 'owner' : 'member';
+  let receiptCount = receipts.used;
+  const usage = vi.fn(({ request }: { request: Request }) => {
+    expect(request.headers.get('x-shop-id')).toBe('shop-1');
+    return HttpResponse.json({ plan, canManageBilling: owner, recipes: { ...recipes, reserved: 0 },
+      receipts: { ...receipts, used: receiptCount, reserved: 0, resetsAt: '2027-01-01T05:00:00.000Z' } });
+  });
+  server.use(http.get(apiPath('/billing/usage'), usage));
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: '/profile?tab=shop' });
+  await user.click(screen.getByRole('link', { name: 'Plan & usage' }));
+  expect(await screen.findByText(label)).toBeVisible();
+  const recipeMeter = screen.getByRole('meter', { name: 'Recipes' });
+  expect(recipeMeter).toHaveAttribute('value', String(recipes.used));
+  const receiptMeter = screen.getByRole('meter', { name: 'Receipts this month' });
+  expect(receiptMeter).toHaveAttribute('value', String(receipts.used));
+  expect(within(screen.getByRole('list', { name: 'Capacity limits' })).getAllByText('At limit')).toHaveLength(1);
+  expect(screen.getByText(/resets/i)).toBeVisible();
+  if (owner) expect(screen.queryByText(/ask the shop owner/i)).toBeNull();
+  else expect(screen.getByText(/ask the shop owner/i)).toBeVisible();
+  receiptCount = receipts.used - 1;
+  await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
+  await waitFor(() => expect(receiptMeter).toHaveAttribute('value', String(receiptCount)));
+  expect(usage).toHaveBeenCalledTimes(2);
 });

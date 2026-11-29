@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { planUsagePath } from '@/features/billing/usage';
 import type { SyncError } from './errors';
 
 const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
@@ -14,7 +15,7 @@ export function useSyncPopup({
   title: string;
   message: string;
   errors: SyncError[];
-  retry: () => void;
+  retry: (quotaOperationId?: string) => void;
   exportPending: () => Promise<void>;
   onSignIn: () => void;
 }) {
@@ -27,7 +28,8 @@ export function useSyncPopup({
     ? `${label(selected.entity)} · ${selected.operation === 'metadata-check' ? 'Sync' : label(selected.operation)}`
     : title;
   const recoveryPath =
-    selected?.recovery === 'request-access'
+    selected?.recovery === 'review-usage' ? planUsagePath
+      : selected?.recovery === 'request-access'
       ? '/profile?tab=shop'
       : selected?.documentId && ['recipe', 'receipt', 'order'].includes(selected.entity)
         ? selected.entity === 'order'
@@ -37,13 +39,14 @@ export function useSyncPopup({
   const recover = () => {
     if (selected?.recovery === 'sign-in') onSignIn();
     else if (selected?.recovery === 'export') void exportPending();
-    else retry();
+    else retry(selected?.recovery === 'review-usage' ? selected.operationId : undefined);
   };
   const recoveryLabel =
     selected?.recovery === 'sign-in'
       ? 'Sign in'
       : selected?.recovery === 'export'
         ? 'Export work'
+        : selected?.recovery === 'review-usage' ? 'Plan & usage'
         : selected?.recovery === 'request-access'
           ? 'Ask owner'
           : ['review-document', 'resolve-conflict'].includes(selected?.recovery ?? '')

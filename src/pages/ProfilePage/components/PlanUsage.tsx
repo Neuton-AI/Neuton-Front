@@ -1,0 +1,79 @@
+import { Link } from 'react-router-dom';
+import { ErrorState, InlineNotice, Skeleton } from '@/components/feedback';
+import { Button } from '@/components/ui';
+import { formatUsageReset, useShopUsage, type Capacity } from '@/features/billing/usage';
+
+const planNames = { free: 'Free', solo: 'Solo', team: 'Team' } as const;
+
+function UsageRow({ label, capacity, reset }: { label: string; capacity: Capacity; reset?: string | null }) {
+  const { used, reserved, limit } = capacity;
+  const occupied = used + reserved;
+  const limitLabel = occupied > limit ? 'Over limit' : occupied === limit ? 'At limit' : null;
+  const description = `${used} of ${limit} used${reserved ? `, ${reserved} reserved` : ''}`;
+
+  return (
+    <li className="flex flex-col gap-1.5 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className="text-body font-semibold text-ink">{label}</span>
+        <span className="font-mono text-body text-ink">{used} / {limit}</span>
+      </div>
+      <meter className="sr-only" aria-label={label} aria-valuetext={description} max={limit} value={Math.min(occupied, limit)} />
+      <div aria-hidden="true" className="h-2 overflow-hidden rounded-pill bg-surface-soft">
+        <div className={`h-full rounded-pill ${limitLabel ? 'bg-ink' : 'bg-brand-primary-active'}`}
+          style={{ width: `${Math.min(100, (occupied / limit) * 100)}%` }} />
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-label text-ink-muted">
+        {reserved > 0 && <span>{reserved} reserved</span>}
+        {limitLabel && <span className="font-semibold text-ink">{limitLabel}</span>}
+        {reset && <span>Resets {reset}</span>}
+      </div>
+    </li>
+  );
+}
+
+export function PlanUsage({ userId, shopId, timezone, canArchive }: {
+  userId: string; shopId: string; timezone: string | undefined; canArchive: boolean;
+}) {
+  const query = useShopUsage(userId, shopId);
+  const usage = query.data;
+
+  return (
+    <section aria-labelledby="plan-usage-heading" className="flex flex-col gap-3">
+      <Link to="/profile?tab=shop" className="self-start text-body font-medium text-ink-muted underline underline-offset-4">
+        Back to shop
+      </Link>
+      <div className="rounded-card border border-hairline bg-surface-card px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="plan-usage-heading" className="text-body font-semibold text-ink">Plan &amp; usage</h2>
+          {usage && <span className="text-body font-semibold text-ink">{planNames[usage.plan]}</span>}
+        </div>
+        {!usage && query.isPending && (
+          <div aria-busy="true" aria-label="Loading plan usage" className="mt-3 grid gap-3">
+            <Skeleton className="h-12" /><Skeleton className="h-12" />
+          </div>
+        )}
+        {query.isError && (
+          <ErrorState message={usage ? 'Could not refresh usage. Showing the last known totals.' : 'Could not load plan usage.'}
+            onRetry={() => void query.refetch()} />
+        )}
+        {usage && (
+          <>
+            <ul className="mt-1 divide-y divide-hairline" aria-label="Capacity limits">
+              <UsageRow label="Recipes" capacity={usage.recipes} />
+              <UsageRow label="Receipts this month" capacity={usage.receipts} reset={formatUsageReset(usage.receipts.resetsAt, timezone)} />
+            </ul>
+            <Button variant="secondary" size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>
+              Refresh usage
+            </Button>
+          </>
+        )}
+      </div>
+      {usage && !usage.canManageBilling && <InlineNotice tone="info">Ask the shop owner about plan changes.</InlineNotice>}
+      {usage && canArchive && usage.recipes.used + usage.recipes.reserved >= usage.recipes.limit && (
+        <InlineNotice tone="info">
+          Archive a recipe to free a slot. <Link to="/catalog" className="font-semibold underline">View recipes</Link>
+        </InlineNotice>
+      )}
+    </section>
+  );
+}
