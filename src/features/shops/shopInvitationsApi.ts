@@ -1,5 +1,7 @@
 import { ApiError, apiFetch } from "@/lib/api";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { connectLiveEvents } from "@/features/sync/liveSync";
 import type { InviteRole } from "./shopTeamApi";
 
 export type IncomingInvitation = {
@@ -35,6 +37,24 @@ export function useIncomingInvitations(userId: string | null) {
     staleTime: 0,
     gcTime: 0,
   });
+}
+
+export function useInvitationEvents(userId: string | null, sessionId: string | null) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!userId) return;
+    const queryKey = inboxKey(userId);
+    const abort = new AbortController();
+    const refresh = async () => {
+      // An initial inbox request may have started before the invitation committed.
+      await client.cancelQueries({ queryKey });
+      if (!abort.signal.aborted) await client.invalidateQueries({ queryKey });
+    };
+    connectLiveEvents(`/api/v1${inboxPath}/events`, { sessionId, signal: abort.signal }, () => {
+      void refresh();
+    }, ["invitations-changed"]);
+    return () => abort.abort();
+  }, [client, sessionId, userId]);
 }
 
 export function useMarkShopInvitationsRead(userId: string) {

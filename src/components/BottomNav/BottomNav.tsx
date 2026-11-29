@@ -1,5 +1,6 @@
 import type React from "react";
 import { IconBag, IconBook, IconHome, IconPlus, IconUser } from "@/components/icons";
+import { useHasUnreadInvitations } from "@/features/shops/InvitationNotifications.module";
 import type { MediaKind } from "@/features/uploads/types";
 import { Link, NavLink } from "react-router-dom";
 
@@ -11,22 +12,27 @@ interface INavItem {
   to: string;
   label: string;
   Icon: typeof IconHome;
+  hasUnreadInvitations?: boolean;
 }
 
-const NavItem: React.FC<INavItem> = ({ to, label, Icon }) => (
+const NavItem: React.FC<INavItem> = ({ to, label, Icon, hasUnreadInvitations }) => (
   <li>
     <NavLink
       to={to}
+      aria-label={hasUnreadInvitations ? `${label}, new shop invitations` : undefined}
       className="flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
     >
       {({ isActive }) => (
         <>
           <span
-            className={`flex h-7 w-12 items-center justify-center rounded-pill ${
+            className={`relative flex h-7 w-12 items-center justify-center rounded-pill ${
               isActive ? "bg-surface-card text-brand-primary-active" : "text-ink-muted"
             }`}
           >
             <Icon className="h-5 w-5" />
+            {hasUnreadInvitations && (
+              <span aria-hidden="true" className="absolute right-2 top-0.5 size-2 rounded-full bg-semantic-error" />
+            )}
           </span>
           <span
             className={`text-xs font-medium min-[360px]:text-label ${isActive ? "text-ink" : "text-ink-muted"}`}
@@ -60,6 +66,7 @@ const FooterSurface: React.FC = () => (
 );
 
 export const BottomNav: React.FC<IBottomNav> = ({ captureKind }) => {
+  const hasUnreadInvitations = useHasUnreadInvitations();
   const captureTo = captureKind ? `/capture?kind=${captureKind}` : "/capture";
 
   return (
@@ -78,7 +85,7 @@ export const BottomNav: React.FC<IBottomNav> = ({ captureKind }) => {
           </Link>
         </li>
         <NavItem to="/orders" label="Orders" Icon={IconBag} />
-        <NavItem to="/profile" label="Profile" Icon={IconUser} />
+        <NavItem to="/profile" label="Profile" Icon={IconUser} hasUnreadInvitations={hasUnreadInvitations} />
       </ul>
     </nav>
   );

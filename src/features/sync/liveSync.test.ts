@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  connectLiveEvents,
   connectLiveSync,
   createSyncScheduler,
   readSyncEvents,
@@ -7,6 +8,23 @@ import {
 
 describe('live sync', () => {
   afterEach(() => vi.restoreAllMocks());
+  it('retries an unavailable invitation stream and refreshes the inbox on connection', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response('event: reconcile\ndata: {}\n\nevent: invitations-changed\ndata: {}\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      }));
+    vi.stubGlobal('fetch', fetch);
+    const receive = vi.fn();
+    const stop = connectLiveEvents('/api/v1/shop-invitations/events', { sessionId: 'session' }, receive, ['invitations-changed']);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1][1].headers).toEqual({ 'x-session-id': 'session', Accept: 'text/event-stream' });
+    expect(receive).toHaveBeenCalledTimes(1);
+    stop();
+  });
   it('reconnects a dropped stream using same-origin cookies and reconciles again', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);

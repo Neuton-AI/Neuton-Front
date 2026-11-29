@@ -1,5 +1,6 @@
 import type React from "react";
 import { FullPageLoader } from "@/components/feedback";
+import { InvitationNotifications } from "@/features/shops/InvitationNotifications";
 import { ErrorPage } from "@/pages/ErrorPage/ErrorPage";
 import { Suspense, lazy } from "react";
 import { Route, Routes } from "react-router-dom";
@@ -72,23 +73,25 @@ const RecipeEditPage = lazy(() =>
 
 export const AuthenticatedRoutes: React.FC = () => {
   return (
-    <Suspense fallback={<FullPageLoader />}>
-      <Routes>
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="catalog" element={<CatalogPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="orders/new" element={<NewOrderPage />} />
-        <Route path="orders/:id" element={<OrderDetailPage />} />
-        <Route path="orders/:id/edit" element={<EditOrderPage />} />
-        <Route path="catalog/recipes/:id" element={<RecipeDetailPage />} />
-        <Route path="catalog/recipes/:id/edit" element={<RecipeEditPage />} />
-        <Route path="catalog/receipts/:id" element={<ReceiptDetailPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="profile/invites" element={<ShopInvitesPage />} />
-        <Route path="capture" element={<CapturePage />} />
-        <Route path="error" element={<ErrorPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </Suspense>
+    <InvitationNotifications>
+      <Suspense fallback={<FullPageLoader />}>
+        <Routes>
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="catalog" element={<CatalogPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="orders/new" element={<NewOrderPage />} />
+          <Route path="orders/:id" element={<OrderDetailPage />} />
+          <Route path="orders/:id/edit" element={<EditOrderPage />} />
+          <Route path="catalog/recipes/:id" element={<RecipeDetailPage />} />
+          <Route path="catalog/recipes/:id/edit" element={<RecipeEditPage />} />
+          <Route path="catalog/receipts/:id" element={<ReceiptDetailPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="profile/invites" element={<ShopInvitesPage />} />
+          <Route path="capture" element={<CapturePage />} />
+          <Route path="error" element={<ErrorPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+    </InvitationNotifications>
   );
 };
