@@ -9,6 +9,7 @@ import { InviteTeammateSheet } from "../components/ShopTeam/InviteTeammateSheet"
 
 const path = "/shop/team/accounts/search";
 const props = {
+  allowedRoles: ["member", "admin"] as const,
   userId: "user-1", shopId: "shop-1", shopName: "Neuton Kitchen", onClose: vi.fn(), onInvite: vi.fn(),
 };
 

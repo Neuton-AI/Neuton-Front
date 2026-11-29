@@ -34,6 +34,9 @@ const model = (): CapturePageModel => ({
   handleBrowse: vi.fn(),
   handleClose: vi.fn(),
   kind: "receipt",
+  availableKinds: ["receipt", "recipe"],
+  canCapture: true,
+  loading: false,
   setKind: vi.fn(),
   current: null,
   stacked: [],
@@ -68,18 +71,19 @@ const model = (): CapturePageModel => ({
   openCurrentReview: vi.fn(),
 });
 
-it("wires camera, browse, close and all document types", async () => {
+it("wires camera, browse, close and permitted document types", async () => {
   const state = model();
   vi.mocked(useCapturePage).mockReturnValue(state);
   render(<CapturePage />);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Take photo" }));
   await user.click(screen.getByRole("button", { name: "Upload" }));
-  await user.click(screen.getByRole("button", { name: "Order" }));
+  await user.click(screen.getByRole("button", { name: "Recipe" }));
   await user.click(screen.getByRole("button", { name: "Close capture" }));
   expect(state.handleShutter).toHaveBeenCalledOnce();
   expect(state.handleBrowse).toHaveBeenCalledOnce();
-  expect(state.setKind).toHaveBeenCalledWith("order");
+  expect(state.setKind).toHaveBeenCalledWith("recipe");
+  expect(screen.queryByRole("button", { name: "Order" })).not.toBeInTheDocument();
   expect(state.handleClose).toHaveBeenCalledOnce();
 });
 

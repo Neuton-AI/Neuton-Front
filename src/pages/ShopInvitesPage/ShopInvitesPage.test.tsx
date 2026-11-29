@@ -1,4 +1,5 @@
 import { restoreSession } from "@/features/auth/auth";
+import { InvitationNotifications } from "@/features/shops/InvitationNotifications";
 import { ProfilePage } from "@/pages/ProfilePage/ProfilePage";
 import { buildShop } from "@/test/factories/shops.factory";
 import { apiPath } from "@/test/mocks/handlers/context";
@@ -21,7 +22,7 @@ const invitation = {
 };
 const activeShopKey = "neuton.activeShopId";
 
-async function openInbox(hasShop = false, route = "/profile/invites") {
+async function openInbox(hasShop = false, route = "/profile/invites", liveNotifications = false) {
   const sessionId = crypto.randomUUID();
   const memberships = hasShop ? [{ shop: existingShop, role: "owner" }] : [];
   const expires = new Date(Date.now() + 60_000).toISOString();
@@ -34,16 +35,53 @@ async function openInbox(hasShop = false, route = "/profile/invites") {
     http.get(apiPath("/auth/sessions"), () => HttpResponse.json({ sessions: [] })),
   );
   await restoreSession();
-  renderWithRouter(
+  const routes = (
     <Routes>
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/profile/invites" element={<ShopInvitesPage />} />
       <Route path="/dashboard" element={<h1>Shop dashboard</h1>} />
-    </Routes>,
-    { route },
+    </Routes>
   );
+  renderWithRouter(liveNotifications ? <InvitationNotifications>{routes}</InvitationNotifications> : routes, { route });
   return { user: userEvent.setup(), memberships, sessionId };
 }
+
+it("updates both unread indicators when an idle account without a shop receives an SSE hint", async () => {
+  const pending: typeof invitation[] = [];
+  let inboxRequests = 0;
+  let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+  server.use(
+    http.get(apiPath(inbox), () => {
+      inboxRequests++;
+      return HttpResponse.json({ invitations: pending });
+    }),
+    http.get(apiPath(`${inbox}/events`), ({ request }) => {
+      expect(request.headers.has("x-shop-id")).toBe(false);
+      expect(request.headers.get("x-session-id")).toBeTruthy();
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) { streamController = controller; },
+        cancel() { streamController = undefined; },
+      });
+      return new HttpResponse(stream, { headers: { "Content-Type": "text/event-stream" } });
+    }),
+  );
+
+  await openInbox(false, "/profile", true);
+  try {
+    await waitFor(() => expect(streamController).toBeDefined());
+    await waitFor(() => expect(inboxRequests).toBeGreaterThan(0));
+    expect(screen.getByRole("link", { name: "Profile" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "My Invites" })).toBeVisible();
+
+    pending.push({ ...invitation, readAt: null });
+    streamController!.enqueue(new TextEncoder().encode("event: invitations-changed\ndata: {}\n\n"));
+
+    expect(await screen.findByRole("link", { name: "Profile, new shop invitations" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "My Invites 1 new invitation" })).toBeVisible();
+  } finally {
+    streamController?.close();
+  }
+});
 
 it("shows unread invites in Profile and marks only the unread invitations shown in the inbox", async () => {
   const first = { ...invitation, id: "unread-1", shopName: "New Shop", readAt: null };

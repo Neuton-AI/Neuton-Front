@@ -14,7 +14,7 @@ import {
 
 export function useShopSettings(userId: UserId, shopId: ShopId): UseQueryResult<{ shop: Shop }> {
   return useQuery({
-    queryKey: shopsKeys.shop(shopId),
+    queryKey: shopsKeys.shop(userId, shopId),
     queryFn: ({ signal }) => apiFetch<{ shop: Shop }>('/shop', { userId, shopId, signal }),
     enabled: enabled(userId, shopId),
   });
@@ -36,7 +36,7 @@ export function useUpdateShop(
     mutationFn: (body: UpdateShopBody) =>
       apiFetch<{ shop: Shop }>('/shop', { method: 'PATCH', userId, shopId, body }),
     onSuccess: (data) => {
-      queryClient.setQueryData(shopsKeys.shop(shopId), data);
+      queryClient.setQueryData(shopsKeys.shop(userId, shopId), data);
     },
   });
 }

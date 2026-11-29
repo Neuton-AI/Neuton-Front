@@ -1,9 +1,7 @@
 import type React from "react";
 import { FormFields } from "@/components/FormFields/FormFields";
 import { ErrorState, InlineNotice, Skeleton } from "@/components/feedback";
-import { IconChevronRight } from "@/components/icons";
 import { Button } from "@/components/ui";
-import { Link } from "react-router-dom";
 import { DeleteShopDialog } from "./DeleteShopDialog";
 import { useShopTab } from "./ShopTab.module";
 
@@ -11,7 +9,7 @@ interface IShopTab {
   userId: string | null;
   shopId: string | null;
   role: "owner" | "admin" | "member" | undefined;
-  fallbackName: string | undefined;
+  canEdit: boolean;
   onSaved: () => void;
   onNotice: (message: string) => void;
 }
@@ -20,7 +18,7 @@ export const ShopTab: React.FC<IShopTab> = ({
   userId,
   shopId,
   role,
-  fallbackName,
+  canEdit,
   onSaved,
   onNotice,
 }) => {
@@ -31,7 +29,6 @@ export const ShopTab: React.FC<IShopTab> = ({
     errorMessage,
     updateShopPending,
     shop,
-    canEdit,
     save,
     shopQueryError,
     handleRetry,
@@ -47,7 +44,7 @@ export const ShopTab: React.FC<IShopTab> = ({
     openDelete,
     closeDelete,
     confirmDelete,
-  } = useShopTab({ userId, shopId, role, fallbackName, onSaved, onNotice });
+  } = useShopTab({ userId, shopId, role, canEdit, onSaved, onNotice });
   if (!shopId) {
     return (
       <p className="text-body text-ink-muted">
@@ -85,7 +82,7 @@ export const ShopTab: React.FC<IShopTab> = ({
 
       {!canEdit ? (
         <InlineNotice tone="info">
-          Only owners and admins can change these settings.
+          Only the shop owner can change these settings.
         </InlineNotice>
       ) : null}
 
@@ -95,7 +92,7 @@ export const ShopTab: React.FC<IShopTab> = ({
         onChange={handleFieldChange}
         disabled={!canEdit}
       />
-      {canEdit ? (
+      {canEdit && (
         <Button
           type="submit"
           size="sm"
@@ -105,21 +102,8 @@ export const ShopTab: React.FC<IShopTab> = ({
         >
           Save changes
         </Button>
-      ) : (
-        <p className="text-label text-ink-muted-soft">
-          {shop?.name ?? fallbackName} is managed by your shop owner.
-        </p>
       )}
     </form>
-    {role === "owner" && userId && (
-      <Link
-        to="?tab=shop&view=team"
-        className="pressable flex min-h-11 items-center justify-between rounded-card border border-hairline px-3 py-2 text-body font-semibold text-ink hover:bg-surface-soft"
-      >
-        Team
-        <IconChevronRight className="h-5 w-5 shrink-0 text-ink-muted" />
-      </Link>
-    )}
     {canDelete ? (
       <section className="flex flex-col gap-3 border-t border-hairline pt-6">
         <h2 className="text-[16px] font-bold text-ink">Danger Zone</h2>

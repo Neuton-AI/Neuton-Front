@@ -21,7 +21,7 @@ export const OrdersPage: React.FC = () => {
           <PageHeader
             eyebrow="YOUR SALES"
             title="Orders"
-            action={<NewOrderAction />}
+            action={model.canCreate ? <NewOrderAction /> : undefined}
             className="screen-header px-4"
           />
           <OrderFilters

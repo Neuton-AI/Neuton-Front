@@ -1,12 +1,27 @@
+import { useShopMemberships } from "@/features/auth/auth";
 import {
   isStaleTeamAction, useCancelShopInvitation, useChangeShopTeamRole, useOutgoingInvitations,
-  useRemoveShopTeamMember, useSendShopInvitation, useShopTeamMembers, type InviteRole, type ShopTeamMember,
+  useRemoveShopTeamMember, useSendShopInvitation, useShopTeamMembers, type InviteRole, type OutgoingInvitation, type ShopTeamMember,
 } from "@/features/shops/shopTeamApi";
 import { useEffect, useRef, useState } from "react";
 
 export function useShopTeam(userId: string, shopId: string) {
+  const { hasPermission } = useShopMemberships(userId);
+  const canViewInvitations = hasPermission("team.view_invitations");
+  const inviteRoles: InviteRole[] = [];
+  if (hasPermission("team.invite_member")) inviteRoles.push("member");
+  if (hasPermission("team.invite_admin")) inviteRoles.push("admin");
+  const canCancelInvitation = (role: InviteRole) => hasPermission(
+    role === "admin" ? "team.cancel_admin_invitation" : "team.cancel_member_invitation",
+  );
+  const canChangeMemberRole = (member: ShopTeamMember) => member.role !== "owner" && hasPermission(
+    member.role === "admin" ? "team.demote_admin" : "team.promote_member",
+  );
+  const canRemoveMember = (member: ShopTeamMember) => member.role !== "owner" && hasPermission(
+    member.role === "admin" ? "team.remove_admin" : "team.remove_member",
+  );
   const roster = useShopTeamMembers(userId, shopId);
-  const outgoing = useOutgoingInvitations(userId, shopId);
+  const outgoing = useOutgoingInvitations(userId, shopId, canViewInvitations);
   const send = useSendShopInvitation(userId, shopId);
   const cancel = useCancelShopInvitation(userId, shopId);
   const changeRole = useChangeShopTeamRole(userId, shopId);
@@ -32,12 +47,15 @@ export function useShopTeam(userId: string, shopId: string) {
   }, [removalTarget]);
 
   async function invite(recipientId: string, role: InviteRole) {
+    if (!inviteRoles.includes(role)) {
+      throw new Error("Your shop permissions have changed.");
+    }
     const invitation = await send(recipientId, role);
     setNotice({ tone: "success", message: `Invitation sent to ${invitation.fullName?.trim() || invitation.email}` });
   }
 
-  async function cancelInvitation(id: string) {
-    if (cancel.isPending) return;
+  async function cancelInvitation({ id, offeredRole }: OutgoingInvitation) {
+    if (cancel.isPending || !canCancelInvitation(offeredRole)) return;
     setNotice(undefined);
     try {
       await cancel.mutateAsync(id);
@@ -53,7 +71,7 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   async function updateMemberRole(member: ShopTeamMember, role: InviteRole) {
-    if (changeRole.isPending) return;
+    if (changeRole.isPending || !canChangeMemberRole(member) || role === member.role) return;
     setNotice(undefined);
     const name = member.fullName?.trim() || member.email;
     try {
@@ -70,6 +88,7 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   function requestRemoval(member: ShopTeamMember) {
+    if (!canRemoveMember(member)) return;
     setRemovalError("");
     setRemovalTarget(member);
   }
@@ -79,7 +98,7 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   async function confirmRemoval() {
-    if (!removalTarget || remove.isPending) return;
+    if (!removalTarget || !canRemoveMember(removalTarget) || remove.isPending) return;
     setRemovalError("");
     setNotice(undefined);
     try {
@@ -98,9 +117,10 @@ export function useShopTeam(userId: string, shopId: string) {
   }
 
   return {
-    roster, outgoing, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
+    roster, outgoing, canViewInvitations, inviteRoles, pickerOpen, setPickerOpen, invite,
+    canCancelInvitation, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId: cancel.isPending ? cancel.variables : undefined,
-    updateMemberRole, changingRole: changeRole.isPending,
+    canChangeMemberRole, canRemoveMember, updateMemberRole, changingRole: changeRole.isPending,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing: remove.isPending, removalError,
   };
 }

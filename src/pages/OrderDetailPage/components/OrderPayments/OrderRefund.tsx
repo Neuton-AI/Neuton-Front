@@ -8,14 +8,15 @@ import { useOrderRefund } from './OrderRefund.module';
 interface IOrderRefund {
   order: OrderDetail;
   renderMoney: (amount: string) => string;
+  allowed: boolean;
   userId: UserId;
   shopId: ShopId;
 }
 
-export function OrderRefund({ order, renderMoney, userId, shopId }: IOrderRefund) {
-  const model = useOrderRefund(order.id, userId, shopId);
+export function OrderRefund({ order, renderMoney, allowed, userId, shopId }: IOrderRefund) {
+  const model = useOrderRefund(order, allowed, userId, shopId);
   return <>
-    {order.paymentSummary?.status === 'pending_refund' && <button type="button"
+    {model.canRecord && <button type="button"
       className="pressable min-h-11 rounded-[10px] bg-brand-primary text-label font-semibold text-ink hover:bg-brand-primary/90"
       onClick={model.openForm}>Record refund</button>}
     <ConfirmDialog open={model.open} variant="standard" title="Record refund" cancelLabel="Back"

@@ -12,7 +12,7 @@ type Tab = "me" | "shop";
 export function useProfilePage() {
   const { user, userId, message: sessionNotice } = useAuth();
 
-  const { memberships, activeShopId, setActiveShopId, reload } =
+  const { memberships, activeShopId, setActiveShopId, reload, hasPermission } =
     useShopMemberships(user?.id);
 
   const activeShop = useCurrentShop(memberships, activeShopId);
@@ -22,6 +22,9 @@ export function useProfilePage() {
   const inbox = useIncomingInvitations(tab === "me" ? userId : null);
   const unreadInvites = inbox.data?.invitations.filter((invitation) => invitation.readAt === null).length || 0;
   const teamOpen = tab === "shop" && params.get("view") === "team";
+  const canViewTeam = hasPermission("team.view");
+  const canViewSettings = hasPermission("settings.view");
+  const canEditSettings = hasPermission("settings.edit");
   const setTab = (next: Tab) => setParams((current) => {
     const updated = new URLSearchParams(current);
     updated.delete("view");
@@ -79,6 +82,9 @@ export function useProfilePage() {
     tab,
     unreadInvites,
     teamOpen,
+    canViewTeam,
+    canViewSettings,
+    canEditSettings,
     setTab,
     notice,
     sessionNotice,

@@ -20,9 +20,32 @@ let sessionId: string | null = null;
 let shopId: string | null | undefined;
 let account = new AbortController();
 let shop = new AbortController();
+const scopeChanges = new EventTarget();
+let scopeRevision = 0;
+let lastPermissionRefresh: { sessionId: string | null; shopId: string | null | undefined; at: number } | undefined;
 let onSessionFailure: ((status: number) => Promise<boolean> | void) | undefined;
 
 export function resetCsrf() { csrf = undefined; }
+
+export const requestScopeRevision = () => scopeRevision;
+
+export function subscribeRequestScope(listener: () => void) {
+  scopeChanges.addEventListener('change', listener);
+  return () => scopeChanges.removeEventListener('change', listener);
+}
+
+function publishScopeChange() {
+  scopeRevision++;
+  scopeChanges.dispatchEvent(new Event('change'));
+}
+
+export async function refreshDeniedShopAccess() {
+  const now = Date.now();
+  if (lastPermissionRefresh && lastPermissionRefresh.sessionId === sessionId &&
+    lastPermissionRefresh.shopId === shopId && now - lastPermissionRefresh.at < 5000) return;
+  lastPermissionRefresh = { sessionId, shopId, at: now };
+  await onSessionFailure?.(403);
+}
 
 export function setRequestSession(nextUserId: string | null, nextSessionId: string | null, onFailure: (status: number) => Promise<boolean> | void) {
   account.abort();
@@ -31,13 +54,15 @@ export function setRequestSession(nextUserId: string | null, nextSessionId: stri
   sessionId = nextSessionId;
   onSessionFailure = onFailure;
   resetCsrf();
+  publishScopeChange();
 }
 
-export function setRequestShop(nextShopId: string | null) {
-  if (nextShopId === shopId) return;
+export function setRequestShop(nextShopId: string | null, permissionsChanged = false) {
+  if (nextShopId === shopId && !permissionsChanged) return;
   shop.abort();
   shop = new AbortController();
   shopId = nextShopId;
+  publishScopeChange();
 }
 
 function csrfProof() {
@@ -125,13 +150,19 @@ export async function apiFetch<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const startedSession = sessionId;
+  const startedScope = scopeRevision;
   try {
     return await send<T>(path, options);
   } catch (error) {
+    if (error instanceof ApiError && error.status === 403 && options.shopId &&
+      startedSession && startedScope === scopeRevision && error.code === 'FORBIDDEN') {
+      await refreshDeniedShopAccess();
+      throw error;
+    }
     if (error instanceof ApiError && error.status === 401 && (options.userId || options.shopId) &&
       startedSession && startedSession === sessionId) {
       const recovered = await onSessionFailure?.(401);
-      if (recovered && startedSession === sessionId) return send<T>(path, options);
+      if (recovered && startedSession === sessionId && startedScope === scopeRevision) return send<T>(path, options);
       throw error;
     }
     if (!['/auth/signin', '/auth/signup'].includes(path) || !(error instanceof ApiError) || error.status !== 403 ||
@@ -172,6 +203,7 @@ async function send<T>(path: string, { method = 'GET', body, userId: owner, sess
       credentials: 'same-origin',
     });
   } catch (error) {
+    abortSignal?.throwIfAborted();
     if (error instanceof DOMException && error.name === 'AbortError')
       throw error;
     throw new ApiError(

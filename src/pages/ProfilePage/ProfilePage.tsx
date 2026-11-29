@@ -1,7 +1,7 @@
 import type React from "react";
 import { BottomNav } from "@/components/BottomNav/BottomNav";
 import { InlineNotice } from "@/components/feedback";
-import { IconLogout } from "@/components/icons";
+import { IconChevronRight, IconLogout } from "@/components/icons";
 import { Layout } from "@/components/Layout/Layout";
 import { PageHeader } from "@/components/PageHeader/PageHeader";
 import { InstallAppButton } from "@/features/pwa/InstallApp";
@@ -10,6 +10,7 @@ import { useProfilePage } from "./ProfilePage.module";
 import { ShopTab } from "./components/ShopTab/ShopTab";
 import { ShopTeam } from "./components/ShopTeam/ShopTeam";
 import { SessionDevices } from './components/SessionDevices';
+import { Link } from "react-router-dom";
 
 export const ProfilePage: React.FC = () => {
   const {
@@ -24,6 +25,9 @@ export const ProfilePage: React.FC = () => {
     tab,
     unreadInvites,
     teamOpen,
+    canViewTeam,
+    canViewSettings,
+    canEditSettings,
     setTab,
     notice,
     sessionNotice,
@@ -32,10 +36,10 @@ export const ProfilePage: React.FC = () => {
     createShop,
     createShopPending,
   } = useProfilePage();
-  if (teamOpen && role === "owner" && userId && activeShopId && activeShop) {
+  if (teamOpen && canViewTeam && userId && activeShopId && activeShop) {
     return (
       <Layout
-        mainContent={<ShopTeam key={`${userId}/${activeShopId}`} userId={userId} shopId={activeShopId} shopName={activeShop.name} />}
+        mainContent={<ShopTeam key={`${userId}/${activeShopId}/${role}`} userId={userId} shopId={activeShopId} shopName={activeShop.name} />}
         footer={<BottomNav />}
       />
     );
@@ -91,14 +95,29 @@ export const ProfilePage: React.FC = () => {
                 onCreateShop={(name) => void createShop(name)}
               />
             ) : (
-              <ShopTab
-                userId={userId}
-                shopId={activeShopId}
-                role={role}
-                fallbackName={activeShop?.name}
-                onSaved={handleSaved}
-                onNotice={setNotice}
-              />
+              <div className="flex flex-col gap-4">
+                {canViewTeam && (
+                  <Link
+                    to="?tab=shop&view=team"
+                    className="pressable flex min-h-11 items-center justify-between rounded-card border border-hairline px-3 py-2 text-body font-semibold text-ink hover:bg-surface-soft"
+                  >
+                    Team
+                    <IconChevronRight className="h-5 w-5 shrink-0 text-ink-muted" />
+                  </Link>
+                )}
+                {!activeShopId && <p className="text-body text-ink-muted">Create a shop to configure its settings.</p>}
+                {canViewSettings && userId && activeShopId && (
+                  <ShopTab
+                    key={`${userId}/${activeShopId}`}
+                    userId={userId}
+                    shopId={activeShopId}
+                    role={role}
+                    canEdit={canEditSettings}
+                    onSaved={handleSaved}
+                    onNotice={setNotice}
+                  />
+                )}
+              </div>
             )}
           </div>
 

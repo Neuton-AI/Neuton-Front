@@ -1,27 +1,29 @@
 import type React from "react";
 import type { MediaKind } from "@/features/uploads/types";
 
-const KINDS: { key: MediaKind; label: string }[] = [
-  { key: "receipt", label: "Receipt" },
-  { key: "recipe", label: "Recipe" },
-  { key: "product", label: "Product" },
-  { key: "order", label: "Order" },
-];
+const LABELS: Record<MediaKind, string> = {
+  receipt: "Receipt",
+  recipe: "Recipe",
+  product: "Recipe",
+  order: "Order",
+};
 
 interface ICaptureKinds {
   kind: MediaKind;
+  availableKinds: readonly MediaKind[];
   disabled: boolean;
   onSelect: (kind: MediaKind) => void;
 }
 
 export const CaptureKinds: React.FC<ICaptureKinds> = ({
   kind,
+  availableKinds,
   disabled,
   onSelect,
 }) => {
   return (
     <div className="capture-kinds" aria-label="Document type">
-      {KINDS.map(({ key, label }) => (
+      {availableKinds.map((key) => (
         <button
           key={key}
           type="button"
@@ -29,7 +31,7 @@ export const CaptureKinds: React.FC<ICaptureKinds> = ({
           disabled={disabled}
           onClick={() => onSelect(key)}
         >
-          {label}
+          {LABELS[key]}
         </button>
       ))}
     </div>

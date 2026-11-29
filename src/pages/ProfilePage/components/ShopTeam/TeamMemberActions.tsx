@@ -4,8 +4,8 @@ import { useId, useRef, useState } from "react";
 export function TeamMemberActions({ member, busy, onChangeRole, onRemove }: {
   member: ShopTeamMember;
   busy: boolean;
-  onChangeRole: (role: InviteRole) => void;
-  onRemove: () => void;
+  onChangeRole?: (role: InviteRole) => void;
+  onRemove?: () => void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -44,18 +44,18 @@ export function TeamMemberActions({ member, busy, onChangeRole, onRemove }: {
             <p className="break-words text-body font-semibold text-ink">{name}</p>
             <p className="text-label text-ink-muted">{isAdmin ? "Admin" : "Member"}</p>
           </div>
-          <button type="button" disabled={busy} onClick={() => {
+          {onChangeRole && <button type="button" disabled={busy} onClick={() => {
             closeAndFocus();
             onChangeRole(isAdmin ? "member" : "admin");
           }} className="pressable min-h-11 w-full rounded-input px-2.5 text-left text-body text-ink hover:bg-surface-card disabled:opacity-50">
             {isAdmin ? "Downgrade to Member" : "Promote to Admin"}
-          </button>
-          <button type="button" disabled={busy} onClick={() => {
+          </button>}
+          {onRemove && <button type="button" disabled={busy} onClick={() => {
             closeAndFocus();
             onRemove();
           }} className="pressable min-h-11 w-full rounded-input px-2.5 text-left text-body text-semantic-error hover:bg-surface-card disabled:opacity-50">
             Remove access
-          </button>
+          </button>}
         </div>
       )}
     </div>

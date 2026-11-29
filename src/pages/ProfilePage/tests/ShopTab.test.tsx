@@ -9,10 +9,10 @@ import { describe, expect, it, vi } from "vitest";
 import { ShopTab } from "../components/ShopTab/ShopTab";
 
 const props = { userId: "userId-1", shopId: "shop-1", role: "owner" as const,
-  fallbackName: "testShop", onSaved: vi.fn(), onNotice: vi.fn() };
+  canEdit: true, onSaved: vi.fn(), onNotice: vi.fn() };
 
 describe("shop default delivery fee", () => {
-  it.each(["owner", "admin"] as const)("lets %s save zero and reload it without changing the legacy rate", async (role) => {
+  it("lets an Owner save zero and reload it without changing the legacy rate", async () => {
     let shop = buildShop({ deliveryBaseFee: "5.75", deliveryRatePerKm: "99" });
     let payload: unknown;
     server.use(
@@ -24,7 +24,7 @@ describe("shop default delivery fee", () => {
       }),
     );
     const user = userEvent.setup();
-    const view = renderWithRouter(<ShopTab {...props} role={role} />);
+    const view = renderWithRouter(<ShopTab {...props} />);
     const fee = await screen.findByRole("spinbutton", { name: "Default delivery fee" });
     expect(fee).toHaveValue(5.75);
     expect(screen.queryByText(/per km|rate engine|distance calculations/i)).not.toBeInTheDocument();
@@ -35,7 +35,7 @@ describe("shop default delivery fee", () => {
     expect(payload).toEqual({ storeAddress: null, targetProfitMargin: 30, hourlyLaborCost: 0, deliveryBaseFee: 0 });
     expect(shop.deliveryRatePerKm).toBe("99");
     view.unmount();
-    renderWithRouter(<ShopTab {...props} role={role} />);
+    renderWithRouter(<ShopTab {...props} />);
     expect(await screen.findByRole("spinbutton", { name: "Default delivery fee" })).toHaveValue(0);
   });
 
@@ -54,8 +54,8 @@ describe("shop default delivery fee", () => {
     expect(payload).toMatchObject({ deliveryBaseFee: 5.73 });
   });
 
-  it("shows members the default without allowing edits", async () => {
-    renderWithRouter(<ShopTab {...props} role="member" />);
+  it("shows Admins the default without allowing edits", async () => {
+    renderWithRouter(<ShopTab {...props} role="admin" canEdit={false} />);
     expect(await screen.findByRole("spinbutton", { name: "Default delivery fee" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save changes" })).not.toBeInTheDocument();
   });

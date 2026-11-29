@@ -23,6 +23,7 @@ export function useDashboardPage() {
     loading: shopsLoading,
     error: shopsError,
     setActiveShopId,
+    hasPermission,
   } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
@@ -35,11 +36,15 @@ export function useDashboardPage() {
     "average",
   );
 
-  const { data, isLoading, error, refetch } = useDashboardSummary(
+  const canViewFinancials = hasPermission("dashboard.view_financials");
+  const financialQuery = useDashboardSummary(
     userId,
     activeShopId,
     period,
+    canViewFinancials,
   );
+  const { isLoading, error, refetch } = financialQuery;
+  const data = canViewFinancials ? financialQuery.data : undefined;
 
   const series = useChartSeries(data?.graph ?? [], period);
 
@@ -55,7 +60,7 @@ export function useDashboardPage() {
     DASHBOARD_PERIODS.find((entry) => entry.key === period)?.label ?? period;
   const handleSetUpShop = () => navigate("/profile");
   const handleRetry = () => {
-    void refetch();
+    if (canViewFinancials) void refetch();
   };
   const dateLabel = new Date()
     .toLocaleDateString("en-US", {
@@ -94,6 +99,7 @@ export function useDashboardPage() {
     trend,
     periodLabel,
     handleSetUpShop,
+    canViewFinancials,
   };
 }
 export type DashboardPageModel = ReturnType<typeof useDashboardPage>;

@@ -87,20 +87,25 @@ export function useVerifyRecipe(
   });
 }
 
-export function useDeleteRecipe(
+export function useArchiveRecipe(
   userId: UserId,
   shopId: ShopId,
-): UseMutationResult<{ ok: true; mode: 'hard' | 'soft' }, Error, { id: string }> {
+): UseMutationResult<{ ok: true; mode: 'soft' }, Error, { id: string }> {
   const queryClient = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: ({ id }) =>
-      apiFetch<{ ok: true; mode: 'hard' | 'soft' }>(`/recipes/${id}`, {
+      apiFetch<{ ok: true; mode: 'soft' }>(`/recipes/${id}`, {
         method: 'DELETE',
         userId,
         shopId,
       }),
     onSuccess: (_data, { id }) => {
-      queryClient.removeQueries({ queryKey: recipesKeys.recipe(shopId, id) });
+      const detailKey = recipesKeys.recipe(shopId, id);
+      queryClient.setQueryData<{ recipe: Recipe }>(detailKey, (detail) =>
+        detail ? { recipe: { ...detail.recipe, isActive: false } } : detail,
+      );
+      void queryClient.invalidateQueries({ queryKey: detailKey });
       void queryClient.invalidateQueries({
         queryKey: recipesKeys.recipes(shopId),
       });

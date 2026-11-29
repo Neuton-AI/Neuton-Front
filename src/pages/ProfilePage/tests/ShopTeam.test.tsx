@@ -2,7 +2,7 @@ import { authState, resetAuth } from "@/test/auth";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -16,6 +16,11 @@ const invite = {
   id: "invite-1", recipientId: "candidate", fullName: "Dana Levin", email: "dana@example.test",
   offeredRole: "admin", createdAt: "2026-11-26T00:00:00Z",
 };
+const shopOwner = { id: "owner-1", fullName: "Ari Owner", email: "ari@example.test", role: "owner" };
+const memberInvite = {
+  ...invite, id: "invite-2", recipientId: "second", fullName: "Sam Levi",
+  email: "sam@example.test", offeredRole: "member",
+};
 
 it("opens Team from Profile Shop and sends and cancels an invitation", async () => {
   let pending = false;
@@ -23,6 +28,7 @@ it("opens Team from Profile Shop and sends and cancels an invitation", async () 
     http.get(apiPath(`${team}/members`), ({ request }) => {
       expect(request.headers.get("x-shop-id")).toBe("shop-1");
       return HttpResponse.json({ members: [
+        shopOwner,
         { id: "membership-1", fullName: "Maya Cohen", email: "maya@example.test", role: "member" },
       ] });
     }),
@@ -49,6 +55,9 @@ it("opens Team from Profile Shop and sends and cancels an invitation", async () 
   await user.click(await screen.findByRole("link", { name: "Team" }));
   expect(await screen.findByRole("heading", { name: "Team" })).toBeInTheDocument();
   expect(await screen.findByText("maya@example.test")).toBeInTheDocument();
+  const ownerRow = screen.getByText(shopOwner.email).closest("li")!;
+  expect(ownerRow).toHaveTextContent("Owner");
+  expect(within(ownerRow).queryByRole("button")).toBeNull();
   expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Invite teammate" }));
   const picker = screen.getByRole("dialog", { name: "Invite teammate" });
@@ -66,15 +75,74 @@ it("opens Team from Profile Shop and sends and cancels an invitation", async () 
   expect(await screen.findByRole("tab", { name: "shop" })).toHaveAttribute("aria-selected", "true");
 });
 
-it.each(["admin", "member"] as const)("keeps Team hidden from a shop %s, including direct navigation", async (role) => {
-  authState.role = role;
-  const roster = vi.fn(() => HttpResponse.json({ members: [] }));
-  server.use(http.get(apiPath(`${team}/members`), roster));
+it("opens the Member roster directly without requesting invitations or account search", async () => {
+  authState.role = "member";
+  authState.permissions = ["team.view"];
+  const roster = vi.fn(() => HttpResponse.json({ members: [shopOwner] }));
+  const outgoing = vi.fn(() => new HttpResponse(null, { status: 403 }));
+  const search = vi.fn(() => new HttpResponse(null, { status: 403 }));
+  server.use(
+    http.get(apiPath(`${team}/members`), roster),
+    http.get(apiPath(`${team}/invitations`), outgoing),
+    http.post(apiPath(`${team}/accounts/search`), search),
+  );
   renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
-  await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Target profit margin" })).toBeInTheDocument());
-  expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Team" })).toBeNull();
-  expect(roster).not.toHaveBeenCalled();
+  expect(await screen.findByText(shopOwner.email)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Invite teammate" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Pending invitations" })).toBeNull();
+  expect(roster).toHaveBeenCalledOnce();
+  expect(outgoing).not.toHaveBeenCalled();
+  expect(search).not.toHaveBeenCalled();
+});
+
+it.each(["admin", "owner"] as const)("shows both invitation roles independently of the roster as %s", async (role) => {
+  authState.role = role;
+  authState.permissions = ["team.view", "team.view_invitations"];
+  server.use(
+    http.get(apiPath(`${team}/members`), () => new HttpResponse(null, { status: 500 })),
+    http.get(apiPath(`${team}/invitations`), () => HttpResponse.json({ invitations: [invite, memberInvite] })),
+  );
+  renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
+  const invitations = within(await screen.findByRole("list", { name: "Pending invitations" }));
+  expect(invitations.getByText("Invited as Admin")).toBeVisible();
+  expect(invitations.getByText("Invited as Member")).toBeVisible();
+});
+
+it("lets an Admin search, send and cancel Member invitations only", async () => {
+  authState.role = "admin";
+  authState.permissions = ["team.view", "team.view_invitations", "team.invite_member", "team.cancel_member_invitation"];
+  const candidate = { id: "new", fullName: "New Baker", email: "baker@example.test", eligibility: "eligible" };
+  const sentInvite = {
+    ...memberInvite, id: "invite-3", recipientId: candidate.id, fullName: candidate.fullName, email: candidate.email,
+  };
+  const send = vi.fn(async ({ request }: { request: Request }) => {
+    expect(await request.json()).toEqual({ recipientId: candidate.id, offeredRole: "member" });
+    return HttpResponse.json({ invitation: sentInvite });
+  });
+  const cancel = vi.fn(() => new HttpResponse(null, { status: 204 }));
+  server.use(
+    http.get(apiPath(`${team}/members`), () => HttpResponse.json({ members: [shopOwner] })),
+    http.get(apiPath(`${team}/invitations`), () => HttpResponse.json({ invitations: [invite, memberInvite] })),
+    http.post(apiPath(`${team}/accounts/search`), () => HttpResponse.json({ accounts: [candidate], page: 1, pageCount: 1 })),
+    http.post(apiPath(`${team}/invitations`), send),
+    http.delete(apiPath(`${team}/invitations/${memberInvite.id}`), cancel),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
+  expect(await screen.findByText("Invited as Admin")).toBeVisible();
+  expect(screen.queryByRole("button", { name: `Cancel invitation for ${invite.email}` })).toBeNull();
+  await user.click(screen.getByRole("button", { name: `Cancel invitation for ${memberInvite.email}` }));
+  expect(await screen.findByText("Invitation canceled")).toBeVisible();
+  expect(cancel).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Invite teammate" }));
+  const picker = within(screen.getByRole("dialog", { name: "Invite teammate" }));
+  await user.type(picker.getByRole("searchbox"), "Baker");
+  await user.click(await picker.findByRole("button", { name: "New Baker baker@example.test" }));
+  expect(picker.getByRole("radio", { name: "Member" })).toBeChecked();
+  expect(picker.queryByRole("radio", { name: "Admin" })).toBeNull();
+  await user.click(picker.getByRole("button", { name: "Send invite" }));
+  expect(await screen.findByText("Invitation sent to New Baker")).toBeVisible();
+  expect(send).toHaveBeenCalledOnce();
 });
 
 it("refreshes the roster and pending list when an invitation was already accepted", async () => {
@@ -154,5 +222,35 @@ it("keeps access when removal is canceled and revokes it after explicit confirma
   expect(await screen.findByText("Access removed for Maya Cohen.")).toBeVisible();
   expect(screen.getByText("No team members yet")).toBeVisible();
   expect(screen.getByRole("heading", { name: "Team members" })).toHaveFocus();
+  expect(remove).toHaveBeenCalledOnce();
+});
+
+it("lets Admin remove a Member without exposing role changes or actions on elevated roles", async () => {
+  authState.role = "admin";
+  authState.permissions = ["team.view", "team.remove_member"];
+  const admin = { id: "admin-1", fullName: "Alex Admin", email: "alex@example.test", role: "admin" };
+  const member = { id: "member-1", fullName: "Maya Cohen", email: "maya@example.test", role: "member" };
+  let removed = false;
+  const remove = vi.fn(() => {
+    removed = true;
+    return new HttpResponse(null, { status: 204 });
+  });
+  server.use(
+    http.get(apiPath(`${team}/members`), () => HttpResponse.json({
+      members: removed ? [shopOwner, admin] : [shopOwner, admin, member],
+    })),
+    http.delete(apiPath(`${team}/members/${member.id}`), remove),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop&view=team" });
+  await user.click(await screen.findByRole("button", { name: "Actions for Maya Cohen" }));
+  expect(screen.queryByRole("button", { name: "Actions for Ari Owner" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Actions for Alex Admin" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Promote to Admin" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Remove access" }));
+  const confirm = within(await screen.findByRole("dialog", { name: "Remove Maya Cohen?" }));
+  await user.click(confirm.getByRole("button", { name: "Remove access" }));
+  expect(await screen.findByText("Access removed for Maya Cohen.")).toBeVisible();
+  expect(screen.queryByText(member.email)).toBeNull();
   expect(remove).toHaveBeenCalledOnce();
 });

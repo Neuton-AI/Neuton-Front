@@ -25,15 +25,21 @@ export function useOrderDetailPage() {
 
   const { user, userId } = useAuth();
 
-  const { memberships, activeShopId } = useShopMemberships(user?.id);
-  const role = memberships.find(membership => membership.shopId === activeShopId)?.role;
-  const canEdit = role === "owner" || role === "admin";
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
 
   const orderQuery = useOrder(userId, activeShopId, id);
 
   const sourceOrder = orderQuery.data?.order;
+  const isActiveShopOrder = sourceOrder?.shopId === activeShopId;
+  const canEdit = isActiveShopOrder && hasPermission("orders.edit");
+  const canMarkDelivered = isActiveShopOrder && hasPermission("orders.mark_delivered");
+  const canUndoDelivery = isActiveShopOrder && hasPermission("orders.undo_delivery");
+  const canCancel = isActiveShopOrder && hasPermission("orders.cancel");
+  const canViewPayments = isActiveShopOrder && hasPermission("payments.view");
+  const canRecordPayment = canViewPayments && hasPermission("payments.record");
+  const canRecordRefund = canViewPayments && hasPermission("payments.record_refund");
   const order = sourceOrder
     ? {
         ...sourceOrder,
@@ -49,7 +55,7 @@ export function useOrderDetailPage() {
   const [confirmingUndo, setConfirmingUndo] = useState(false);
   const [undoConflict, setUndoConflict] = useState(false);
   const undoRequest = useRef<{ id: string; baseVersion: number; mutationId: string; version: number } | null>(null);
-  const undoSnapshot = useOrderForEdit(userId, activeShopId, id, confirmingUndo && canEdit);
+  const undoSnapshot = useOrderForEdit(userId, activeShopId, id, confirmingUndo && canUndoDelivery);
   const undoBaseVersion = undoSnapshot.data?.syncVersion;
   const canConfirmUndo = undoSnapshot.data?.order.status === "delivered" &&
     Number.isSafeInteger(undoBaseVersion) && !undoSnapshot.isFetching && !undoConflict && !undoSnapshot.error;
@@ -59,6 +65,7 @@ export function useOrderDetailPage() {
     : null);
 
   const openUndo = () => {
+    if (!canUndoDelivery || order?.status !== "delivered") return;
     undoOrder.reset();
     undoRequest.current = null;
     setUndoConflict(false);
@@ -68,7 +75,7 @@ export function useOrderDetailPage() {
     if (!undoOrder.isPending) setConfirmingUndo(false);
   };
   const confirmUndo = async () => {
-    if (!canConfirmUndo || undoBaseVersion === undefined || undoOrder.isPending) return;
+    if (!canUndoDelivery || !canConfirmUndo || undoBaseVersion === undefined || undoOrder.isPending) return;
     const request = undoRequest.current ?? {
       id, baseVersion: undoBaseVersion, mutationId: crypto.randomUUID(),
       version: Math.max(Date.now(), undoBaseVersion + 1),
@@ -84,7 +91,7 @@ export function useOrderDetailPage() {
     }
   };
 
-  const cancellation = useOrderCancellation(userId, activeShopId, id, sourceOrder, canEdit,
+  const cancellation = useOrderCancellation(userId, activeShopId, id, sourceOrder, canCancel,
     () => navigate("/orders", { replace: true }));
 
   /** Kept apart from the load error: a failed transition belongs next to its
@@ -111,15 +118,13 @@ export function useOrderDetailPage() {
     (location.state as { fresh?: boolean } | null)?.fresh === true;
 
   /**
-   * Human verification gate: `processing` → `delivered`. Any shop member may
-   * do this — the server enforces membership, not role — so there is no role
-   * gate here. The transition response carries the order row without its
-   * items, so only the status is taken from it; the refetch brings back the
-   * full detail. The sheet flips immediately so the button cannot be pressed
-   * twice while the refetch is still in flight.
+   * The transition response carries the status and the refetch brings back
+   * the full detail. The sheet flips immediately after a successful delivery.
    */
   const markDelivered = async () => {
-    if (!userId || !activeShopId || !id || markOrder.isPending || !order) return;
+    if (!canMarkDelivered || !userId || !activeShopId || !id || markOrder.isPending || order?.status !== "processing") {
+      return;
+    }
 
     setMarkError(null);
     try {
@@ -133,10 +138,14 @@ export function useOrderDetailPage() {
     }
   };
 
-  const marginPercent =
-    order && toNumber(order.totalAmount) > 0
-      ? (order.netProfit / toNumber(order.totalAmount)) * 100
-      : 0;
+  const canViewFinancials = isActiveShopOrder && hasPermission("orders.view_profit");
+  const netProfit = order?.netProfit;
+  let profit: { amount: number; marginPercent: number } | null = null;
+  if (canViewFinancials && typeof netProfit === "number" && Number.isFinite(netProfit)) {
+    const orderTotal = toNumber(order?.totalAmount);
+    profit = { amount: netProfit, marginPercent: orderTotal > 0 ? netProfit / orderTotal * 100 : 0 };
+  }
+  const productionCost = canViewFinancials ? order?.totalCost : undefined;
 
   const markOrderPending = markOrder.isPending;
   return {
@@ -145,7 +154,7 @@ export function useOrderDetailPage() {
     shop,
     order,
     markError,
-    confirmingUndo,
+    confirmingUndo: confirmingUndo && canUndoDelivery,
     openUndo,
     closeUndo,
     confirmUndo,
@@ -161,8 +170,15 @@ export function useOrderDetailPage() {
     justSaved,
     markDelivered,
     canEdit,
+    canViewPayments,
+    canRecordPayment,
+    canRecordRefund,
+    canMarkDelivered,
+    canUndoDelivery,
+    canCancel,
     edit: () => navigate(`/orders/${id}/edit`, { state: { fromOrderDetail: true } }),
-    marginPercent,
+    profit,
+    productionCost,
     markOrderPending,
   };
 }

@@ -20,6 +20,7 @@ const getUserMedia = vi.fn<() => Promise<MediaStream>>();
 const photo = (name = "photo.jpg") => makeFile(name, "image/jpeg");
 beforeEach(() => {
   resetAuth();
+  authState.permissions.push("receipts.upload", "recipes.create");
   boundary.upload.mockReset().mockResolvedValue({});
   boundary.navigate.mockReset();
   stop.mockReset();
@@ -31,6 +32,18 @@ beforeEach(() => {
 });
 
 describe("capture collection", () => {
+  it("offers a Member only Receipt even from a recipe capture link", async () => {
+    authState.role = "member";
+    authState.permissions = ["receipts.upload", "orders.edit"];
+    const { result } = renderHookWithProviders(() => useCapturePage(), {
+      route: "/capture?kind=recipe",
+    });
+    expect(result.current.availableKinds).toEqual(["receipt"]);
+    act(() => result.current.setKind("recipe"));
+    act(() => result.current.onPick([photo()]));
+    await act(async () => result.current.submit());
+    expect(boundary.upload).toHaveBeenCalledWith([expect.any(File)], "receipt", expect.anything(), undefined);
+  });
   it("counts the current preview, adds it once, and retakes only the current capture", async () => {
     const { result } = renderHookWithProviders(() => useCapturePage());
     act(() => result.current.onPick([photo("first.jpg")]));
@@ -208,11 +221,11 @@ describe("capture collection", () => {
     Object.defineProperty(oversized, "size", { value: 10 * 1024 * 1024 + 1 });
     act(() => result.current.onPick([oversized]));
     expect(result.current.total).toBe(0);
-    act(() => result.current.setKind("order"));
+    act(() => result.current.setKind("recipe"));
     act(() => result.current.onPick([photo()]));
     const url = result.current.current!.previewUrl;
-    act(() => result.current.setKind("recipe"));
-    expect(result.current.kind).toBe("order");
+    act(() => result.current.setKind("receipt"));
+    expect(result.current.kind).toBe("recipe");
     act(() => result.current.retake());
     expect(revoke).toHaveBeenCalledWith(url);
     unmount();
@@ -266,9 +279,9 @@ describe("capture collection", () => {
       expect(boundary.upload).toHaveBeenCalledOnce();
       expect(boundary.upload).toHaveBeenCalledWith(
         files,
-        kind,
+        kind === "product" ? "recipe" : kind,
         { userId: "userId-1", shopId: "shop-1" },
-        "00000000-0000-4000-8000-000000000001",
+        kind === "order" ? "00000000-0000-4000-8000-000000000001" : undefined,
       );
       expect(boundary.navigate).toHaveBeenCalled();
     },

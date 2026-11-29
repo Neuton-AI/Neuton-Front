@@ -20,6 +20,8 @@ export function useSyncPopup({
 }) {
   const [index, setIndex] = useState(0);
   const selected = errors[index % Math.max(errors.length, 1)];
+  const canExportDeniedWork = selected?.category === 'permission_denied' &&
+    selected.savedLocally === true && selected.phase !== 'storage-put';
   const text = selected?.message ?? message;
   const context = selected
     ? `${label(selected.entity)} · ${selected.operation === 'metadata-check' ? 'Sync' : label(selected.operation)}`
@@ -47,5 +49,5 @@ export function useSyncPopup({
           : ['review-document', 'resolve-conflict'].includes(selected?.recovery ?? '')
             ? 'Review document'
             : 'Retry sync';
-  return { index, setIndex, selected, text, context, recoveryPath, recover, recoveryLabel };
+  return { index, setIndex, selected, text, context, recoveryPath, recover, recoveryLabel, canExportDeniedWork };
 }

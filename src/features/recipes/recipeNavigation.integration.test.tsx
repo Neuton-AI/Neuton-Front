@@ -1,7 +1,7 @@
 import type React from "react";
 import { RecipeDetailPage } from "@/pages/RecipeDetailPage/RecipeDetailPage";
 import { RecipeEditPage } from "@/pages/RecipeEditPage/RecipeEditPage";
-import { resetAuth } from "@/test/auth";
+import { authState, resetAuth } from "@/test/auth";
 import { buildRecipe } from "@/test/factories/recipes.factory";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
@@ -130,7 +130,10 @@ function renderRecipeFlow(route = catalog) {
   return save;
 }
 
-beforeEach(() => resetAuth());
+beforeEach(() => {
+  resetAuth();
+  authState.permissions.push("recipes.view", "recipes.edit");
+});
 
 it("closes a directly opened editor through details to the recipes catalog", async () => {
   const user = userEvent.setup();

@@ -1,6 +1,6 @@
-import { resetAuth } from '@/test/auth';
+import { authState, resetAuth } from '@/test/auth';
 import { createTestQueryClient, renderWithRouter } from '@/test/render';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { recipesKeys } from '@/features/recipes/keys';
 import { http, HttpResponse } from 'msw';
 import { apiPath } from '@/test/mocks/handlers/context';
@@ -39,8 +39,21 @@ it('keeps the add, totals and save controls together outside the scrollable orde
   expect(add).toHaveFocus();
 });
 
-it('prices locally and saves required fields through real HTTP', async () => {
-  server.use(http.get(apiPath('/recipes'), () => HttpResponse.json({ recipes: [buildRecipe({ status: 'verified' })] })));
+it('lets a Member save an order using only bootstrap shop defaults and redacted totals', async () => {
+  authState.role = 'member';
+  authState.permissions = ['orders.create'];
+  authState.shop = { id: 'shop-1', name: 'Test shop', currency: 'USD', timezone: 'UTC', deliveryBaseFee: '5.75' };
+  let payload: unknown;
+  server.use(
+    http.get(apiPath('/recipes'), () => HttpResponse.json({ recipes: [buildRecipe({ status: 'verified' })] })),
+    http.post(apiPath('/orders'), async ({ request }) => {
+      payload = await request.json();
+      return HttpResponse.json({
+        order: { id: 'saved' },
+        totals: { totalAmount: 15.75, deliveryFee: 5.75 },
+      }, { status: 201 });
+    }),
+  );
   const user = userEvent.setup();
   renderPage();
   expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled();
@@ -52,6 +65,7 @@ it('prices locally and saves required fields through real HTTP', async () => {
   expect(screen.getByLabelText('Delivery date')).toHaveValue(screen.getByLabelText('Order date').getAttribute('value'));
   await user.click(screen.getByRole('button', { name: 'Save order' }));
   expect(await screen.findByRole('heading', { name: 'Saved order' })).toBeInTheDocument();
+  expect(payload).toMatchObject({ deliveryFee: '5.75' });
 });
 
 it('blocks delivery before the order date and saves after correcting it to the same day', async () => {
@@ -234,8 +248,7 @@ it('blocks all-unavailable saves and restores a reactivated selection', async ()
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(writes).not.toHaveBeenCalled();
   update([first, second]);
-  await screen.findByRole('button', { name: 'Remove one Tomato Soup' });
-  expect(screen.getByRole('button', { name: 'Remove one Tomato Soup' })).toBeEnabled();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove one Tomato Soup' })).toBeEnabled());
   expect(screen.getByLabelText('Quantity of Tomato Soup')).toHaveTextContent('1');
   expect(screen.queryByText('some items are not available')).toBeNull();
 });

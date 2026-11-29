@@ -34,7 +34,9 @@ export const CatalogPage: React.FC = () => {
             onSelect={model.handleSelectTab}
             className={isEmpty ? "mt-1" : undefined}
           />
-          {isEmpty ? <CatalogEmpty tab={tab} /> : <CatalogBody model={model} />}
+          {isEmpty ? (
+            <CatalogEmpty tab={tab} canCapture={model.canCaptureForTab} />
+          ) : <CatalogBody model={model} />}
         </div>
       }
       footer={<BottomNav captureKind={model.captureKind} />}

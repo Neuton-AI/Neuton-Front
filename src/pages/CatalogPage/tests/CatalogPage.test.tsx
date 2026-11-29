@@ -22,6 +22,8 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   apiFetch: api.apiFetch,
 }));
 
+const membership = vi.hoisted(() => ({ role: "owner" as "owner" | "admin" | "member" }));
+
 vi.mock("@/features/auth/auth", async () => {
   const { buildShop } = await import("@/test/factories/shops.factory");
   const shop = buildShop();
@@ -33,8 +35,9 @@ vi.mock("@/features/auth/auth", async () => {
       userId: "userId-1",
     }),
     useShopMemberships: () => ({
-      memberships: [{ shopId: "shop-1", role: "owner", shops: shop }],
+      memberships: [{ shopId: "shop-1", role: membership.role, shops: shop }],
       activeShopId: "shop-1",
+      hasPermission: (permission: string) => permission === "recipes.create" || permission === "receipts.upload",
       loading: false,
       error: null,
       setActiveShopId: vi.fn(),
@@ -96,10 +99,12 @@ function renderCatalog(receipts: Receipt[]) {
 
 beforeEach(() => {
   api.apiFetch.mockReset();
+  membership.role = "owner";
 });
 
 describe("CatalogPage inventory tab", () => {
-  it("shows total base stock rather than labeling package counts as grams", async () => {
+  it.each(["member", "admin", "owner"] as const)("shows total base stock without standalone item controls for %s", async (role) => {
+    membership.role = role;
     api.apiFetch.mockResolvedValue({
       items: [
         {
@@ -143,6 +148,8 @@ describe("CatalogPage inventory tab", () => {
     expect(screen.getByText("0 g")).toBeInTheDocument();
     expect(screen.queryByText("8 g")).not.toBeInTheDocument();
     expect(screen.queryByText("2 g")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /create item|add item|edit item|deactivate item/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Margarine" })).toBeNull();
   });
 });
 
@@ -302,7 +309,9 @@ describe("CatalogPage recipes tab incomplete cost", () => {
 
   it("shows only incomplete in the cost field instead of a fake zero price", async () => {
     api.apiFetch.mockImplementation(async (path: string) => {
-      if (path.startsWith("/recipes")) return { recipes: [makeRecipe()] };
+      if (path.startsWith("/recipes")) {
+        return { recipes: [makeRecipe(), { ...makeRecipe(), id: "archived", name: "Archived cake", isActive: false }] };
+      }
       if (path.startsWith("/inventory")) return { items: [] };
       return { receipts: [] };
     });
@@ -310,6 +319,7 @@ describe("CatalogPage recipes tab incomplete cost", () => {
     renderWithRouter(<CatalogPage />, { route: "/catalog" });
 
     expect(await screen.findByText("incomplete")).toBeInTheDocument();
+    expect(screen.queryByText("Archived cake")).toBeNull();
     expect(screen.queryByText("No price yet")).toBeNull();
     expect(screen.queryByText(/ingredients linked/)).toBeNull();
     expect(screen.queryByText("$0.00")).toBeNull();

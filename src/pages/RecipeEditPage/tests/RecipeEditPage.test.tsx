@@ -130,6 +130,7 @@ const scrollTo = vi.fn(function (this: HTMLElement, options: ScrollToOptions) {
 
 beforeEach(() => {
   resetAuth();
+  authState.permissions.push("recipes.edit", "recipes.archive");
   // jsdom has no native dialog top layer; browser verification covers modality.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -550,12 +551,21 @@ it("keeps an unsuccessful save in the editor and validates missing ingredients",
 
 it("hides editing and scanning for members", async () => {
   authState.role = "member";
+  authState.permissions = ["recipes.view"];
   renderEditor();
   expect(
-    await screen.findByText("Only shop owners and admins can edit recipes."),
+    await screen.findByText("You don’t have permission to edit this recipe."),
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   expect(screen.queryByRole("button", { name: /Scan barcode/ })).toBeNull();
+});
+
+it("requires the edit grant on a direct editor route", async () => {
+  authState.role = "admin";
+  authState.permissions = ["recipes.view", "recipes.create", "recipes.verify"];
+  renderEditor();
+  expect(await screen.findByText("You don’t have permission to edit this recipe.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
 });
 
 it("waits for membership loading before showing permissions or missing recipe messages", async () => {
@@ -564,7 +574,7 @@ it("waits for membership loading before showing permissions or missing recipe me
   renderEditor();
   await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
   expect(
-    screen.queryByText("Only shop owners and admins can edit recipes."),
+    screen.queryByText("You don’t have permission to edit this recipe."),
   ).toBeNull();
   expect(screen.queryByText("Recipe not found.")).toBeNull();
 });
@@ -579,7 +589,7 @@ it("deletes through the existing delete endpoint after confirmation", async () =
   );
   renderEditor();
   await user.click(
-    await screen.findByRole("button", { name: "Delete recipe" }),
+    await screen.findByRole("button", { name: "Archive recipe" }),
   );
   expect(await screen.findByText("Catalog destination")).toBeInTheDocument();
 });

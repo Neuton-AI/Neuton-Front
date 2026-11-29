@@ -73,6 +73,10 @@ export type SyncError = Omit<ErrorContext, 'scope' | 'savedLocally'> & {
   state: 'unresolved' | 'resolved' | 'superseded';
 };
 
+export function isPermissionDenial(error: unknown) {
+  return error instanceof ApiError && error.status === 403;
+}
+
 const policy: Record<
   Category,
   { message: string; recovery: Recovery; retryable: boolean }
@@ -172,6 +176,7 @@ export function normalizeError(
   )
     category = 'storage';
   else if (status === 401) category = 'session_expired';
+  else if (status === 403 && context.phase === 'storage-put') category = 'server';
   else if (status === 403) category = 'permission_denied';
   else if (status === 409) category = 'conflict';
   else if (status === 429) category = 'rate_limit';

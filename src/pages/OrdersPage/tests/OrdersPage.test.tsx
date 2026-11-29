@@ -24,6 +24,7 @@ vi.mock("@/features/auth/auth", async () => {
     useShopMemberships: () => ({
       memberships: [{ shopId: "shop-1", role: "owner", shops: shop }],
       activeShopId: "shop-1",
+      hasPermission: (permission: string) => permission === "orders.create",
       loading: false,
       error: null,
       setActiveShopId: vi.fn(),

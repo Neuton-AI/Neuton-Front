@@ -13,13 +13,13 @@ type Order = NonNullable<OrderDetailPageModel["order"]>;
 interface IOrderSummary {
   order: Order;
   currency: string;
-  marginPercent: number;
+  profit: OrderDetailPageModel["profit"];
 }
 
 export const OrderSummary: React.FC<IOrderSummary> = ({
   order,
   currency,
-  marginPercent,
+  profit,
 }) => {
   return (
     <>
@@ -55,19 +55,19 @@ export const OrderSummary: React.FC<IOrderSummary> = ({
             Incl. {formatMoney(order.deliveryFee, currency)} delivery
           </p>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 break-words rounded-card bg-surface-dark p-4">
+        {profit && <div className="flex min-w-0 flex-1 flex-col gap-1.5 break-words rounded-card bg-surface-dark p-4">
           <p className="text-eyebrow font-medium uppercase text-ink-on-dark-soft">
             Profit
           </p>
           <p className="font-display text-card-value text-ink-on-dark">
-            {formatMoney(order.netProfit, currency)}
+            {formatMoney(profit.amount, currency)}
           </p>
           <p className="text-label font-medium text-ink-on-dark-soft">
-            {marginPercent.toFixed(0)}% margin
+            {profit.marginPercent.toFixed(0)}% margin
           </p>
-        </div>
+        </div>}
       </div>
-      {order.items.some(item => item.costComplete === false) ? (
+      {profit && order.items.some(item => item.costComplete === false) ? (
         <p className="text-label text-ink-muted">
           Some item costs are incomplete. These items contribute no profit.
         </p>

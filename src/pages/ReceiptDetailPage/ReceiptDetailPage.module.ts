@@ -14,7 +14,7 @@ export function useReceiptDetailPage() {
 
   const { user, userId } = useAuth();
 
-  const { memberships, activeShopId } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
 
@@ -40,11 +40,9 @@ export function useReceiptDetailPage() {
 
   const close = useSheetClose("/catalog?tab=receipts");
 
-  // Verification is an owner/admin action server-side, so a member would only
-  // ever earn a 403 from a button they could see.
-  const role = memberships.find((row) => row.shopId === activeShopId)?.role;
-
-  const canVerify = role === "owner" || role === "admin";
+  const isDraft = receipt?.status === "unverified";
+  const canEditDraft = isDraft && hasPermission("receipts.edit_draft");
+  const canVerify = isDraft && hasPermission("receipts.verify");
 
   // Worker updates arrive through the shop event stream and refresh local queries.
 
@@ -63,9 +61,11 @@ export function useReceiptDetailPage() {
       !id ||
       !canVerify ||
       verifyMutation.isPending ||
-      !receipt
-    )
+      !receipt ||
+      receipt.items.length === 0
+    ) {
       return;
+    }
 
     setVerifyError(null);
     const body: VerifyReceiptBody = {
@@ -89,8 +89,6 @@ export function useReceiptDetailPage() {
   // figure on this sheet has to follow the receipt, not the shop.
   const receiptCurrency = receipt?.currency ?? currency;
 
-  const isVerified = receipt?.status === "verified";
-
   const handleRetry = () => {
     void receiptQuery.refetch();
   };
@@ -103,11 +101,11 @@ export function useReceiptDetailPage() {
     loading,
     error,
     close,
+    canEditDraft,
     canVerify,
     verify,
     failureMessage,
     receiptCurrency,
-    isVerified,
     handleRetry,
     verifyPending,
   };

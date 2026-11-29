@@ -38,26 +38,27 @@ export const OrderDetailPage: React.FC = () => {
             <OrderSummary
               order={order}
               currency={currency}
-              marginPercent={model.marginPercent}
+              profit={model.profit}
             />
             <OrderItems order={order} currency={currency} />
-            <OrderPayments key={order.id} order={order} currency={currency} canEdit={model.canEdit}
-              userId={model.userId} shopId={model.activeShopId} />
+            {model.canViewPayments && <OrderPayments key={JSON.stringify([model.userId, model.activeShopId, order.id])}
+              order={order} currency={currency} canRecordPayment={model.canRecordPayment}
+              canRecordRefund={model.canRecordRefund} userId={model.userId} shopId={model.activeShopId} />}
             {order.status === "cancelled" && <OrderCancellation order={order} />}
             <OrderDelivery
               order={order}
               currency={currency}
             />
-            <SheetSection title="Cost">
+            {model.productionCost !== undefined && <SheetSection title="Cost">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-label text-ink-muted">
                   {order.items.some(item => item.costComplete === false) ? 'Known production cost' : 'Production cost'}
                 </span>
                 <span className="text-body text-ink">
-                  {formatMoney(order.totalCost, currency)}
+                  {formatMoney(model.productionCost, currency)}
                 </span>
               </div>
-            </SheetSection>
+            </SheetSection>}
             {order.sources?.length ? (
               <SheetSection title="Original scans">
                 <DocumentSources
@@ -99,7 +100,7 @@ export const OrderDetailPage: React.FC = () => {
         onConfirm={model.confirmUndo}
         onCancel={model.closeUndo}
       />
-      {model.cancellation.dialog && <CancelOrderDialog key={model.cancellation.dialog.review}
+      {model.canCancel && model.cancellation.dialog && <CancelOrderDialog key={model.cancellation.dialog.review}
         currency={currency} {...model.cancellation.dialog} />}
     </Sheet>
   );

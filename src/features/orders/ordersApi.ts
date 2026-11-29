@@ -1,9 +1,9 @@
 import { analyticsKeys } from '@/features/analytics/keys';
 import { ordersKeys } from '@/features/orders/keys';
-import type { CancelOrderBody, CancelOrderResult, OrderEditSnapshot, RecordPaymentBody, ReviewedCreateOrderBody, StatusFilter, UpdateOrderBody } from '@/features/orders/types';
+import type { CancelOrderBody, CancelOrderResult, CreateOrderResult, OrderEditSnapshot, RecordPaymentBody, ReviewedCreateOrderBody, StatusFilter, UpdateOrderBody } from '@/features/orders/types';
 import { type Order, type OrderDetail } from '@/features/orders/types';
 import { apiFetch as onlineFetch, requestScopeSignal } from '@/lib/api';
-import { changed, result, transaction } from '@/features/sync/store';
+import { changed, projectStoredOrder, result, transaction } from '@/features/sync/store';
 import { syncDocuments } from '@/features/sync/engine';
 import { documentKey, scopeFor, type LocalDocument, type PendingWrite } from '@/features/sync/types';
 import { documentFetch as apiFetch } from '@/features/sync/documentsApi';
@@ -49,13 +49,13 @@ export function useOrder(
 export function useCreateOrder(
   userId: UserId,
   shopId: ShopId,
-): UseMutationResult<{ order: Order; totals: { netProfit: number } }, Error, ReviewedCreateOrderBody> {
+): UseMutationResult<CreateOrderResult, Error, ReviewedCreateOrderBody> {
   const queryClient = useQueryClient();
   return useMutation({
     retry: false,
     networkMode: 'always',
     mutationFn: (body: ReviewedCreateOrderBody) =>
-      apiFetch<{ order: Order; totals: { netProfit: number } }>('/orders', {
+      apiFetch<CreateOrderResult>('/orders', {
         method: 'POST',
         userId,
         shopId,
@@ -131,9 +131,9 @@ async function cacheOrderVersion(queryClient: QueryClient, userId: UserId, shopI
           if (write.documentKey === key) writes.delete(write.key);
         }
       }
-      docs.put({ key, scope: scope.key, kind: 'order', id, deleted: !order,
+      docs.put(projectStoredOrder({ key, scope: scope.key, kind: 'order', id, deleted: !order,
         updatedAt: version, serverVersion: version, serverData: data, data, syncStatus: 'synced',
-        lastSyncedAt: Date.now() } satisfies LocalDocument);
+        lastSyncedAt: Date.now() }));
       return true;
     });
     signal?.throwIfAborted();

@@ -7,7 +7,7 @@ import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { recipesKeys } from './keys';
-import { useBarcodePrice, useDeleteRecipe, useRecipe, useRecipes, useUpdateRecipe, useVerifyRecipe } from './recipesApi';
+import { useBarcodePrice, useArchiveRecipe, useRecipe, useRecipes, useUpdateRecipe, useVerifyRecipe } from './recipesApi';
 
 describe('recipes API contracts', () => {
   it('saves recipe edits without replacing costed detail with the partial PATCH response', async () => {
@@ -168,7 +168,7 @@ describe('recipes API contracts', () => {
     ).toBe(true);
     client.clear();
   });
-  it('removes deleted detail and invalidates recipes and money', async () => {
+  it('keeps archived detail and invalidates recipes and money', async () => {
     server.use(
       http.delete(
         apiPath('/recipes/rp-1'),
@@ -180,11 +180,13 @@ describe('recipes API contracts', () => {
     client.setQueryData(recipesKeys.recipe('shop-1', 'rp-1'), { recipe: buildRecipe() });
     client.setQueryData(recipesKeys.recipes('shop-1'), {});
     client.setQueryData(analyticsKeys.dashboard('shop-1', '30d'), {});
-    const { result } = renderHookWithProviders(() => useDeleteRecipe('userId-1', 'shop-1'), {
+    const { result } = renderHookWithProviders(() => useArchiveRecipe('userId-1', 'shop-1'), {
       queryClient: client,
     });
     await act(() => result.current.mutateAsync({ id: 'rp-1' }));
-    expect(client.getQueryData(recipesKeys.recipe('shop-1', 'rp-1'))).toBeUndefined();
+    expect(client.getQueryData(recipesKeys.recipe('shop-1', 'rp-1'))).toMatchObject({
+      recipe: { name: 'Tomato Soup', isActive: false },
+    });
     expect(client.getQueryState(recipesKeys.recipes('shop-1'))?.isInvalidated).toBe(true);
     expect(client.getQueryState(analyticsKeys.dashboard('shop-1', '30d'))?.isInvalidated).toBe(
       true,

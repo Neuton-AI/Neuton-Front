@@ -5,7 +5,7 @@ import {
   useShopMemberships,
 } from "@/features/auth/auth";
 import {
-  useDeleteRecipe,
+  useArchiveRecipe,
   useRecipe,
   useVerifyRecipe,
 } from "@/features/recipes/recipesApi";
@@ -21,7 +21,7 @@ export function useRecipeDetailPage() {
 
   const { user, userId } = useAuth();
 
-  const { memberships, activeShopId } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
 
@@ -43,14 +43,13 @@ export function useRecipeDetailPage() {
 
   const verifyMutation = useVerifyRecipe(userId, activeShopId);
 
-  const deleteMutation = useDeleteRecipe(userId, activeShopId);
+  const archiveMutation = useArchiveRecipe(userId, activeShopId);
 
   /** Kept apart from `error`: a failed verify belongs next to its button, not
    *  in the load-error slot whose retry only refetches the recipe. */
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
-  /** Same slot pattern as verify: a failed delete belongs next to its button. */
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   const loading = recipeQuery.isLoading && !recipe;
 
@@ -66,11 +65,10 @@ export function useRecipeDetailPage() {
 
   const navigate = useNavigate();
 
-  // Verification is an owner/admin action server-side, so a member would only
-  // ever earn a 403 from a button they could see.
-  const role = memberships.find((row) => row.shopId === activeShopId)?.role;
-
-  const canVerify = role === "owner" || role === "admin";
+  const canVerify = hasPermission("recipes.verify") && recipe?.status === "unverified";
+  const canEdit = hasPermission("recipes.edit") &&
+    (recipe?.status === "unverified" || recipe?.status === "verified");
+  const canArchive = hasPermission("recipes.archive") && recipe?.isActive === true && recipe.status !== "unverified";
 
   // Polling while the worker is extracting is baked into the query hook:
   // it keeps a quiet 3s refetch while status is pending/processing.
@@ -87,8 +85,9 @@ export function useRecipeDetailPage() {
       !id ||
       !canVerify ||
       verifyMutation.isPending
-    )
+    ) {
       return;
+    }
 
     setVerifyError(null);
     try {
@@ -102,37 +101,31 @@ export function useRecipeDetailPage() {
 
   const steps = (recipe?.steps ?? []).map((step) => step.instruction);
 
-  /**
-   * Try-hard → fallback-soft lives server-side (DELETE /recipes/:id returns
-   * `{ mode: 'hard' | 'soft' }`): unreferenced recipes are removed outright
-   * with their ingredients + R2 object, while a recipe order lines still point
-   * at (FK 23503) is deactivated instead. Either way it leaves this list, so
-   * success navigates back. No status gate here — every status is deletable.
-   */
-  const remove = async () => {
+  const archive = async () => {
     if (
       !userId ||
       !activeShopId ||
       !id ||
-      !canVerify ||
-      deleteMutation.isPending
-    )
+      !canArchive ||
+      archiveMutation.isPending
+    ) {
       return;
+    }
     if (
       !window.confirm(
-        "Delete this recipe? If it has sales history it will be deactivated instead of permanently removed.",
+        "Archive this recipe? It will be removed from the catalog and new orders. Its ingredients, scans, and order history will be kept.",
       )
     ) {
       return;
     }
 
-    setDeleteError(null);
+    setArchiveError(null);
     try {
-      await deleteMutation.mutateAsync({ id });
+      await archiveMutation.mutateAsync({ id });
       navigate("/catalog?tab=recipes", { replace: true });
     } catch (cause) {
-      setDeleteError(
-        cause instanceof Error ? cause.message : "Could not delete the recipe.",
+      setArchiveError(
+        cause instanceof Error ? cause.message : "Could not archive the recipe.",
       );
     }
   };
@@ -173,9 +166,9 @@ export function useRecipeDetailPage() {
     void recipeQuery.refetch();
   };
   const verifyPending = verifyMutation.isPending;
-  const deletePending = deleteMutation.isPending;
+  const archivePending = archiveMutation.isPending;
   const edit = (ingredient?: number) => {
-    if (!canVerify || !id) return;
+    if (!canEdit || !id) return;
     openEditor(ingredient);
   };
   return {
@@ -184,15 +177,17 @@ export function useRecipeDetailPage() {
     edit,
     recipe,
     verifyError,
-    deleteError,
+    archiveError,
     loading,
     error,
     currency,
     close,
     canVerify,
+    canEdit,
+    canArchive,
     verify,
     steps,
-    remove,
+    archive,
     total,
     linked,
     incomplete,
@@ -200,7 +195,7 @@ export function useRecipeDetailPage() {
     costWarningExiting,
     handleRetry,
     verifyPending,
-    deletePending,
+    archivePending,
   };
 }
 export type RecipeDetailPageModel = ReturnType<typeof useRecipeDetailPage>;

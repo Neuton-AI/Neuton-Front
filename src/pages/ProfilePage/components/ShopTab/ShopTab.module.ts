@@ -8,14 +8,14 @@ export function useShopTab({
   userId,
   shopId,
   role,
-
+  canEdit,
   onSaved,
   onNotice,
 }: {
   userId: string | null;
   shopId: string | null;
   role: "owner" | "admin" | "member" | undefined;
-  fallbackName: string | undefined;
+  canEdit: boolean;
   onSaved: () => void;
   onNotice: (message: string) => void;
 }) {
@@ -37,8 +37,6 @@ export function useShopTab({
     hourlyLaborCost: "",
     deliveryBaseFee: "",
   });
-
-  const canEdit = role === "owner" || role === "admin";
 
   // The query starts empty, so the form is seeded once the row lands. Seeding
   // keys off the row's id (never the row object) so a successful save — which

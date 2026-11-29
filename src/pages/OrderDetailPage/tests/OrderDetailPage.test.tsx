@@ -1,18 +1,11 @@
 import type { OrderDetail, OrderStatus } from "@/features/orders/types";
+import type { ShopPermission } from "@/features/shops/types";
 import { ApiError } from "@/lib/api";
 import { renderWithRouter } from "@/test/render";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-/**
- * A processing order rests in the detail sheet until a human hands it over, so
- * the sheet is the only place that move can happen. These tests pin that the
- * sheet offers the move to every shop member (no owner/admin gate), sends the
- * transition the server accepts, flips to delivered on success, and explains a
- * failed transition inline without losing the button.
- */
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 
@@ -23,6 +16,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 
 const state = vi.hoisted(() => ({
   role: "owner" as "owner" | "admin" | "member",
+  permissions: ["orders.view_profit"] as ShopPermission[],
 }));
 
 vi.mock("@/features/auth/auth", async () => {
@@ -38,6 +32,7 @@ vi.mock("@/features/auth/auth", async () => {
     useShopMemberships: () => ({
       memberships: [{ shopId: "shop-1", role: state.role, shops: shop }],
       activeShopId: "shop-1",
+      hasPermission: (permission: ShopPermission) => state.permissions.includes(permission),
       loading: false,
       error: null,
       setActiveShopId: vi.fn(),
@@ -108,6 +103,8 @@ function mockApi(beforeUndo?: () => void) {
 beforeEach(() => {
   api.apiFetch.mockReset();
   state.role = "owner";
+  state.permissions = ["orders.view_profit", "orders.edit", "orders.mark_delivered", "orders.undo_delivery",
+    "orders.cancel", "payments.view", "payments.record", "payments.record_refund"];
 });
 
 /** The sheet reads `:id` off the route, so it needs a real route to mount on. */
@@ -122,10 +119,42 @@ function renderDetail() {
   );
 }
 
-describe("OrderDetailPage payments", () => {
-  it("records a deposit and shows the payment history and balance from the server", async () => {
-    const user = userEvent.setup();
+describe("OrderDetailPage profit", () => {
+  it.each(["admin", "member"] as const)("hides profit and costs from %s even on an older response", async (role) => {
+    state.role = role;
+    state.permissions = ["payments.view"];
     const order = makeOrderDetail("processing");
+    const paymentSummary = { status: "deposited", totalReceived: "20.00", balanceDue: "42.12",
+      refundDue: "0.00", depositAmount: "20.00", depositDate: null };
+    api.apiFetch.mockResolvedValue({ order: { ...order, paymentSummary } });
+    renderDetail();
+    expect(await screen.findByText("Focaccia")).toBeInTheDocument();
+    expect(screen.getByText("2 × $31.06")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Payments" })).getByText("$42.12")).toBeInTheDocument();
+    expect(screen.queryByText("Profit")).not.toBeInTheDocument();
+    expect(screen.queryByText(/% margin/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Production cost")).not.toBeInTheDocument();
+    expect(screen.queryByText("$22.12")).not.toBeInTheDocument();
+    expect(screen.queryByText("$40.00")).not.toBeInTheDocument();
+  });
+
+  it("renders an order with redacted amounts while the active shop grants profit access", async () => {
+    const { netProfit: _profit, totalCost: _cost, appliedProfitMargin: _margin, items, ...order } = makeOrderDetail("processing");
+    api.apiFetch.mockResolvedValue({ order: { ...order, items: items.map(({ unitCost: _unitCost, ...item }) => item) } });
+    renderDetail();
+    expect(await screen.findByText("Focaccia")).toBeInTheDocument();
+    expect(screen.getByText("2 × $31.06")).toBeInTheDocument();
+    expect(screen.queryByText("Profit")).not.toBeInTheDocument();
+    expect(screen.queryByText(/% margin|NaN|Production cost/)).not.toBeInTheDocument();
+  });
+});
+
+describe("OrderDetailPage payments", () => {
+  it("lets a Member record a deposit and see the updated history and balance", async () => {
+    state.role = "member";
+    state.permissions = ["payments.view", "payments.record"];
+    const user = userEvent.setup();
+    const { netProfit: _profit, totalCost: _cost, appliedProfitMargin: _margin, ...order } = makeOrderDetail("processing");
     const initial = { status: "unpaid" as const, totalReceived: "0.00", balanceDue: "62.12",
       refundDue: "0.00", depositAmount: "0.00", depositDate: null };
     let snapshot: { order: OrderDetail; syncVersion: number } = { order: { ...order, paymentSummary: initial }, syncVersion: 100 };
@@ -155,6 +184,14 @@ describe("OrderDetailPage payments", () => {
       method: "POST", body: expect.objectContaining({ kind: "deposit", amount: "20.00" }),
       sync: expect.objectContaining({ baseVersion: 100 }),
     }));
+  });
+
+  it("keeps order prices visible when the session has no payment-history grant", async () => {
+    state.permissions = ["orders.view_profit"];
+    mockApi();
+    renderDetail();
+    expect(await screen.findByText("2 × $31.06")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Payments" })).not.toBeInTheDocument();
   });
 
   it("preserves a stale payment draft and requires another confirmation after reload", async () => {
@@ -218,6 +255,8 @@ describe("OrderDetailPage refunds", () => {
   }
 
   it("requires confirmation, preserves a failed refund, and retries the same mutation", async () => {
+    state.role = "admin";
+    state.permissions = ["payments.view", "payments.record_refund"];
     const user = userEvent.setup();
     const submissions = mockRefund();
     renderDetail();
@@ -254,6 +293,7 @@ describe("OrderDetailPage refunds", () => {
 
   it("shows refund information to members without offering the action", async () => {
     state.role = "member";
+    state.permissions = ["payments.view", "payments.record"];
     mockRefund();
     renderDetail();
     expect(await screen.findByText("Pending refund")).toBeInTheDocument();
@@ -292,14 +332,13 @@ describe("OrderDetailPage delivery", () => {
     expect(await screen.findByRole("heading", { name: "Edit order" })).toBeInTheDocument();
   });
 
-  it("offers the action to members too, not just owners", async () => {
+  it("gives Members an edit action on processing orders", async () => {
     state.role = "member";
+    state.permissions = ["orders.edit"];
     mockApi();
     renderDetail();
-
-    expect(
-      await screen.findByRole("button", { name: "Deliver" }),
-    ).toBeInTheDocument();
+    const footer = await screen.findByRole("group", { name: "Order actions" });
+    expect(within(footer).getAllByRole("button").map(button => button.textContent?.trim())).toEqual(["Edit"]);
   });
 
   it("lets an owner dismiss or confirm undo delivery while keeping the order open", async () => {
@@ -330,6 +369,7 @@ describe("OrderDetailPage delivery", () => {
 
   it("hides undo delivery from members", async () => {
     state.role = "member";
+    state.permissions = ["orders.edit"];
     mockApi().status = "delivered";
     renderDetail();
     expect(await screen.findByText("Delivered")).toBeInTheDocument();
@@ -356,6 +396,8 @@ describe("OrderDetailPage delivery", () => {
   });
 
   it("sends the delivered transition and flips the sheet to delivered", async () => {
+    state.role = "admin";
+    state.permissions = ["orders.edit", "orders.mark_delivered", "orders.undo_delivery", "orders.cancel"];
     const user = userEvent.setup();
     mockApi();
     renderDetail();

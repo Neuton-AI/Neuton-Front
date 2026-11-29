@@ -1,5 +1,6 @@
 import type { RequestOptions } from '@/lib/api';
 import type { MediaKind } from '@/features/uploads/types';
+import type { OrderCacheAccess } from '@/features/orders/cacheProjection';
 
 export type Kind = 'receipt' | 'recipe' | 'order';
 export type Scope = { userId: string; shopId: string; key: string };
@@ -17,6 +18,7 @@ export type LocalDocument = {
   lastSyncedAt?: number;
   serverVersion?: number;
   serverData?: DocumentData;
+  orderCacheAccess?: OrderCacheAccess;
   conflicts?: string[];
   remoteDeleted?: boolean;
 };
@@ -55,6 +57,12 @@ export type PendingPull = {
   id: string;
   updatedAt: number;
   deleted?: boolean;
+};
+export type RejectedSyncWork = {
+  key: string;
+  scope: string;
+  work: PendingWrite | PendingScan;
+  reason: 'permission_denied' | 'depends_on_denied_write';
 };
 export const documentKey = (scope: Scope, kind: Kind, id: string) =>
   `${scope.key}:${kind}:${id}`;

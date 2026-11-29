@@ -38,6 +38,8 @@ vi.mock("@/features/auth/auth", async () => {
     useShopMemberships: () => ({
       memberships: [{ shopId: "shop-1", role: state.role, shops: shop }],
       activeShopId: "shop-1",
+      hasPermission: (permission: string) => state.role !== "member" &&
+        (permission === "receipts.edit_draft" || permission === "receipts.verify"),
       loading: false,
       error: null,
       setActiveShopId: vi.fn(),
@@ -238,43 +240,22 @@ describe("ReceiptDetailPage verification", () => {
   });
 });
 
-describe("ReceiptDetailPage visual-only actions", () => {
-  it("renders edit and line delete as disabled on an unverified receipt", async () => {
-    const user = userEvent.setup();
+describe("ReceiptDetailPage correction controls", () => {
+  it("offers merchant correction without placeholder deletion controls on a draft", async () => {
     mockApi();
     renderDetail();
-    const edit = await screen.findByRole("button", { name: "Edit Receipt" });
-    const removeLine = screen.getByRole("button", { name: "Delete Flour" });
-    expect(edit).toBeDisabled();
-    expect(removeLine).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Delete Receipt" })).toBeNull();
-    await user.click(edit);
-    await user.click(removeLine);
-    expect(
-      api.apiFetch.mock.calls.some(
-        ([, init]) => init?.method === "DELETE" || init?.method === "PATCH",
-      ),
-    ).toBe(false);
+    expect(await screen.findByRole("textbox", { name: "Merchant name" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Delete/ })).toBeNull();
     expect(screen.getByText("Flour")).toBeInTheDocument();
   });
 
-  it("renders edit and receipt delete as disabled on a verified receipt", async () => {
-    const user = userEvent.setup();
+  it("omits correction and deletion controls on a verified receipt", async () => {
     const current = mockApi();
     current.status = "verified";
     renderDetail();
-    const edit = await screen.findByRole("button", { name: "Edit Receipt" });
-    const remove = screen.getByRole("button", { name: "Delete Receipt" });
-    expect(edit).toBeDisabled();
-    expect(remove).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Delete Flour" })).toBeNull();
-    await user.click(edit);
-    await user.click(remove);
-    expect(
-      api.apiFetch.mock.calls.some(
-        ([, init]) => init?.method === "DELETE" || init?.method === "PATCH",
-      ),
-    ).toBe(false);
+    await screen.findByText("Verified");
+    expect(screen.queryByRole("textbox", { name: "Merchant name" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Delete|Edit|Save merchant/ })).toBeNull();
   });
 
   it("keeps management actions hidden from members", async () => {
@@ -282,6 +263,7 @@ describe("ReceiptDetailPage visual-only actions", () => {
     mockApi();
     renderDetail();
     await screen.findByText("Corner Market");
+    expect(screen.queryByRole("textbox", { name: "Merchant name" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /Edit|Delete|Verify/ }),
     ).toBeNull();

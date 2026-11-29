@@ -9,7 +9,6 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { receiptsKeys } from './keys';
 import {
-  useDeleteReceipt,
   useReceipt,
   useReceipts,
   useVerifyReceipt,
@@ -87,27 +86,6 @@ describe('receipts API contracts', () => {
       client.getQueryState(analyticsKeys.dashboard('shop-1', '30d'))
         ?.isInvalidated,
     ).toBe(true);
-    client.clear();
-  });
-  it('removes deleted detail and invalidates receipt and inventory lists', async () => {
-    server.use(
-      http.delete(
-        apiPath('/receipts/rc-1'),
-        ({ request }) => requireContext(request) ?? HttpResponse.json({ ok: true }),
-      ),
-    );
-    const client = createTestQueryClient();
-    client.setDefaultOptions({ queries: { gcTime: Infinity, retry: false } });
-    client.setQueryData(receiptsKeys.receipt('shop-1', 'rc-1'), { receipt: buildReceiptDetail() });
-    client.setQueryData(receiptsKeys.receipts('shop-1'), {});
-    client.setQueryData(inventoryKeys.inventory('shop-1'), {});
-    const { result } = renderHookWithProviders(() => useDeleteReceipt('userId-1', 'shop-1'), {
-      queryClient: client,
-    });
-    await act(() => result.current.mutateAsync({ id: 'rc-1' }));
-    expect(client.getQueryData(receiptsKeys.receipt('shop-1', 'rc-1'))).toBeUndefined();
-    expect(client.getQueryState(receiptsKeys.receipts('shop-1'))?.isInvalidated).toBe(true);
-    expect(client.getQueryState(inventoryKeys.inventory('shop-1'))?.isInvalidated).toBe(true);
     client.clear();
   });
 });

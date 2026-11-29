@@ -128,6 +128,12 @@ describe('safe sync error policy', () => {
     expect(record.nextRetryAt! - record.lastOccurrence).toBe(90_000);
   });
 
+  it('treats a denied storage URL as retryable without changing shop authorization', () => {
+    expect(normalizeError(new ApiError('Storage upload failed', 403), {
+      ...context, operation: 'upload', phase: 'storage-put',
+    })).toMatchObject({ category: 'server', retryable: true, recovery: 'retry' });
+  });
+
   it('redacts credentials, signed URLs, document bodies and email addresses from scalar diagnostics', () => {
     const record = normalizeError(
       new ApiError(

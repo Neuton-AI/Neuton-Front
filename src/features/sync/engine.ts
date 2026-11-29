@@ -9,6 +9,7 @@ import { mergeDraft } from './merge';
 import { rebaseBody } from './rebaseBody';
 import {
   errorsFor,
+  isPermissionDenial,
   recordError,
   resolveErrors,
   pruneErrors,
@@ -52,7 +53,18 @@ export function syncDocuments(
     queueIfRunning?: boolean;
   } = {},
 ): Promise<void> {
+  if (context.userId !== scope.userId || context.shopId !== scope.shopId ||
+    scope.key !== `${scope.userId}:${scope.shopId}`) {
+    return Promise.reject(new DOMException('The queue belongs to a different account or shop', 'AbortError'));
+  }
   if (!navigator.onLine) return Promise.resolve();
+  let signal: AbortSignal | undefined;
+  try {
+    signal = requestScopeSignal(scope.userId, scope.shopId, context.signal);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  if (signal?.aborted) return Promise.reject(signal.reason);
   const previous = running.get(scope.key);
   if (previous) {
     if (!options.queueIfRunning) return previous;
@@ -62,12 +74,11 @@ export function syncDocuments(
     // The active run may already have read the durable scan queue.
     const next = previous.catch(() => undefined).then(() => {
       queued.delete(scope.key);
-      return syncDocuments(scope, context, options);
+      return syncDocuments(scope, { ...context, signal }, options);
     });
     queued.set(scope.key, next);
     return next;
   }
-  const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   const sessionId = options.sessionId ?? context.userId;
   const reauthenticated = !authenticatedSessions.has(scope.key) || authenticatedSessions.get(scope.key) !== sessionId;
   authenticatedSessions.set(scope.key, sessionId);
@@ -136,15 +147,23 @@ async function transfer(
   const attempt = async (
     identity: ErrorContext,
     work: () => Promise<void>,
-    notify = true,
+    { notify = true, rejectWork }: {
+      notify?: boolean;
+      rejectWork?: (signal?: AbortSignal) => Promise<void>;
+    } = {},
   ) => {
     if (authenticationFailed) return false;
+    context.signal?.throwIfAborted();
     const blocked = (await errorsFor(scope.key)).filter(
       (row) =>
         row.state === 'unresolved' &&
         row.operationId === identity.operationId &&
         row.revision === identity.revision,
     );
+    if (rejectWork && blocked.some((row) => row.category === 'permission_denied' && row.phase !== 'storage-put')) {
+      await rejectWork(context.signal);
+      return false;
+    }
     if (
       !force &&
       blocked.some(
@@ -162,6 +181,7 @@ async function transfer(
     });
     store.changed();
     try {
+      context.signal?.throwIfAborted();
       await work();
       await resolveErrors(identity);
       if (notify)
@@ -186,6 +206,19 @@ async function transfer(
       )
         return false;
       const upload = error instanceof UploadSourcesError ? error : null;
+      const denied = isPermissionDenial(error) || upload?.failures.some(
+        ({ phase, error }) => (phase === 'presign' || phase === 'completion') && isPermissionDenial(error),
+      );
+      let currentSignal = context.signal;
+      if (denied && rejectWork) {
+        // The permission refresh may have rotated the epoch. Roll back only if this shop is still active.
+        try {
+          currentSignal = requestScopeSignal(scope.userId, scope.shopId);
+        } catch {
+          failures.push(error);
+          return false;
+        }
+      }
       if (upload?.failures.length) {
         for (const failure of upload.failures)
           await recordError(failure.error, {
@@ -195,6 +228,7 @@ async function transfer(
             sourceId: failure.sourceId,
           });
       } else await recordError(upload?.cause ?? error, identity);
+      if (denied && rejectWork) await rejectWork(currentSignal);
       if (
         (error instanceof ApiError && error.status === 401) ||
         (upload?.cause instanceof ApiError && upload.cause.status === 401)
@@ -218,6 +252,7 @@ async function transfer(
           revision: scan.createdAt,
         },
         () => pushScan(scope, context, scan),
+        { rejectWork: (signal) => store.rejectScan(scan, signal) },
       );
     }
     let comparedVersions = new Map<string, number>();
@@ -268,7 +303,7 @@ async function transfer(
         async () => {
           comparison = await compare();
         },
-        false,
+        { notify: false },
       ))
     ) {
       if (failures.length) throw failures[0];
@@ -316,7 +351,7 @@ async function transfer(
           });
           // The server's version negotiation is a successful protocol response, not a rejected edit.
           if (response?.syncConflict) conflicted = true;
-        });
+        }, { rejectWork: (signal) => store.rejectDocumentWrite(write, signal) });
         if (conflicted) {
           failedDocuments.add(write.documentKey);
           continue;
@@ -336,6 +371,7 @@ async function transfer(
               const current = (await store.result(
                 tx.objectStore('documents').get(write.documentKey),
               )) as LocalDocument | undefined;
+              context.signal?.throwIfAborted();
               if (current)
                 tx.objectStore('documents').put({
                   ...current,
@@ -371,13 +407,14 @@ async function transfer(
         async () => {
           final = await compare();
         },
-        false,
+        { notify: false },
       ))
     ) {
       if (failures.length) throw failures[0];
       return;
     }
     await store.transaction(['pulls', 'documents'], async (tx) => {
+      context.signal?.throwIfAborted();
       for (const meta of final.toPull) {
         const key = documentKey(scope, meta.kind, meta.id);
         tx.objectStore('pulls').put({
@@ -388,6 +425,7 @@ async function transfer(
         const current = (await store.result(
           tx.objectStore('documents').get(key),
         )) as LocalDocument | undefined;
+        context.signal?.throwIfAborted();
         if (current && current.updatedAt <= meta.updatedAt)
           tx.objectStore('documents').put({
             ...current,
@@ -407,7 +445,7 @@ async function transfer(
           revision: meta.updatedAt,
         },
         () => pull(scope, context, meta),
-        false,
+        { notify: false },
       );
     }
     await store.transaction(['documents', 'settings', 'writes'], async (tx) => {
@@ -418,6 +456,7 @@ async function transfer(
       const remaining = (await store.result(
         tx.objectStore('writes').index('scope').getAll(scope.key),
       )) as { documentKey: string }[];
+      context.signal?.throwIfAborted();
       for (const row of all) {
         // Equal revisions require no full transfer. Pending edits racing this run keep their state.
         if (
@@ -441,7 +480,7 @@ async function transfer(
     if (acknowledged) store.changed();
     await pruneErrors(scope.key);
   } catch (error) {
-    if (!failures.includes(error))
+    if (!context.signal?.aborted && !failures.includes(error))
       await recordError(error, { ...metadata, phase: 'local-persistence' });
     throw error;
   }
@@ -478,6 +517,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
       const writes = (await store.result(
         tx.objectStore('writes').index('scope').getAll(scope.key),
       )) as PendingWrite[];
+      context.signal?.throwIfAborted();
       const pending = writes.filter((write) => write.documentKey === key);
       if (current && pending.length) {
         const base = current.serverData;
@@ -526,7 +566,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
           rebasedVersion = revision - 1;
           rerun.add(scope.key);
         }
-        docs.put({
+        const draft: LocalDocument = {
           ...current,
           data: merged.data,
           serverData: data,
@@ -535,7 +575,8 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
           conflicts: [...conflicts],
           remoteDeleted: deleted,
           syncStatus: 'pending-push',
-        } satisfies LocalDocument);
+        };
+        docs.put(draft.kind === 'order' ? store.projectStoredOrder(draft) : draft);
         updated = true;
         return;
       }
@@ -553,7 +594,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         (data.status === 'pending' || data.status === 'processing')
       )
         data = { ...current.data, ...data };
-      docs.put({
+      const snapshot: LocalDocument = {
         key,
         scope: scope.key,
         kind: meta.kind,
@@ -565,7 +606,8 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         lastSyncedAt: Date.now(),
         serverVersion: meta.updatedAt,
         serverData: data,
-      } satisfies LocalDocument);
+      };
+      docs.put(snapshot.kind === 'order' ? store.projectStoredOrder(snapshot) : snapshot);
       const queue = tx.objectStore('writes');
       for (const write of writes)
         if (
@@ -671,6 +713,7 @@ async function pushScan(
       orderId: scan.orderId,
       persistProgress: async (progress) => {
         await store.transaction(['scans'], (tx) => {
+          context.signal?.throwIfAborted();
           tx.objectStore('scans').put({
             ...scan,
             upload: {
@@ -689,6 +732,7 @@ async function pushScan(
   }
   context.signal?.throwIfAborted();
   await store.transaction(['scans', 'blobs'], (tx) => {
+    context.signal?.throwIfAborted();
     tx.objectStore('scans').delete(scan.key);
     tx.objectStore('blobs').delete(scan.key);
   });

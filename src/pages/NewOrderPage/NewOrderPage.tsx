@@ -4,7 +4,7 @@ import { IconClose, IconInfo } from '@/components/icons';
 import type { OrderEditSnapshot } from '@/features/orders/types';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useEditOrderEntry, useNewOrderLayout } from './NewOrderPage.module';
+import { useEditOrderEntry, useNewOrderEntry, useNewOrderLayout } from './NewOrderPage.module';
 import { RecipePicker } from './components/RecipePicker/RecipePicker';
 import { OrderDetails } from './components/OrderDetails';
 import { OrderSummary } from './components/OrderSummary';
@@ -13,7 +13,16 @@ import { UnavailableItemsDialog } from './components/UnavailableItemsDialog/Unav
 import styles from './NewOrderPage.module.css';
 
 export function NewOrderPage() {
-  return <OrderEditor />;
+  const { loading, canCreate } = useNewOrderEntry();
+  if (loading) return <FullPageLoader />;
+  if (canCreate) return <OrderEditor />;
+  return (
+    <div className="shell flex flex-col gap-4 p-5">
+      <h1 className="font-display text-title">New order</h1>
+      <ErrorState message="You don’t have permission to create orders in this shop." />
+      <Link className="text-body underline" to="/orders" replace>Back to orders</Link>
+    </div>
+  );
 }
 
 export function EditOrderPage() {

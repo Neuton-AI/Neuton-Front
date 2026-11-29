@@ -32,8 +32,7 @@ export const ReceiptDetailPage: React.FC = () => {
               receipt={receipt}
               currency={model.receiptCurrency}
             />
-            {model.canVerify &&
-            (receipt.status === "unverified" || model.isVerified) ? (
+            {model.canEditDraft ? (
               <ReceiptMerchantEditor
                 key={`${receipt.id}:${receipt.merchantName}`}
                 receipt={receipt}
@@ -47,7 +46,6 @@ export const ReceiptDetailPage: React.FC = () => {
             <ReceiptLines
               receipt={receipt}
               currency={model.receiptCurrency}
-              canVerify={model.canVerify}
             />
             <ReceiptScan
               receipt={receipt}

@@ -20,8 +20,9 @@ const EMPTY_STATES: Record<Tab, { title: string; body: string; icon: string }> =
   },
 };
 
-export function CatalogEmpty({ tab }: { tab: Tab }) {
+export function CatalogEmpty({ tab, canCapture }: { tab: Tab; canCapture: boolean }) {
   const { title, body, icon } = EMPTY_STATES[tab];
+  const description = tab === "recipes" && !canCapture ? "Recipes added by your team appear here." : body;
 
   return (
     <div
@@ -41,10 +42,12 @@ export function CatalogEmpty({ tab }: { tab: Tab }) {
         <path d={icon} />
       </svg>
       <h2 className="font-display text-card-value tracking-normal text-ink">{title}</h2>
-      <p className="max-w-[270px] text-sm leading-[18px] text-ink-muted">{body}</p>
-      <p className="text-[13px] font-medium leading-4 text-ink-muted">
-        Tap + to scan or upload
-      </p>
+      <p className="max-w-[270px] text-sm leading-[18px] text-ink-muted">{description}</p>
+      {canCapture && (
+        <p className="text-[13px] font-medium leading-4 text-ink-muted">
+          Tap + to scan or upload
+        </p>
+      )}
     </div>
   );
 }

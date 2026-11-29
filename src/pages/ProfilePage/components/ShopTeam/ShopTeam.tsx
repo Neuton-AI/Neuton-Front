@@ -18,7 +18,7 @@ type TeamListProps = {
   children?: ReactNode;
 };
 
-const roleLabels = { admin: "Admin", member: "Member" };
+const roleLabels = { owner: "Owner", admin: "Admin", member: "Member" };
 
 function memberInitials(fullName: string | null, email: string) {
   const words = (fullName?.trim() || email).split(/\s+/).slice(0, 2);
@@ -42,15 +42,19 @@ function TeamList({ label, loading, errorMessage, retry, emptyMessage, children 
   );
 }
 
-export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId: string; shopName: string }) {
+export function ShopTeam({ userId, shopId, shopName }: {
+  userId: string; shopId: string; shopName: string;
+}) {
   const {
-    roster, outgoing, pickerOpen, setPickerOpen, invite, cancelInvitation, notice,
+    roster, outgoing, canViewInvitations, inviteRoles, pickerOpen, setPickerOpen, invite,
+    canCancelInvitation, cancelInvitation, notice,
     headingRef, membersHeadingRef, invitationsHeadingRef, cancelingId,
-    updateMemberRole, changingRole,
+    canChangeMemberRole, canRemoveMember, updateMemberRole, changingRole,
     removalTarget, requestRemoval, cancelRemoval, confirmRemoval, removing, removalError,
   } = useShopTeam(userId, shopId);
   const members = roster.data?.members ?? [];
   const invitations = outgoing.data?.invitations ?? [];
+  const canInvite = inviteRoles.length > 0;
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 pb-28 pt-[calc(var(--safe-top)+26px)]">
@@ -64,14 +68,14 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
             <h1 ref={headingRef} tabIndex={-1} className="font-display text-title font-semibold text-ink focus:outline-none">Team</h1>
             <p className="break-words text-body text-ink-muted">{shopName}</p>
           </div>
-          <button
+          {canInvite && <button
             type="button"
             onClick={() => setPickerOpen(true)}
             className="pressable inline-flex min-h-11 shrink-0 items-center gap-2 rounded-input bg-brand-primary-active px-3 text-label font-semibold text-ink-on-primary"
           >
             <IconPlus className="h-[17px] w-[17px]" />
             Invite teammate
-          </button>
+          </button>}
         </div>
       </header>
       {notice && <InlineNotice tone={notice.tone}>{notice.message}</InlineNotice>}
@@ -84,20 +88,30 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
           retry={() => void roster.refetch()}
           emptyMessage="No team members yet"
         >
-          {members.length > 0 && members.map((member) => (
-            <li key={member.id} className="flex min-h-[68px] items-center gap-2.5 px-3 py-2.5">
-              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-card text-xs font-semibold text-brand-primary-active">
-                {memberInitials(member.fullName, member.email)}
-              </span>
-              <div className="min-w-0 flex-1"><TeamAccountIdentity account={member} /></div>
-              <span className="shrink-0 rounded-pill bg-surface-card px-2 py-1 text-xs font-semibold text-ink">{roleLabels[member.role]}</span>
-              <TeamMemberActions member={member} busy={changingRole || removing}
-                onChangeRole={(role) => void updateMemberRole(member, role)} onRemove={() => requestRemoval(member)} />
-            </li>
-          ))}
+          {members.length > 0 && members.map((member) => {
+            const canChange = canChangeMemberRole(member);
+            const canRemove = canRemoveMember(member);
+            return (
+              <li key={member.id} className="flex min-h-[68px] items-center gap-2.5 px-3 py-2.5">
+                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-card text-xs font-semibold text-brand-primary-active">
+                  {memberInitials(member.fullName, member.email)}
+                </span>
+                <div className="min-w-0 flex-1"><TeamAccountIdentity account={member} /></div>
+                <span className="shrink-0 rounded-pill bg-surface-card px-2 py-1 text-xs font-semibold text-ink">{roleLabels[member.role]}</span>
+                {(canChange || canRemove) && (
+                  <TeamMemberActions
+                    member={member}
+                    busy={changingRole || removing}
+                    onChangeRole={canChange ? (role) => void updateMemberRole(member, role) : undefined}
+                    onRemove={canRemove ? () => requestRemoval(member) : undefined}
+                  />
+                )}
+              </li>
+            );
+          })}
         </TeamList>
       </section>
-      <section className="flex flex-col gap-3" aria-labelledby="team-invitations-heading">
+      {canViewInvitations && <section className="flex flex-col gap-3" aria-labelledby="team-invitations-heading">
         <h2 id="team-invitations-heading" ref={invitationsHeadingRef} tabIndex={-1} className="eyebrow font-semibold">Pending invitations</h2>
         <TeamList
           label="Pending invitations"
@@ -114,22 +128,22 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
                   Invited as {roleLabels[invitation.offeredRole]}
                 </span>
               </div>
-              <Button
+              {canCancelInvitation(invitation.offeredRole) && <Button
                 variant="outline"
                 radius="input"
                 className="shrink-0"
                 aria-label={`Cancel invitation for ${invitation.email}`}
                 disabled={Boolean(cancelingId)}
                 loading={cancelingId === invitation.id}
-                onClick={() => void cancelInvitation(invitation.id)}
+                onClick={() => void cancelInvitation(invitation)}
               >
                 Cancel
-              </Button>
+              </Button>}
             </li>
           ))}
         </TeamList>
-      </section>
-      {removalTarget && (
+      </section>}
+      {removalTarget && canRemoveMember(removalTarget) && (
         <ConfirmDialog
           open
           variant="standard"
@@ -143,11 +157,12 @@ export function ShopTeam({ userId, shopId, shopName }: { userId: string; shopId:
           onConfirm={() => void confirmRemoval()}
         />
       )}
-      {pickerOpen && (
+      {canInvite && pickerOpen && (
         <InviteTeammateSheet
           userId={userId}
           shopId={shopId}
           shopName={shopName}
+          allowedRoles={inviteRoles}
           onClose={() => setPickerOpen(false)}
           onInvite={invite}
         />

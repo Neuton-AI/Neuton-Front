@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import type { ShopMembership } from '@/features/shops/types';
-import { dropUnlistedShopPartitions, logoutCleanup } from '@/features/sync/store';
-import { ApiError, apiFetch, requestScopeSignal, resetCsrf, setRequestSession, setRequestShop } from '@/lib/api';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { isShopPermission, type ShopMembership, type ShopPermission } from '@/features/shops/types';
+import { orderCacheAccess, setOrderCacheAccess } from '@/features/orders/cacheProjection';
+import { dropUnlistedShopPartitions, logoutCleanup, reconcileOrderCache } from '@/features/sync/store';
+import { ApiError, apiFetch, requestScopeRevision, requestScopeSignal, resetCsrf, setRequestSession, setRequestShop } from '@/lib/api';
 import type { GooglePurpose } from './google-return';
 
 type Credentials = { email: string; password: string };
@@ -15,7 +16,7 @@ export type SessionMetadata = {
 export type DeviceSession = SessionMetadata & { deviceLabel: string | null; createdAt: string; current: boolean };
 type Session = {
   user: { id: string; email: string; fullName: string | null; avatarUrl: string | null };
-  memberships: { shop: ShopMembership['shops']; role: ShopMembership['role'] }[];
+  memberships: (Pick<ShopMembership, 'role' | 'permissions'> & { shop: ShopMembership['shops'] })[];
   session: SessionMetadata;
   hasPassword?: boolean;
   googleLinked?: boolean;
@@ -27,6 +28,7 @@ type AuthSnapshot = {
 };
 
 const activeShopKey = 'neuton.activeShopId';
+let selectedShopId = readStoredActiveShopId();
 const listeners = new Set<() => void>();
 const emptyMemberships: ShopMembership[] = [];
 const channel = typeof window.BroadcastChannel === 'function' ? new BroadcastChannel('neuton-session') : null;
@@ -36,6 +38,7 @@ let restoring: { revision: number; result: Promise<void> } | undefined;
 let renewal: Promise<void> | undefined;
 let changingPassword = false;
 let changingSignInMethod = false;
+let signingOut: Promise<void> | undefined;
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 let logoutUnconfirmed: string | undefined;
 
@@ -48,32 +51,48 @@ function notify() {
   for (const listener of listeners) listener();
 }
 
-function readActiveShopId() {
+function readStoredActiveShopId() {
   try { return localStorage.getItem(activeShopKey); } catch { return null; }
 }
 
-function storeActiveShopId(id: string | null) {
-  setRequestShop(id);
-  if (id === readActiveShopId()) return;
+function readActiveShopId() {
+  return selectedShopId;
+}
+
+function storeActiveShopId(id: string | null, permissionsChanged = false) {
+  setRequestShop(id, permissionsChanged);
+  if (id === selectedShopId) return;
+  selectedShopId = id;
   try {
     if (id) localStorage.setItem(activeShopKey, id);
     else localStorage.removeItem(activeShopKey);
-  } catch { /* The API scope still changes when storage is unavailable. */ }
+  } catch { /* The current tab still tracks its shop when storage is unavailable. */ }
   notify();
 }
 
 async function sessionFailure(status: number) {
   // In-flight requests can still refer to the old session while its replacement is being confirmed.
-  if (changingPassword || status !== 401) return false;
+  if (changingPassword) return false;
   const current = snapshot.session;
   await restoreSession();
-  return Boolean(current && snapshot.session?.session.id === current.session.id && snapshot.status === 'authenticated');
+  return status === 401 && Boolean(current && snapshot.session?.session.id === current.session.id && snapshot.status === 'authenticated');
+}
+
+function cacheAccess(session: Session | null) {
+  return new Map(session?.memberships.map(({ shop, permissions }) => [
+    `${session.user.id}:${shop.id}`, orderCacheAccess(permissions),
+  ]));
+}
+
+function membershipGrants(membership: Session['memberships'][number] | undefined) {
+  return Array.isArray(membership?.permissions) ? membership.permissions.filter(isShopPermission).sort() : [];
 }
 
 function update(next: AuthSnapshot) {
   const previous = snapshot.session;
-  const changed = previous?.session.id !== next.session?.session.id;
+  const changed = previous?.session.id !== next.session?.session.id || previous?.user.id !== next.session?.user.id;
   snapshot = next;
+  setOrderCacheAccess(cacheAccess(next.session));
   if (changed) {
     revision++;
     setRequestSession(next.session?.user.id ?? null, next.session?.session.id ?? null, sessionFailure);
@@ -83,7 +102,11 @@ function update(next: AuthSnapshot) {
   if (next.session) {
     const selected = readActiveShopId();
     const memberships = next.session.memberships;
-    storeActiveShopId(memberships.some(({ shop }) => shop.id === selected) ? selected : (memberships[0]?.shop.id ?? null));
+    const membership = memberships.find(({ shop }) => shop.id === selected);
+    const prior = previous?.memberships.find(({ shop }) => shop.id === selected);
+    const permissionsChanged = Boolean(prior && membership &&
+      (prior.role !== membership.role || membershipGrants(prior).join() !== membershipGrants(membership).join()));
+    storeActiveShopId(membership ? membership.shop.id : (memberships[0]?.shop.id ?? null), permissionsChanged);
   }
   clearTimeout(expiryTimer);
   if (next.session) {
@@ -96,6 +119,16 @@ function update(next: AuthSnapshot) {
   notify();
 }
 
+async function acceptSession(session: Session) {
+  const formerUser = snapshot.session?.user.id;
+  update({ status: 'authenticated', session });
+  await Promise.allSettled([
+    dropUnlistedShopPartitions(session.user.id, session.memberships.map(({ shop }) => shop.id)),
+    reconcileOrderCache(cacheAccess(session)),
+    formerUser && formerUser !== session.user.id ? logoutCleanup(formerUser) : undefined,
+  ]);
+}
+
 async function readSession() {
   const session = await apiFetch<Session>('/session');
   if (!session?.user?.id || !session.session?.id || !Array.isArray(session.memberships) ||
@@ -106,32 +139,24 @@ async function readSession() {
 }
 
 export function restoreSession() {
+  if (signingOut) return Promise.resolve();
   const started = revision;
   if (restoring?.revision === started) return restoring.result;
   const result = (async () => {
     try {
       const session = await readSession();
-      if (started !== revision) return;
-      const shopIds = session.memberships.map(({ shop }) => shop.id);
-      const selected = readActiveShopId();
-      if (snapshot.session?.user.id === session.user.id && selected && !shopIds.includes(selected)) {
-        // Stop in-flight work before deleting data from the revoked partition.
-        setRequestShop(null);
-      }
-      try {
-        await dropUnlistedShopPartitions(session.user.id, shopIds);
-      } catch {
-        // IndexedDB can fail closed. The next session load retries the drop.
-      }
-      if (started === revision) update({ status: 'authenticated', session, message: logoutUnconfirmed });
+      if (started !== revision || logoutUnconfirmed) return;
+      await acceptSession(session);
     } catch (error) {
       if (started !== revision) return;
       if (error instanceof ApiError && error.status === 401) {
+        const userId = snapshot.session?.user.id;
         if (logoutUnconfirmed) {
           update({ status: 'unavailable', session: null, message: `This browser is signed out. ${logoutUnconfirmed}` });
         } else {
           update({ status: 'anonymous', session: null });
         }
+        if (userId) await logoutCleanup(userId).catch(() => undefined);
       } else {
         // A store outage or lost connection does not prove an established session has ended.
         if (!snapshot.session) update({ status: 'unavailable', session: null, message: logoutUnconfirmed });
@@ -148,6 +173,7 @@ async function authenticate(
   body: (Credentials & { fullName?: string }) | { completionId: string; purpose?: 'link' },
   notifyOtherTabs = true,
 ) {
+  if (signingOut) await signingOut.catch(() => undefined);
   const started = ++revision;
   await apiFetch(path, { method: 'POST', body });
   if (started !== revision) return;
@@ -194,6 +220,7 @@ export async function completeGoogleSignIn(completionId: string, purpose: Google
 }
 
 export async function retryGoogleSession(purpose: GooglePurpose = 'sign_in') {
+  if (signingOut) await signingOut.catch(() => undefined);
   revision++;
   await confirmSignedInSession(purpose === 'sign_in');
 }
@@ -208,7 +235,7 @@ async function refreshSignInMethods(current: Session, started: number) {
   if (refreshed.session.id !== current.session.id) {
     throw new ApiError('Your session changed. Reload Profile to check your sign-in methods.', 409);
   }
-  update({ status: 'authenticated', session: refreshed });
+  await acceptSession(refreshed);
 }
 
 async function changeSignInMethod(path: string, method: 'POST' | 'DELETE', body?: { newPassword: string }) {
@@ -273,22 +300,30 @@ export async function changePassword(body: { currentPassword: string; newPasswor
   }
 }
 
-export async function signOut(everywhere = false) {
-  const started = ++revision;
+export function signOut(everywhere = false) {
+  if (signingOut) return signingOut;
   const current = snapshot.session;
-  try {
-    await apiFetch(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST', sessionId: current?.session.id });
-    if (started !== revision) return;
-    logoutUnconfirmed = undefined;
-    update({ status: 'anonymous', session: null });
-    if (current) void logoutCleanup(current.user.id).catch(() => undefined);
-    channel?.postMessage('changed');
-  } catch (error) {
-    if (started !== revision) return;
-    logoutUnconfirmed = everywhere ? 'Sign-out everywhere could not be confirmed.' : 'Sign-out could not be confirmed.';
-    update({ status: 'unavailable', session: null, message: logoutUnconfirmed });
-    throw error;
-  }
+  logoutUnconfirmed = undefined;
+  update({ status: 'anonymous', session: null });
+  const started = ++revision;
+  const cleanup = current ? logoutCleanup(current.user.id).catch(() => undefined) : undefined;
+  const result = (async () => {
+    try {
+      await apiFetch(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST', sessionId: current?.session.id });
+      if (started !== revision) return;
+      channel?.postMessage('changed');
+    } catch (error) {
+      if (started !== revision) return;
+      logoutUnconfirmed = everywhere ? 'Sign-out everywhere could not be confirmed.' : 'Sign-out could not be confirmed.';
+      update({ status: 'unavailable', session: null, message: logoutUnconfirmed });
+      throw error;
+    } finally {
+      await cleanup;
+      signingOut = undefined;
+    }
+  })();
+  signingOut = result;
+  return result;
 }
 
 export async function listSessions(signal?: AbortSignal) {
@@ -302,7 +337,7 @@ export async function endSession(id: string) {
   if (snapshot.session?.session.id !== current.session.id) return;
   if (id === current.session.id) {
     update({ status: 'anonymous', session: null });
-    void logoutCleanup(current.user.id).catch(() => undefined);
+    await logoutCleanup(current.user.id).catch(() => undefined);
   }
   channel?.postMessage('changed');
 }
@@ -324,6 +359,7 @@ export function renewOnInteraction() {
 }
 
 channel?.addEventListener('message', () => {
+  if (signingOut || logoutUnconfirmed) return;
   revision++;
   resetCsrf();
   update({ status: 'loading', session: null });
@@ -375,12 +411,18 @@ export function useShopMemberships(userId: string | undefined) {
   const selected = useSyncExternalStore(subscribe, readActiveShopId);
   const memberships = useMemo(() => {
     if (!session || user?.id !== userId) return emptyMemberships;
-    return session.memberships.map(({ shop, role }) => ({ shopId: shop.id, shops: shop, role }));
+    return session.memberships.map(({ shop, role, permissions }) => ({ shopId: shop.id, shops: shop, role, permissions }));
   }, [session, user?.id, userId]);
-  const fallbackId = memberships[0]?.shopId ?? null;
-  const activeShopId = memberships.some((row) => row.shopId === selected) ? selected : fallbackId;
+  const selectedMembership = memberships.find((row) => row.shopId === selected);
+  const fallbackId = memberships.at(0)?.shopId ?? null;
+  const activeShopId = selectedMembership?.shopId ?? fallbackId;
+  const permissions = selectedMembership?.permissions;
+  const hasPermission = useCallback((permission: ShopPermission) => (
+    !loading && isShopPermission(permission) && Array.isArray(permissions) && permissions.includes(permission)
+  ), [loading, permissions]);
   return {
-    memberships, activeShopId, loading, error: message ?? null,
+    memberships, activeShopId, hasPermission, loading, error: message ?? null,
+    scopeRevision: requestScopeRevision(),
     setActiveShopId: storeActiveShopId, reload: restoreSession,
   };
 }

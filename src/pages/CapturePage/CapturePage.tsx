@@ -31,14 +31,21 @@ export const CapturePage: React.FC = () => {
           disabled={model.busy || model.adding}
           onClose={model.handleClose}
         />
-        <CaptureViewport {...model} />
-        <CaptureKinds
-          kind={model.kind}
-          disabled={model.total > 0 || model.locked}
-          onSelect={model.setKind}
-        />
-        <CaptureControls {...model} instant={instant} />
-        {!model.current && <CaptureDropzone {...model} />}
+        {model.canCapture ? (
+          <>
+            <CaptureViewport {...model} />
+            <CaptureKinds
+              kind={model.kind}
+              availableKinds={model.availableKinds}
+              disabled={model.total > 0 || model.locked}
+              onSelect={model.setKind}
+            />
+            <CaptureControls {...model} instant={instant} />
+            {!model.current && <CaptureDropzone {...model} />}
+          </>
+        ) : !model.loading && (
+          <ErrorState message="You don’t have permission to capture this document." />
+        )}
         <div className="capture-feedback" aria-live="polite">
           {model.error && <ErrorState message={model.error} />}
           {model.total >= 4 && !model.busy && (
@@ -47,8 +54,8 @@ export const CapturePage: React.FC = () => {
         </div>
       </div>
       <CaptureFileInputs {...model} />
-      <CaptureSourcePicker {...model} instant={instant} />
-      <CaptureReview model={model} instant={instant} setInstant={setInstant} />
+      {model.canCapture && <CaptureSourcePicker {...model} instant={instant} />}
+      {model.canCapture && <CaptureReview model={model} instant={instant} setInstant={setInstant} />}
     </main>
   );
 };

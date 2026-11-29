@@ -1,3 +1,5 @@
+import { ApiError } from '@/lib/api';
+
 /** One active run plus a trailing run for hints received while it is busy. */
 export function createSyncScheduler(run: () => Promise<void>) {
   let dirty = false,
@@ -11,7 +13,8 @@ export function createSyncScheduler(run: () => Promise<void>) {
         dirty = false;
         await run();
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return;
       if (!stopped)
         retry = setTimeout(() => {
           dirty = true;
@@ -38,6 +41,7 @@ export function createSyncScheduler(run: () => Promise<void>) {
 export async function readSyncEvents(
   body: ReadableStream<Uint8Array>,
   receive: () => void,
+  eventNames: readonly string[] = ['reconcile', 'document-change'],
 ) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -51,7 +55,8 @@ export async function readSyncEvents(
       while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
         const frame = buffer.slice(0, boundary.index);
         buffer = buffer.slice(boundary.index + boundary[0].length);
-        if (/^event: (reconcile|document-change)\r?$/m.test(frame)) receive();
+        const eventName = /^event: ([^\r\n]+)\r?$/m.exec(frame)?.[1];
+        if (eventName && eventNames.includes(eventName)) receive();
       }
       if (buffer.length > 65536) throw new Error('Invalid sync event stream');
     }
@@ -63,8 +68,17 @@ export async function readSyncEvents(
 
 /** Provider-independent HTTP stream using the same-origin session cookie. */
 export function connectLiveSync(
-  context: { shopId: string; sessionId?: string | null; onInvalid?: (status: number) => void },
+  context: { shopId: string; sessionId?: string | null; signal?: AbortSignal; onInvalid?: (status: number) => void },
   receive: () => void,
+) {
+  return connectLiveEvents('/api/v1/sync/events', context, receive);
+}
+
+export function connectLiveEvents(
+  path: string,
+  context: { shopId?: string; sessionId?: string | null; signal?: AbortSignal; onInvalid?: (status: number) => void },
+  receive: () => void,
+  eventNames?: readonly string[],
 ) {
   const controller = new AbortController();
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -80,16 +94,18 @@ export function connectLiveSync(
     };
     try {
       touch();
-      const response = await fetch('/api/v1/sync/events', {
+      const response = await fetch(path, {
         headers: {
-          'x-shop-id': context.shopId,
+          ...(context.shopId ? { 'x-shop-id': context.shopId } : {}),
           ...(context.sessionId ? { 'x-session-id': context.sessionId } : {}),
           Accept: 'text/event-stream',
         },
         signal: connection.signal,
         credentials: 'same-origin',
       });
-      if (response.status === 401 || response.status === 403 || response.status === 503) {
+      if (controller.signal.aborted) return;
+      const terminalStatus = context.shopId ? 503 : 404;
+      if (response.status === 401 || response.status === 403 || response.status === terminalStatus) {
         if (!controller.signal.aborted) context.onInvalid?.(response.status);
         return;
       }
@@ -109,9 +125,10 @@ export function connectLiveSync(
         }),
       );
       await readSyncEvents(monitored, () => {
+        if (controller.signal.aborted) return;
         attempt = 0;
         receive();
-      });
+      }, eventNames);
     } catch {
       /* Reconnect and reconcile after transport failure. */
     } finally {
@@ -129,10 +146,15 @@ export function connectLiveSync(
         ),
       );
   };
-  void connect();
-  return () => {
+  const stop = () => {
     controller.abort();
     clearTimeout(retry);
     clearTimeout(watchdog);
+    context.signal?.removeEventListener('abort', stop);
   };
+  if (!context.signal?.aborted) {
+    context.signal?.addEventListener('abort', stop, { once: true });
+    void connect();
+  }
+  return stop;
 }

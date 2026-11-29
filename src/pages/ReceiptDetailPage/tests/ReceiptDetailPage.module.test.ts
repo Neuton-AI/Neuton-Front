@@ -14,7 +14,10 @@ vi.mock("react-router-dom", async (original) => ({
   ...(await original<typeof import("react-router-dom")>()),
   useParams: () => ({ id: "rc-1" }),
 }));
-beforeEach(resetAuth);
+beforeEach(() => {
+  resetAuth();
+  authState.permissions.push("receipts.edit_draft", "receipts.verify");
+});
 it("submits all accepted line IDs and exposes rejected verification", async () => {
   let body: unknown;
   server.use(
@@ -34,6 +37,7 @@ it("submits all accepted line IDs and exposes rejected verification", async () =
 });
 it("rejects member verification without requesting a write", async () => {
   authState.role = "member";
+  authState.permissions = ["receipts.view", "receipts.upload"];
   const { result } = renderHookWithProviders(() => useReceiptDetailPage());
   await waitFor(() => expect(result.current.receipt).not.toBeNull());
   await act(() => result.current.verify());

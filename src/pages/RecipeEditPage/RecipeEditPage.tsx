@@ -26,7 +26,7 @@ export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
   return (
     <main className="mx-auto flex h-[100dvh] max-w-shell flex-col bg-surface-canvas pt-[max(var(--safe-top),16px)]">
       <RecipeEditHeader model={model} />
-      {model.conflicts?.map((field) => (
+      {canManage && model.conflicts?.map((field) => (
         <div key={field} role="status" className="px-4 py-2 text-sm">
           {field} changed elsewhere while you were editing.
           <button
@@ -65,7 +65,7 @@ export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
       {!model.loading && !canManage ? (
         <div className="px-4">
           <InlineNotice>
-            Only shop owners and admins can edit recipes.
+            You don’t have permission to edit this recipe.
           </InlineNotice>
         </div>
       ) : null}
@@ -95,7 +95,7 @@ export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
       {!model.loading && !recipe && !model.error ? (
         <p className="px-4 text-ink-muted">Recipe not found.</p>
       ) : null}
-      {model.scanKey ? (
+      {canManage && model.scanKey ? (
         <BarcodeScanner
           onDetected={(barcode) => void model.linkBarcode(barcode)}
           onClose={model.closeScanner}

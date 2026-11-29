@@ -1,4 +1,16 @@
+import type { Order } from '@/features/orders/types';
+
 export type DashboardPeriod = '7d' | '30d' | '90d' | '12m';
+export type LowStockResponse = { lowStock: LowStockItem[] };
+export type LowStockItem = {
+  id: string;
+  name: string;
+  unit: string;
+  currentQuantity: number;
+  reorderLevel: number;
+};
+export type RecentOrder = Pick<Order, 'id' | 'orderNumber' | 'customerName' | 'totalAmount' | 'status'>;
+export type RecentOrdersResponse = { orders: RecentOrder[] };
 
 export type DashboardSummary = {
   period: DashboardPeriod;
@@ -19,7 +31,7 @@ export type DashboardSummary = {
   };
   graph: { date: string; revenue: number; expenses: number; netProfit: number }[];
   topItem: {
-    recipeId: string;
+    recipeId: string | null;
     name: string;
     imageUrl: string | null;
     unitsSold: number;
@@ -31,11 +43,5 @@ export type DashboardSummary = {
     median: number;
     sampleSize: number;
   };
-  lowStock: {
-    id: string;
-    name: string;
-    unit: string;
-    currentQuantity: number;
-    reorderLevel: number;
-  }[];
+  lowStock: LowStockItem[];
 };

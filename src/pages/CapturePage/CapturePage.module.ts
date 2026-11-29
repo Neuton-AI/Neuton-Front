@@ -31,15 +31,23 @@ type Collection = { sources: CaptureSource[]; currentId: string | null };
 
 export function useCapturePage() {
   const { user, userId } = useAuth();
-  const { activeShopId } = useShopMemberships(user?.id);
+  const { activeShopId, hasPermission, loading } = useShopMemberships(user?.id);
   const [params] = useSearchParams();
   const orderId = params.get("orderId") ?? undefined;
+  const requestedKind = params.get("kind");
+  const availableKinds: MediaKind[] = [];
+  if (requestedKind === "order") {
+    if (hasPermission("orders.edit")) availableKinds.push("order");
+  } else {
+    if (hasPermission("receipts.upload")) availableKinds.push("receipt");
+    if (hasPermission("recipes.create")) availableKinds.push("recipe");
+  }
   const navigate = useNavigate();
-  const [kind, updateKind] = useState<MediaKind>(
-    ["receipt", "recipe", "product", "order"].includes(params.get("kind") ?? "")
-      ? (params.get("kind") as MediaKind)
-      : "receipt",
-  );
+  const [selectedKind, updateKind] = useState<MediaKind>(() => {
+    if (requestedKind === "recipe" || requestedKind === "product") return "recipe";
+    if (requestedKind === "order") return "order";
+    return "receipt";
+  });
   const [collection, setCollection] = useState<Collection>({
     sources: [],
     currentId: null,
@@ -91,6 +99,10 @@ export function useCapturePage() {
     (source) => source.id !== collection.currentId,
   );
   const total = collection.sources.length;
+  const kind = total > 0 || availableKinds.includes(selectedKind)
+    ? selectedKind
+    : availableKinds[0] ?? selectedKind;
+  const canCapture = availableKinds.includes(kind);
   const reviewSources = collection.sources;
   const locked = busy || adding || capturing;
   const editingLocked = () =>
@@ -119,7 +131,7 @@ export function useCapturePage() {
     });
   }, [collection]);
   useEffect(() => {
-    if (current || total >= MAX_UPLOAD_SOURCES) return;
+    if (!canCapture || current || total >= MAX_UPLOAD_SOURCES) return;
     let stream: MediaStream | null = null;
     let active = true;
     void (async () => {
@@ -149,7 +161,7 @@ export function useCapturePage() {
       streamRef.current = null;
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [current, total]);
+  }, [canCapture, current, total]);
 
   const makeSource = (file: File): CaptureSource => {
     const previewUrl = ["image/jpeg", "image/png", "image/webp"].includes(
@@ -161,7 +173,7 @@ export function useCapturePage() {
     return { id: crypto.randomUUID(), file, previewUrl };
   };
   const onPick = (picked: FileList | readonly File[] | undefined | null) => {
-    if (!picked?.length || busyRef.current || addingRef.current) return;
+    if (!canCapture || !picked?.length || busyRef.current || addingRef.current) return;
     captureVersion.current += 1;
     const files = Array.from(picked);
     const previous = collectionRef.current;
@@ -200,15 +212,17 @@ export function useCapturePage() {
       }
       accepted.push(makeSource(file));
     }
-    if (accepted.length)
+    if (accepted.length) {
+      updateKind(kind);
       updateCollection({
         sources: [...previous.sources, ...accepted],
         currentId: accepted[accepted.length - 1].id,
       });
+    }
     setError(failure);
   };
   const handleShutter = async () => {
-    if (locked || current || capturingRef.current) return;
+    if (!canCapture || locked || current || capturingRef.current) return;
     if (collectionRef.current.sources.length >= MAX_UPLOAD_SOURCES) {
       setError(
         "You can include up to 4 files or photos. Remove one to add another.",
@@ -374,6 +388,7 @@ export function useCapturePage() {
       !collectionRef.current.sources.length ||
       !userId ||
       !activeShopId ||
+      !canCapture ||
       busyRef.current ||
       addingRef.current ||
       capturingRef.current
@@ -391,7 +406,7 @@ export function useCapturePage() {
         collectionRef.current.sources.map((source) => source.file),
         kind,
         { userId, shopId: activeShopId },
-        orderId,
+        kind === "order" ? orderId : undefined,
       );
       navigate(kind === "receipt" ? "/catalog?tab=receipts" : "/catalog");
     } catch (cause) {
@@ -413,9 +428,13 @@ export function useCapturePage() {
   };
   return {
     kind,
+    availableKinds,
+    canCapture,
+    loading,
     setKind: (next: MediaKind) => {
-      if (!collectionRef.current.sources.length && !editingLocked())
+      if (availableKinds.includes(next) && !collectionRef.current.sources.length && !editingLocked()) {
         updateKind(next);
+      }
     },
     current,
     stacked,

@@ -7,6 +7,7 @@ import { useOrdersPage, type OrdersPageModel } from "../OrdersPage.module";
 vi.mock("../OrdersPage.module", () => ({ useOrdersPage: vi.fn() }));
 it("renders module errors and forwards retry and status-selection actions", async () => {
   const model: OrdersPageModel = {
+    canCreate: false,
     statusFilter: "all",
     setStatusFilter: vi.fn(),
     error: new Error("offline"),
@@ -20,6 +21,7 @@ it("renders module errors and forwards retry and status-selection actions", asyn
   renderWithRouter(<OrdersPage />);
   const user = userEvent.setup();
   expect(screen.getByRole("alert")).toHaveTextContent("offline");
+  expect(screen.queryByRole("link", { name: "New order" })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "No orders yet" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(model.handleRetry).toHaveBeenCalledOnce();

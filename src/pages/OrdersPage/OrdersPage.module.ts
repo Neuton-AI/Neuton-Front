@@ -17,7 +17,7 @@ type StatusFilter = "all" | OrderStatus;
 export function useOrdersPage() {
   const { user, userId } = useAuth();
 
-  const { memberships, activeShopId } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
 
   const shop = useCurrentShop(memberships, activeShopId);
 
@@ -52,6 +52,7 @@ export function useOrdersPage() {
     void refetch();
   };
   return {
+    canCreate: hasPermission("orders.create"),
     statusFilter,
     setStatusFilter,
     error,
