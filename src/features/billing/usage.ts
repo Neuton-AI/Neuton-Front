@@ -4,11 +4,17 @@ import { apiFetch, ApiError } from '@/lib/api';
 export const planUsagePath = '/profile?tab=shop&view=plan';
 
 export type Capacity = { used: number; reserved: number; limit: number };
+export type PaidPlan = 'solo' | 'team';
+export type CheckoutOptions = {
+  availablePlans: PaidPlan[];
+  open: { id: string; plan: PaidPlan; confirmationPending: boolean } | null;
+};
 type ShopUsage = {
   plan: 'free' | 'solo' | 'team';
   canManageBilling: boolean;
   recipes: Capacity;
   receipts: Capacity & { resetsAt: string };
+  checkout?: CheckoutOptions;
 };
 
 export function useShopUsage(userId: string, shopId: string) {
@@ -16,6 +22,7 @@ export function useShopUsage(userId: string, shopId: string) {
     queryKey: ['billing-usage', userId, shopId],
     queryFn: ({ signal }) => apiFetch<ShopUsage>('/billing/usage', { userId, shopId, signal }),
     staleTime: 0,
+    refetchInterval: (query) => query.state.data?.checkout?.open?.confirmationPending ? 3000 : false,
   });
 }
 

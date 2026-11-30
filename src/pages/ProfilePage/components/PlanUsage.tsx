@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ErrorState, InlineNotice, Skeleton } from '@/components/feedback';
 import { Button } from '@/components/ui';
 import { formatUsageReset, useShopUsage, type Capacity } from '@/features/billing/usage';
+import { PaidCheckout } from './PaidCheckout';
 
 const planNames = { free: 'Free', solo: 'Solo', team: 'Team' } as const;
 
@@ -31,8 +32,8 @@ function UsageRow({ label, capacity, reset }: { label: string; capacity: Capacit
   );
 }
 
-export function PlanUsage({ userId, shopId, timezone, canArchive }: {
-  userId: string; shopId: string; timezone: string | undefined; canArchive: boolean;
+export function PlanUsage({ userId, shopId, timezone, canArchive, email }: {
+  userId: string; shopId: string; timezone: string | undefined; canArchive: boolean; email?: string;
 }) {
   const query = useShopUsage(userId, shopId);
   const usage = query.data;
@@ -68,6 +69,10 @@ export function PlanUsage({ userId, shopId, timezone, canArchive }: {
           </>
         )}
       </div>
+      {usage?.canManageBilling && usage.checkout && usage.plan === 'free' && (
+        <PaidCheckout key={`${userId}/${shopId}`} userId={userId} shopId={shopId} email={email}
+          options={usage.checkout} refresh={() => query.refetch()} />
+      )}
       {usage && !usage.canManageBilling && <InlineNotice tone="info">Ask the shop owner about plan changes.</InlineNotice>}
       {usage && canArchive && usage.recipes.used + usage.recipes.reserved >= usage.recipes.limit && (
         <InlineNotice tone="info">

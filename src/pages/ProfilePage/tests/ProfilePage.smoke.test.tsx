@@ -7,11 +7,47 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ProfilePage } from "../ProfilePage";
+import * as checkout from '@/features/billing/checkout';
 vi.mock(
   "@/features/auth/auth",
   async () => (await import("@/test/auth")).authMock,
 );
 beforeEach(resetAuth);
+
+it('opens the server transaction and keeps Free until the usage API confirms a paid plan', async () => {
+  let plan = 'free';
+  const getUsage = () => HttpResponse.json({
+    plan, canManageBilling: true, recipes: { used: 0, reserved: 0, limit: 5 },
+    receipts: { used: 0, reserved: 0, limit: 10, resetsAt: '2027-01-01T00:00:00Z' },
+    checkout: { availablePlans: plan === 'free' ? ['solo', 'team'] : [], open: null },
+  });
+  server.use(http.get(apiPath('/billing/usage'), getUsage));
+  const start = vi.spyOn(checkout, 'requestCheckout').mockResolvedValueOnce({
+    status: 'ready', transactionId: 'txn_fixture', environment: 'sandbox', clientToken: 'test_fixture',
+  }).mockResolvedValue({ status: 'pending' });
+  const open = vi.fn();
+  const load = vi.spyOn(checkout, 'loadCheckout').mockImplementation(async (_result, handle) => {
+    open.mockImplementation(() => handle({ name: 'checkout.completed' } as Parameters<typeof handle>[0]));
+    return { Checkout: { open, close: vi.fn() } } as unknown as Awaited<ReturnType<typeof checkout.loadCheckout>>;
+  });
+  try {
+    const user = userEvent.setup();
+    renderWithRouter(<ProfilePage />, { route: '/profile?tab=shop&view=plan' });
+    await user.click(await screen.findByRole('button', { name: 'Choose Solo' }));
+    expect(open).toHaveBeenCalledWith({ transactionId: 'txn_fixture', settings: { displayMode: 'overlay', allowLogout: false } });
+    expect(start.mock.calls[0]?.[2]).toBe('testtest@gmail.com');
+    await waitFor(() => expect(start.mock.calls[1]?.[3]).toBe(true));
+    expect(await screen.findByText(/waiting for paddle to confirm/i)).toBeVisible();
+    expect(screen.getByText('Free')).toBeVisible();
+    plan = 'solo';
+    await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
+    expect(await screen.findByText('Solo')).toBeVisible();
+    expect(screen.queryByText(/waiting for paddle/i)).toBeNull();
+  } finally {
+    start.mockRestore();
+    load.mockRestore();
+  }
+});
 it("opens personal Profile and the Member roster without requesting shop settings", async () => {
   authState.role = "member";
   authState.permissions = ["team.view"];

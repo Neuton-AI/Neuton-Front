@@ -3,7 +3,8 @@ import { FullPageLoader } from "@/components/feedback";
 import { InvitationNotifications } from "@/features/shops/InvitationNotifications";
 import { ErrorPage } from "@/pages/ErrorPage/ErrorPage";
 import { Suspense, lazy } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { planUsagePath } from "@/features/billing/usage";
 
 const CapturePage = lazy(() =>
   import("@/pages/CapturePage/CapturePage").then((m) => ({
@@ -86,6 +87,7 @@ export const AuthenticatedRoutes: React.FC = () => {
           <Route path="catalog/recipes/:id/edit" element={<RecipeEditPage />} />
           <Route path="catalog/receipts/:id" element={<ReceiptDetailPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="checkout" element={<Navigate to={planUsagePath} replace />} />
           <Route path="profile/invites" element={<ShopInvitesPage />} />
           <Route path="capture" element={<CapturePage />} />
           <Route path="error" element={<ErrorPage />} />

@@ -100,7 +100,7 @@ export const ProfilePage: React.FC = () => {
               />
             ) : planOpen && activeShopId && userId && role ? (
               <PlanUsage userId={userId} shopId={activeShopId} timezone={activeShop?.timezone}
-                canArchive={canArchiveRecipes} />
+                canArchive={canArchiveRecipes} email={user?.email ?? undefined} />
             ) : (
               <div className="flex flex-col gap-4">
                 {activeShopId && userId && role && (
