@@ -14,6 +14,51 @@ vi.mock(
 );
 beforeEach(resetAuth);
 
+it('requires confirmation of the Paddle quote and preserves usage until Team is activated', async () => {
+  let state = 'idle';
+  const preview = vi.fn(() => HttpResponse.json({
+    id: 'quote-a', dueNow: 6315, nextTotal: 9253, recurringTotal: 9253, currency: 'USD',
+    renewsAt: '2027-01-01T00:00:00Z', expiresAt: '2027-01-01T00:00:00Z',
+  }));
+  const confirm = vi.fn(async ({ request }: { request: Request }) => {
+    expect(await request.json()).toEqual({ id: 'quote-a' });
+    expect(request.headers.get('x-shop-id')).toBe('shop-1');
+    state = 'confirming';
+    return HttpResponse.json({ status: state });
+  });
+  server.use(
+    http.get(apiPath('/billing/usage'), () => HttpResponse.json({
+      plan: state === 'done' ? 'team' : 'solo', canManageBilling: true,
+      recipes: { used: 3, reserved: 0, limit: state === 'done' ? 200 : 10 },
+      receipts: { used: 4, reserved: 0, limit: state === 'done' ? 100 : 25, resetsAt: '2027-01-01T00:00:00Z' },
+      upgrade: state === 'done' ? undefined : { available: state === 'idle', status: state },
+      portal: { cancellationAt: null, paymentReviewAt: null },
+    })),
+    http.post(apiPath('/billing/upgrade/preview'), preview),
+    http.post(apiPath('/billing/upgrade'), confirm),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: '/profile?tab=shop&view=plan' });
+  await user.click(await screen.findByRole('button', { name: 'Preview Team upgrade' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Upgrade to Team?' });
+  expect(within(dialog).getByText('$63.15')).toBeVisible();
+  expect(within(dialog).getByText('$92.53')).toBeVisible();
+  expect(confirm).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Confirm upgrade' }));
+  expect(await screen.findByText(/verifying your upgrade payment/i)).toBeVisible();
+  const receipts = screen.getByRole('meter', { name: 'Receipts this month' });
+  expect(receipts).toHaveAttribute('max', '25');
+  expect(receipts).toHaveAttribute('value', '4');
+  expect(screen.getAllByRole('region', { name: 'Upgrade to Team' })).toHaveLength(1);
+  state = 'done';
+  await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
+  expect(await screen.findByText('Team')).toBeVisible();
+  expect(receipts).toHaveAttribute('max', '100');
+  expect(receipts).toHaveAttribute('value', '4');
+  expect(screen.queryByRole('region', { name: 'Upgrade to Team' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Open Paddle billing portal' })).toBeVisible();
+});
+
 it('opens the shop-scoped portal on demand and shows the scheduled end of paid access', async () => {
   const session = vi.fn(({ request }: { request: Request }) => {
     expect(request.headers.get('x-shop-id')).toBe('shop-1');

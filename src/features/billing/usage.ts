@@ -10,6 +10,7 @@ export type CheckoutOptions = {
   open: { id: string; plan: PaidPlan; confirmationPending: boolean } | null;
 };
 export type PortalOptions = { cancellationAt: string | null; paymentReviewAt: string | null };
+export type UpgradeOptions = { available: boolean; status: 'idle' | 'confirming' | 'declined' };
 type ShopUsage = {
   plan: 'free' | 'solo' | 'team';
   canManageBilling: boolean;
@@ -17,6 +18,7 @@ type ShopUsage = {
   receipts: Capacity & { resetsAt: string };
   checkout?: CheckoutOptions;
   portal?: PortalOptions;
+  upgrade?: UpgradeOptions;
 };
 
 export function useShopUsage(userId: string, shopId: string) {
@@ -24,7 +26,10 @@ export function useShopUsage(userId: string, shopId: string) {
     queryKey: ['billing-usage', userId, shopId],
     queryFn: ({ signal }) => apiFetch<ShopUsage>('/billing/usage', { userId, shopId, signal }),
     staleTime: 0,
-    refetchInterval: (query) => query.state.data?.checkout?.open?.confirmationPending ? 3000 : false,
+    refetchInterval: ({ state: { data } }) => {
+      if (data?.checkout?.open?.confirmationPending || data?.upgrade?.status === 'confirming') return 3000;
+      return false;
+    },
   });
 }
 
