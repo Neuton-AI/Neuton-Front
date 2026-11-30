@@ -118,6 +118,45 @@ it('opens the shop-scoped portal on demand and shows the scheduled end of paid a
   expect(session).toHaveBeenCalledTimes(1);
 });
 
+it('shows the renewal deadline, keeps usage on Free after expiry, and clears recovery after payment', async () => {
+  const deadline = '2027-01-08T00:00:00Z';
+  let state: 'grace' | 'expired' | 'recovered' = 'grace';
+  const payment = vi.fn(async ({ request }: { request: Request }) => {
+    expect(request.headers.get('x-shop-id')).toBe('shop-1');
+    expect(await request.json()).toEqual({ destination: 'payment' });
+    return new HttpResponse(null, { status: 503 });
+  });
+  server.use(
+    http.get(apiPath('/billing/usage'), () => HttpResponse.json({
+      plan: state === 'expired' ? 'free' : 'solo', canManageBilling: true,
+      recipes: { used: 2, reserved: 0, limit: state === 'expired' ? 5 : 10 },
+      receipts: { used: 4, reserved: 0, limit: state === 'expired' ? 10 : 25, resetsAt: '2027-02-01T00:00:00Z' },
+      portal: { cancellationAt: null, paymentReviewAt: state === 'recovered' ? null : deadline },
+    })),
+    http.post(apiPath('/billing/portal'), payment),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: '/profile?tab=shop&view=plan' });
+  expect(await screen.findByText(/renewal payment failed.*update your payment method by/i)).toBeVisible();
+  const receipts = screen.getByRole('meter', { name: 'Receipts this month' });
+  expect(receipts).toHaveAttribute('max', '25');
+
+  state = 'expired';
+  await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
+  expect(await screen.findByText(/grace period ended.*shop is on free/i)).toBeVisible();
+  expect(receipts).toHaveAttribute('max', '10');
+  expect(receipts).toHaveAttribute('value', '4');
+  await user.click(screen.getByRole('button', { name: 'Update payment method' }));
+  expect(await screen.findByText('Could not open the Paddle billing portal. Try again.')).toBeVisible();
+  expect(payment).toHaveBeenCalledTimes(1);
+
+  state = 'recovered';
+  await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
+  expect(await screen.findByText('Solo')).toBeVisible();
+  expect(receipts).toHaveAttribute('max', '25');
+  expect(screen.queryByRole('button', { name: 'Update payment method' })).toBeNull();
+});
+
 it('opens the server transaction and keeps Free until the usage API confirms a paid plan', async () => {
   let plan = 'free';
   const getUsage = () => HttpResponse.json({

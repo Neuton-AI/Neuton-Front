@@ -19,7 +19,9 @@ export function BillingPortal({ userId, shopId, timezone, paid, options }: {
       {paid && cancellation && <InlineNotice tone="info">Your paid plan ends {cancellation}.</InlineNotice>}
       {paymentDeadline && (
         <InlineNotice tone="error">
-          {paid ? `Update your payment method by ${paymentDeadline} to keep your paid plan.` : 'Your subscription payment is overdue.'}
+          {paid
+            ? `Your renewal payment failed. Update your payment method by ${paymentDeadline} to resolve the overdue renewal.`
+            : `Your grace period ended ${paymentDeadline}. Your shop is on Free until Paddle confirms payment.`}
         </InlineNotice>
       )}
       {failed && <div role="alert"><InlineNotice tone="error">Could not open the Paddle billing portal. Try again.</InlineNotice></div>}

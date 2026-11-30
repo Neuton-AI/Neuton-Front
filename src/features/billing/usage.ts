@@ -34,6 +34,7 @@ export function useShopUsage(userId: string, shopId: string) {
     refetchInterval: ({ state: { data } }) => {
       if (data?.checkout?.open?.confirmationPending || data?.upgrade?.status === 'confirming') return 3000;
       if (data?.downgrade?.status === 'confirming' || data?.downgrade?.status === 'renewing') return 3000;
+      if (data?.portal?.paymentReviewAt) return 15_000;
       return false;
     },
   });
