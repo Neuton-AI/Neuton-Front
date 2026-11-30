@@ -2,12 +2,10 @@ import { useId } from 'react';
 import { Button, Field, Input } from '@/components/ui';
 import { InlineNotice } from '@/components/feedback';
 import { usePaidCheckout } from './PaidCheckout.module';
+import { subscriptionCatalog } from '@/features/billing/catalog';
 import type { CheckoutOptions } from '@/features/billing/usage';
 
-const offers = {
-  solo: { name: 'Solo', price: '$26.99', description: '10 recipes · 25 receipts per month' },
-  team: { name: 'Team', price: '$84.99', description: '200 recipes · 100 receipts per month' },
-};
+const offers = { solo: subscriptionCatalog.solo, team: subscriptionCatalog.team };
 
 export function PaidCheckout({ userId, shopId, email, options, refresh }: {
   userId: string; shopId: string; email?: string; options: CheckoutOptions; refresh: () => Promise<unknown>;

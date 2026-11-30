@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ErrorState, InlineNotice, Skeleton } from '@/components/feedback';
 import { Button } from '@/components/ui';
+import { billingTerms, paddleRefundPolicyUrl, planPriceLabel, subscriptionCatalog } from '@/features/billing/catalog';
 import { formatUsageReset, useShopUsage, type Capacity } from '@/features/billing/usage';
 import { PaidCheckout } from './PaidCheckout';
 import { BillingPortal } from './BillingPortal';
@@ -51,6 +52,11 @@ export function PlanUsage({ userId, shopId, timezone, canArchive, email }: {
           <h2 id="plan-usage-heading" className="text-body font-semibold text-ink">Plan &amp; usage</h2>
           {usage && <span className="text-body font-semibold text-ink">{planNames[usage.plan]}</span>}
         </div>
+        {usage && (
+          <p className="mt-1 text-label text-ink-muted">
+            {planPriceLabel(usage.plan)} · {subscriptionCatalog[usage.plan].description}
+          </p>
+        )}
         {!usage && query.isPending && (
           <div aria-busy="true" aria-label="Loading plan usage" className="mt-3 grid gap-3">
             <Skeleton className="h-12" /><Skeleton className="h-12" />
@@ -87,6 +93,18 @@ export function PlanUsage({ userId, shopId, timezone, canArchive, email }: {
       {usage?.canManageBilling && usage.portal && (
         <BillingPortal key={`portal/${userId}/${shopId}`} userId={userId} shopId={shopId} timezone={timezone}
           paid={usage.plan !== 'free'} options={usage.portal} />
+      )}
+      {usage?.canManageBilling && (
+        <div className="grid gap-2 text-label text-ink-muted">
+          <ul className="grid gap-1" aria-label="Tax treatment">
+            <li>{billingTerms.exclusive}</li>
+            <li>{billingTerms.inclusive}</li>
+            <li>{billingTerms.total}</li>
+          </ul>
+          <a href={paddleRefundPolicyUrl} target="_blank" rel="noreferrer" className="w-fit font-semibold text-ink underline">
+            Paddle refund policy
+          </a>
+        </div>
       )}
       {usage && !usage.canManageBilling && <InlineNotice tone="info">Ask the shop owner about plan changes.</InlineNotice>}
       {usage && canArchive && usage.recipes.used + usage.recipes.reserved >= usage.recipes.limit && (

@@ -111,7 +111,7 @@ describe("LandingPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders pricing tiers with Free, Pro, and Business plans", () => {
+  it("renders the launch plans, localized tax, and Paddle refund policy", () => {
     renderWithRouter(<LandingPage />);
 
     expect(
@@ -122,11 +122,26 @@ describe("LandingPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Free")).toBeInTheDocument();
     expect(screen.getByText("$0")).toBeInTheDocument();
-    expect(screen.getByText("Pro")).toBeInTheDocument();
-    expect(screen.getByText("$19")).toBeInTheDocument();
+    expect(screen.getByText("5 recipes · 10 receipts per month")).toBeInTheDocument();
+    expect(screen.getByText("Solo")).toBeInTheDocument();
+    expect(screen.getByText("$26.99")).toBeInTheDocument();
+    expect(screen.getByText("10 recipes · 25 receipts per month")).toBeInTheDocument();
     expect(screen.getByText("MOST POPULAR")).toBeInTheDocument();
-    expect(screen.getByText("Business")).toBeInTheDocument();
-    expect(screen.getByText("$49")).toBeInTheDocument();
+    expect(screen.getByText("Team")).toBeInTheDocument();
+    expect(screen.getByText("$84.99")).toBeInTheDocument();
+    expect(screen.getByText("200 recipes · 100 receipts per month")).toBeInTheDocument();
+    expect(screen.queryByText("Pro")).not.toBeInTheDocument();
+    expect(screen.queryByText("$19")).not.toBeInTheDocument();
+    const tax = screen.getByRole("list", { name: "Tax treatment" });
+    expect(tax).toHaveTextContent("tax-exclusive locations");
+    expect(tax).toHaveTextContent("United States");
+    expect(tax).toHaveTextContent("tax-inclusive locations");
+    expect(tax).toHaveTextContent("Europe");
+    expect(tax).toHaveTextContent("final total before payment");
+    expect(screen.getByRole("link", { name: "Paddle refund policy" })).toHaveAttribute(
+      "href",
+      "https://www.paddle.com/legal/refund-policy",
+    );
   });
 
   it("toggles navigation menu when hamburger button is clicked", async () => {

@@ -2,6 +2,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { InlineNotice } from '@/components/feedback';
 import { Button } from '@/components/ui';
 import { useTeamUpgrade } from '@/features/billing/upgrade';
+import { subscriptionCatalog } from '@/features/billing/catalog';
 import { formatUsageReset, type UpgradeOptions } from '@/features/billing/usage';
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -17,7 +18,7 @@ export function TeamUpgrade({ userId, shopId, timezone, options, refresh }: {
     <section aria-labelledby="team-upgrade-heading" className="grid gap-3 rounded-card border border-hairline bg-surface-card px-4 py-3">
       <div>
         <h3 id="team-upgrade-heading" className="text-body font-semibold text-ink">Upgrade to Team</h3>
-        <p className="text-body text-ink-muted">200 recipes · 100 receipts per month</p>
+        <p className="text-body text-ink-muted">{subscriptionCatalog.team.description}</p>
       </div>
       {pending && <InlineNotice tone="info">Verifying your upgrade payment with Paddle.</InlineNotice>}
       {options.status === 'declined' && (

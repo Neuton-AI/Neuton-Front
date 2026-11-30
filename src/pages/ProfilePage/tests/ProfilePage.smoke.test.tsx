@@ -245,10 +245,15 @@ it.each([
   expect(receiptMeter).toHaveAttribute('value', String(receipts.used));
   expect(within(screen.getByRole('list', { name: 'Capacity limits' })).getAllByText('At limit')).toHaveLength(1);
   expect(screen.getByText(/resets/i)).toBeVisible();
-  if (owner) expect(screen.queryByText(/ask the shop owner/i)).toBeNull();
-  else {
+  if (owner) {
+    expect(screen.queryByText(/ask the shop owner/i)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Paddle refund policy' })).toHaveAttribute(
+      'href', 'https://www.paddle.com/legal/refund-policy');
+    expect(screen.getByRole('list', { name: 'Tax treatment' })).toHaveTextContent('final total before payment');
+  } else {
     expect(screen.getByText(/ask the shop owner/i)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Open Paddle billing portal' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Paddle refund policy' })).toBeNull();
   }
   receiptCount = receipts.used - 1;
   await user.click(screen.getByRole('button', { name: 'Refresh usage' }));

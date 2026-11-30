@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { InlineNotice } from '@/components/feedback';
 import { Button } from '@/components/ui';
 import { useSoloDowngrade } from '@/features/billing/downgrade';
+import { subscriptionCatalog } from '@/features/billing/catalog';
 import { formatUsageReset, type DowngradeOptions } from '@/features/billing/usage';
 
 export function SoloDowngrade({ userId, shopId, timezone, options, refresh }: {
@@ -23,7 +24,7 @@ export function SoloDowngrade({ userId, shopId, timezone, options, refresh }: {
     <section aria-labelledby="solo-downgrade-heading" className="grid gap-3 rounded-card border border-hairline bg-surface-card px-4 py-3">
       <div>
         <h3 id="solo-downgrade-heading" className="text-body font-semibold text-ink">Switch to Solo</h3>
-        <p className="text-body text-ink-muted">10 recipes · 25 receipts per month</p>
+        <p className="text-body text-ink-muted">{subscriptionCatalog.solo.description}</p>
       </div>
       <div className="empty:hidden">
         {status === 'scheduled' && <InlineNotice tone="info">Your shop switches to Solo {renewal}. Team limits apply through the paid period.</InlineNotice>}
