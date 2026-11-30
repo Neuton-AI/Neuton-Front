@@ -5,6 +5,7 @@ import { formatUsageReset, useShopUsage, type Capacity } from '@/features/billin
 import { PaidCheckout } from './PaidCheckout';
 import { BillingPortal } from './BillingPortal';
 import { TeamUpgrade } from './TeamUpgrade';
+import { SoloDowngrade } from './SoloDowngrade';
 
 const planNames = { free: 'Free', solo: 'Solo', team: 'Team' } as const;
 
@@ -78,6 +79,10 @@ export function PlanUsage({ userId, shopId, timezone, canArchive, email }: {
       {usage?.canManageBilling && usage.upgrade && (
         <TeamUpgrade key={`upgrade/${userId}/${shopId}`} userId={userId} shopId={shopId} timezone={timezone}
           options={usage.upgrade} refresh={() => query.refetch()} />
+      )}
+      {usage?.canManageBilling && usage.downgrade && (
+        <SoloDowngrade key={`downgrade/${userId}/${shopId}`} userId={userId} shopId={shopId} timezone={timezone}
+          options={usage.downgrade} refresh={() => query.refetch()} />
       )}
       {usage?.canManageBilling && usage.portal && (
         <BillingPortal key={`portal/${userId}/${shopId}`} userId={userId} shopId={shopId} timezone={timezone}

@@ -11,6 +11,10 @@ export type CheckoutOptions = {
 };
 export type PortalOptions = { cancellationAt: string | null; paymentReviewAt: string | null };
 export type UpgradeOptions = { available: boolean; status: 'idle' | 'confirming' | 'declined' };
+export type DowngradeOptions = {
+  status: 'available' | 'confirming' | 'scheduled' | 'renewing' | 'failed' | 'conflict' | 'locked';
+  effectiveAt: string;
+};
 type ShopUsage = {
   plan: 'free' | 'solo' | 'team';
   canManageBilling: boolean;
@@ -19,6 +23,7 @@ type ShopUsage = {
   checkout?: CheckoutOptions;
   portal?: PortalOptions;
   upgrade?: UpgradeOptions;
+  downgrade?: DowngradeOptions;
 };
 
 export function useShopUsage(userId: string, shopId: string) {
@@ -28,6 +33,7 @@ export function useShopUsage(userId: string, shopId: string) {
     staleTime: 0,
     refetchInterval: ({ state: { data } }) => {
       if (data?.checkout?.open?.confirmationPending || data?.upgrade?.status === 'confirming') return 3000;
+      if (data?.downgrade?.status === 'confirming' || data?.downgrade?.status === 'renewing') return 3000;
       return false;
     },
   });

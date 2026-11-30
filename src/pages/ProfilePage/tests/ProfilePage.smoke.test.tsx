@@ -59,6 +59,41 @@ it('requires confirmation of the Paddle quote and preserves usage until Team is 
   expect(screen.getByRole('button', { name: 'Open Paddle billing portal' })).toBeVisible();
 });
 
+it('requires confirmation to schedule Solo and keeps existing Team capacity while the change is pending', async () => {
+  const effectiveAt = '2027-01-01T00:00:00Z';
+  let status = 'available';
+  const schedule = vi.fn(async ({ request }: { request: Request }) => {
+    expect(request.headers.get('x-shop-id')).toBe('shop-1');
+    expect(await request.json()).toEqual({ effectiveAt });
+    status = 'scheduled';
+    return HttpResponse.json({ status, effectiveAt });
+  });
+  server.use(
+    http.get(apiPath('/billing/usage'), () => HttpResponse.json({
+      plan: 'team', canManageBilling: true, recipes: { used: 35, reserved: 0, limit: 200 },
+      receipts: { used: 4, reserved: 0, limit: 100, resetsAt: effectiveAt },
+      downgrade: { status, effectiveAt },
+      portal: { cancellationAt: null, paymentReviewAt: null },
+    })),
+    http.post(apiPath('/billing/downgrade'), schedule),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: '/profile?tab=shop&view=plan' });
+  await user.click(await screen.findByRole('button', { name: 'Switch to Solo' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Switch to Solo?' });
+  expect(within(dialog).getByText(/existing recipes stay accessible/i)).toBeVisible();
+  expect(schedule).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole('button', { name: 'Schedule switch' }));
+  expect(await screen.findByText(/your shop switches to solo on/i)).toBeVisible();
+  expect(screen.getByRole('meter', { name: 'Recipes' })).toHaveAttribute('value', '35');
+  expect(screen.getByRole('meter', { name: 'Recipes' })).toHaveAttribute('max', '200');
+  expect(schedule).toHaveBeenCalledTimes(1);
+  status = 'conflict';
+  await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
+  expect(await screen.findByText(/your cancellation takes precedence/i)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Open Paddle billing portal' })).toBeVisible();
+});
+
 it('opens the shop-scoped portal on demand and shows the scheduled end of paid access', async () => {
   const session = vi.fn(({ request }: { request: Request }) => {
     expect(request.headers.get('x-shop-id')).toBe('shop-1');
