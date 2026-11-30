@@ -3,6 +3,7 @@ import { ErrorState, InlineNotice, Skeleton } from '@/components/feedback';
 import { Button } from '@/components/ui';
 import { formatUsageReset, useShopUsage, type Capacity } from '@/features/billing/usage';
 import { PaidCheckout } from './PaidCheckout';
+import { BillingPortal } from './BillingPortal';
 
 const planNames = { free: 'Free', solo: 'Solo', team: 'Team' } as const;
 
@@ -72,6 +73,10 @@ export function PlanUsage({ userId, shopId, timezone, canArchive, email }: {
       {usage?.canManageBilling && usage.checkout && usage.plan === 'free' && (
         <PaidCheckout key={`${userId}/${shopId}`} userId={userId} shopId={shopId} email={email}
           options={usage.checkout} refresh={() => query.refetch()} />
+      )}
+      {usage?.canManageBilling && usage.portal && (
+        <BillingPortal key={`${userId}/${shopId}`} userId={userId} shopId={shopId} timezone={timezone}
+          paid={usage.plan !== 'free'} options={usage.portal} />
       )}
       {usage && !usage.canManageBilling && <InlineNotice tone="info">Ask the shop owner about plan changes.</InlineNotice>}
       {usage && canArchive && usage.recipes.used + usage.recipes.reserved >= usage.recipes.limit && (

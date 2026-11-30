@@ -14,6 +14,30 @@ vi.mock(
 );
 beforeEach(resetAuth);
 
+it('opens the shop-scoped portal on demand and shows the scheduled end of paid access', async () => {
+  const session = vi.fn(({ request }: { request: Request }) => {
+    expect(request.headers.get('x-shop-id')).toBe('shop-1');
+    return new HttpResponse(null, { status: 503 });
+  });
+  server.use(
+    http.get(apiPath('/billing/usage'), () => HttpResponse.json({
+      plan: 'solo', canManageBilling: true, recipes: { used: 0, reserved: 0, limit: 10 },
+      receipts: { used: 0, reserved: 0, limit: 25, resetsAt: '2027-01-01T00:00:00Z' },
+      portal: { cancellationAt: '2027-01-01T00:00:00Z', paymentReviewAt: null },
+    })),
+    http.post(apiPath('/billing/portal'), session),
+  );
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />, { route: '/profile?tab=shop&view=plan' });
+  const openPortal = await screen.findByRole('button', { name: 'Open Paddle billing portal' });
+  expect(screen.getByText(/your paid plan ends/i)).toBeVisible();
+  expect(screen.getByRole('meter', { name: 'Receipts this month' })).toHaveAttribute('max', '25');
+  expect(session).not.toHaveBeenCalled();
+  await user.click(openPortal);
+  expect(await screen.findByText('Could not open the Paddle billing portal. Try again.')).toBeVisible();
+  expect(session).toHaveBeenCalledTimes(1);
+});
+
 it('opens the server transaction and keeps Free until the usage API confirms a paid plan', async () => {
   let plan = 'free';
   const getUsage = () => HttpResponse.json({
@@ -103,7 +127,10 @@ it.each([
   expect(within(screen.getByRole('list', { name: 'Capacity limits' })).getAllByText('At limit')).toHaveLength(1);
   expect(screen.getByText(/resets/i)).toBeVisible();
   if (owner) expect(screen.queryByText(/ask the shop owner/i)).toBeNull();
-  else expect(screen.getByText(/ask the shop owner/i)).toBeVisible();
+  else {
+    expect(screen.getByText(/ask the shop owner/i)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Open Paddle billing portal' })).toBeNull();
+  }
   receiptCount = receipts.used - 1;
   await user.click(screen.getByRole('button', { name: 'Refresh usage' }));
   await waitFor(() => expect(receiptMeter).toHaveAttribute('value', String(receiptCount)));

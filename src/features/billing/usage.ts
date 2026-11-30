@@ -9,12 +9,14 @@ export type CheckoutOptions = {
   availablePlans: PaidPlan[];
   open: { id: string; plan: PaidPlan; confirmationPending: boolean } | null;
 };
+export type PortalOptions = { cancellationAt: string | null; paymentReviewAt: string | null };
 type ShopUsage = {
   plan: 'free' | 'solo' | 'team';
   canManageBilling: boolean;
   recipes: Capacity;
   receipts: Capacity & { resetsAt: string };
   checkout?: CheckoutOptions;
+  portal?: PortalOptions;
 };
 
 export function useShopUsage(userId: string, shopId: string) {
