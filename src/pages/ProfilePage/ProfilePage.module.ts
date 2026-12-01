@@ -22,6 +22,8 @@ export function useProfilePage() {
   const inbox = useIncomingInvitations(tab === "me" ? userId : null);
   const unreadInvites = inbox.data?.invitations.filter((invitation) => invitation.readAt === null).length || 0;
   const teamOpen = tab === "shop" && params.get("view") === "team";
+  const planOpen = tab === "shop" && params.get("view") === "plan";
+  const canArchiveRecipes = hasPermission("recipes.archive");
   const canViewTeam = hasPermission("team.view");
   const canViewSettings = hasPermission("settings.view");
   const canEditSettings = hasPermission("settings.edit");
@@ -82,6 +84,8 @@ export function useProfilePage() {
     tab,
     unreadInvites,
     teamOpen,
+    planOpen,
+    canArchiveRecipes,
     canViewTeam,
     canViewSettings,
     canEditSettings,

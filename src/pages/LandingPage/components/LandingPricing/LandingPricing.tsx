@@ -1,29 +1,8 @@
 import type React from "react";
 import { Link } from "react-router-dom";
+import { billingTerms, paddleRefundPolicyUrl, subscriptionCatalog, type CatalogPlan } from "@/features/billing/catalog";
 
-const TIERS = [
-  {
-    name: "Free",
-    price: "$0",
-    period: "forever",
-    body: "Monthly upload limit. Unit costs, live inventory, and the dashboard.",
-    popular: false,
-  },
-  {
-    name: "Pro",
-    price: "$19",
-    period: "/month",
-    body: "Unlimited uploads, distance-based delivery fees, and low-stock alerts.",
-    popular: true,
-  },
-  {
-    name: "Business",
-    price: "$49",
-    period: "/month",
-    body: "Everything in Pro, plus team access and priority support.",
-    popular: false,
-  },
-];
+const TIERS: CatalogPlan[] = ["free", "solo", "team"];
 
 export const LandingPricing: React.FC = () => {
   return (
@@ -40,21 +19,24 @@ export const LandingPricing: React.FC = () => {
         </h2>
       </div>
       <div className="flex flex-col gap-2.5">
-        {TIERS.map((tier) => (
+        {TIERS.map((plan) => {
+          const tier = subscriptionCatalog[plan];
+          const popular = tier.popular;
+          return (
           <article
             key={tier.name}
-            className={`flex flex-col gap-2.5 rounded-[12px] px-6 py-[22px] ${tier.popular ? "bg-surface-dark text-surface-canvas" : "border border-hairline bg-surface-canvas"}`}
+            className={`flex flex-col gap-2.5 rounded-[12px] px-6 py-[22px] ${popular ? "bg-surface-dark text-surface-canvas" : "border border-hairline bg-surface-canvas"}`}
           >
             <div
-              className={`flex ${tier.popular ? "items-center" : "items-baseline"} justify-between`}
+              className={`flex ${popular ? "items-center" : "items-baseline"} justify-between`}
             >
               <div className="flex items-center gap-2.5">
                 <span
-                  className={`font-sans text-[18px] font-medium leading-[24px] ${tier.popular ? "text-ink-on-dark" : "text-ink"}`}
+                  className={`font-sans text-[18px] font-medium leading-[24px] ${popular ? "text-ink-on-dark" : "text-ink"}`}
                 >
                   {tier.name}
                 </span>
-                {tier.popular ? (
+                {popular ? (
                   <span className="rounded-full bg-brand-primary px-2.5 py-[3px] font-sans text-[11px] font-medium tracking-[0.08em] text-white">
                     MOST POPULAR
                   </span>
@@ -62,24 +44,35 @@ export const LandingPricing: React.FC = () => {
               </div>
               <div className="flex items-baseline gap-1.5">
                 <span
-                  className={`font-display text-[36px] leading-[36px] ${tier.popular ? "text-ink-on-dark" : "text-ink"}`}
+                  className={`font-display text-[36px] leading-[36px] ${popular ? "text-ink-on-dark" : "text-ink"}`}
                 >
                   {tier.price}
                 </span>
                 <span
-                  className={`font-sans text-[13px] leading-[18px] ${tier.popular ? "text-[#A09D96]" : "text-ink-muted"}`}
+                  className={`font-sans text-[13px] leading-[18px] ${popular ? "text-[#A09D96]" : "text-ink-muted"}`}
                 >
                   {tier.period}
                 </span>
               </div>
             </div>
             <p
-              className={`font-sans text-[14px] leading-[21px] ${tier.popular ? "text-[#C9C6BE]" : "text-ink-body"}`}
+              className={`font-sans text-[14px] leading-[21px] ${popular ? "text-[#C9C6BE]" : "text-ink-body"}`}
             >
-              {tier.body}
+              {tier.description}
             </p>
           </article>
-        ))}
+          );
+        })}
+      </div>
+      <div className="flex flex-col gap-3 font-sans text-[14px] leading-[21px] text-ink-body">
+        <ul className="flex flex-col gap-2" aria-label="Tax treatment">
+          <li>{billingTerms.exclusive}</li>
+          <li>{billingTerms.inclusive}</li>
+          <li>{billingTerms.total}</li>
+        </ul>
+        <a href={paddleRefundPolicyUrl} target="_blank" rel="noreferrer" className="w-fit font-medium text-brand-primary-active underline">
+          Paddle refund policy
+        </a>
       </div>
     </section>
   );

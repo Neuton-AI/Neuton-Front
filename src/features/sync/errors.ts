@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/api';
+import { isQuotaRejection, quotaRejectionMessage } from '@/features/billing/usage';
 import * as store from './store';
 import type { Kind, PendingWrite, Scope } from './types';
 
@@ -33,6 +34,7 @@ export type ErrorContext = {
 export type Category =
   | 'session_expired'
   | 'permission_denied'
+  | 'quota_exceeded'
   | 'validation'
   | 'conflict'
   | 'rate_limit'
@@ -44,6 +46,7 @@ export type Category =
 export type Recovery =
   | 'sign-in'
   | 'request-access'
+  | 'review-usage'
   | 'review-document'
   | 'resolve-conflict'
   | 'retry'
@@ -91,6 +94,7 @@ const policy: Record<
     recovery: 'request-access',
     retryable: false,
   },
+  quota_exceeded: { message: 'Shop limit reached', recovery: 'review-usage', retryable: false },
   validation: {
     message: 'Review document',
     recovery: 'review-document',
@@ -165,6 +169,7 @@ export function normalizeError(
   )
     return null;
   const api = error instanceof ApiError ? error : undefined;
+  const quota = isQuotaRejection(error) ? error : undefined;
   const status = api?.status;
   let category: Category = 'unknown';
   if (
@@ -178,6 +183,7 @@ export function normalizeError(
   else if (status === 401) category = 'session_expired';
   else if (status === 403 && context.phase === 'storage-put') category = 'server';
   else if (status === 403) category = 'permission_denied';
+  else if (quota) category = 'quota_exceeded';
   else if (status === 409) category = 'conflict';
   else if (status === 429) category = 'rate_limit';
   else if (status === 404) category = 'missing_resource';
@@ -195,7 +201,7 @@ export function normalizeError(
   const selected = policy[category];
   const now = Date.now();
   const attempts = (previous?.attempts ?? 0) + 1;
-  const message =
+  const message = quota ? quotaRejectionMessage(quota) :
     category === 'validation' && api?.code && approvedCodes[api.code]
       ? approvedCodes[api.code]
       : (error instanceof Error || error instanceof DOMException) &&

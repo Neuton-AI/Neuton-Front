@@ -11,6 +11,8 @@ import { ShopTab } from "./components/ShopTab/ShopTab";
 import { ShopTeam } from "./components/ShopTeam/ShopTeam";
 import { SessionDevices } from './components/SessionDevices';
 import { Link } from "react-router-dom";
+import { PlanUsage } from "./components/PlanUsage";
+import { planUsagePath } from "@/features/billing/usage";
 
 export const ProfilePage: React.FC = () => {
   const {
@@ -25,6 +27,8 @@ export const ProfilePage: React.FC = () => {
     tab,
     unreadInvites,
     teamOpen,
+    planOpen,
+    canArchiveRecipes,
     canViewTeam,
     canViewSettings,
     canEditSettings,
@@ -94,8 +98,18 @@ export const ProfilePage: React.FC = () => {
                 onSelectShop={handleSelectShop}
                 onCreateShop={(name) => void createShop(name)}
               />
+            ) : planOpen && activeShopId && userId && role ? (
+              <PlanUsage userId={userId} shopId={activeShopId} timezone={activeShop?.timezone}
+                canArchive={canArchiveRecipes} email={user?.email ?? undefined} />
             ) : (
               <div className="flex flex-col gap-4">
+                {activeShopId && userId && role && (
+                  <Link to={planUsagePath}
+                    className="pressable flex min-h-11 items-center justify-between rounded-card border border-hairline px-3 py-2 text-body font-semibold text-ink hover:bg-surface-soft">
+                    Plan &amp; usage
+                    <IconChevronRight className="h-5 w-5 shrink-0 text-ink-muted" />
+                  </Link>
+                )}
                 {canViewTeam && (
                   <Link
                     to="?tab=shop&view=team"

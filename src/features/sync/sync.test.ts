@@ -658,6 +658,35 @@ describe('local-first persistence and synchronization', () => {
     expect(await errorsFor(scope.key)).toMatchObject([{ category: 'permission_denied', retryable: false }]);
   });
 
+  it.each(['/uploads/complete', '/uploads/presign'])('keeps a quota-blocked draft and retries %s only on request', async (blockedPath) => {
+    await saveScan([new File(['scan'], 'receipt.jpg', { type: 'image/jpeg' })], 'receipt', context);
+    const [scan] = await store.scans(scope.key);
+    let capacityAvailable = false;
+    api.fetch.mockImplementation(async (path: string) => {
+      if (path === blockedPath && !capacityAvailable)
+        throw new ApiError('Monthly receipt limit reached', 409, 'QUOTA_EXCEEDED', undefined, undefined, {
+          resource: 'receipts', limit: 25, resetsAt: '2027-01-01T00:00:00.000Z',
+        });
+      if (path === '/uploads/complete') {
+        if (capacityAvailable) return { queued: true };
+        throw new ApiError('No upload yet', 404);
+      }
+      return { toPush: [], toPull: [] };
+    });
+    online();
+    await expect(syncDocuments(scope, context)).rejects.toThrow();
+    expect(await store.get('scans', scan.key)).toBeDefined();
+    expect(await store.get('blobs', scan.key)).toBeDefined();
+    expect(await store.get('documents', scan.documentKey)).toMatchObject({ localOnly: true });
+    expect(await errorsFor(scope.key)).toMatchObject([{ category: 'quota_exceeded', retryable: false, nextRetryAt: null }]);
+    await syncDocuments(scope, context);
+    await syncDocuments(scope, context, { force: true });
+    expect(api.fetch.mock.calls.filter(([path]) => path === blockedPath)).toHaveLength(1);
+    capacityAvailable = true;
+    await syncDocuments(scope, context, { retryQuotaOperationId: scan.id });
+    expect(await store.scans(scope.key)).toEqual([]);
+  });
+
   it('does not acknowledge or overwrite an edit made while an older push is in flight', async () => {
     await documentFetch(`/recipes/${id}`, {
       ...context,

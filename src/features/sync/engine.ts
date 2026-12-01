@@ -1,4 +1,5 @@
 import { apiFetch, ApiError, requestScopeSignal, type RequestOptions } from '@/lib/api';
+import { isQuotaRejection } from '@/features/billing/usage';
 import {
   uploadSources,
   UploadSourcesError,
@@ -51,6 +52,7 @@ export function syncDocuments(
     force?: boolean;
     sessionId?: string | null;
     queueIfRunning?: boolean;
+    retryQuotaOperationId?: string;
   } = {},
 ): Promise<void> {
   if (context.userId !== scope.userId || context.shopId !== scope.shopId ||
@@ -67,6 +69,9 @@ export function syncDocuments(
   if (signal?.aborted) return Promise.reject(signal.reason);
   const previous = running.get(scope.key);
   if (previous) {
+    if (options.retryQuotaOperationId) {
+      return previous.catch(() => undefined).then(() => syncDocuments(scope, { ...context, signal }, options));
+    }
     if (!options.queueIfRunning) return previous;
     const pending = queued.get(scope.key);
     if (pending) return pending;
@@ -83,6 +88,7 @@ export function syncDocuments(
   const reauthenticated = !authenticatedSessions.has(scope.key) || authenticatedSessions.get(scope.key) !== sessionId;
   authenticatedSessions.set(scope.key, sessionId);
   const run = (async () => {
+    let retryQuotaOperationId = options.retryQuotaOperationId;
     do {
       await synchronize(
         scope,
@@ -90,7 +96,9 @@ export function syncDocuments(
         { userId: context.userId, shopId: context.shopId, signal },
         options.force ?? false,
         reauthenticated,
+        retryQuotaOperationId,
       );
+      retryQuotaOperationId = undefined;
     } while (rerun.delete(scope.key));
   })().finally(() => {
     running.delete(scope.key);
@@ -107,10 +115,11 @@ async function synchronize(
   context: RequestOptions,
   force: boolean,
   reauthenticated: boolean,
+  retryQuotaOperationId?: string,
 ) {
   if (!navigator.onLine) return;
   // Web Locks serialize tabs as well as in-process runs. Server retry receipts also protect older browsers.
-  const perform = () => transfer(scope, context, force, reauthenticated);
+  const perform = () => transfer(scope, context, force, reauthenticated, retryQuotaOperationId);
   if (navigator.locks)
     await navigator.locks.request(`neuton-sync:${scope.key}`, perform);
   else await perform();
@@ -121,6 +130,7 @@ async function transfer(
   context: RequestOptions,
   force: boolean,
   reauthenticated: boolean,
+  retryQuotaOperationId?: string,
 ) {
   context.signal?.throwIfAborted();
   const failures: unknown[] = [];
@@ -164,8 +174,12 @@ async function transfer(
       await rejectWork(context.signal);
       return false;
     }
+    const retryThisOperation = identity.operationId === retryQuotaOperationId;
+    if (!retryThisOperation && blocked.some((row) => row.category === 'quota_exceeded')) {
+      return false;
+    }
     if (
-      !force &&
+      !force && !retryThisOperation &&
       blocked.some(
         (row) =>
           !(reauthenticated && row.category === 'session_expired') &&
@@ -677,7 +691,7 @@ async function pushScan(
     });
     completed = response.queued;
   } catch (error) {
-    if (!(error instanceof ApiError) || ![400, 404, 409].includes(error.status))
+    if (isQuotaRejection(error) || !(error instanceof ApiError) || ![400, 404, 409].includes(error.status))
       throw error;
   }
   if (!completed) {

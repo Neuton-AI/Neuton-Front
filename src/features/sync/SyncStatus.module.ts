@@ -189,12 +189,12 @@ export function useSyncStatus() {
     : current?.activity
       ? `${label(current.activity.entity)} · ${label(current.activity.operation)}`
       : 'Sync';
-  const retry = () => {
+  const retry = (retryQuotaOperationId?: string) => {
     setLocalMessage('');
     void syncDocuments(
       scopeFor(userId, activeShopId),
       { userId, shopId: activeShopId },
-      { force: true },
+      { force: !retryQuotaOperationId, retryQuotaOperationId },
     ).catch(() => undefined);
   };
   const exportPending = async () => {

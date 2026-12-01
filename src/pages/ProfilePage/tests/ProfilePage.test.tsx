@@ -22,6 +22,8 @@ it("renders account status and forwards tab and sign-out actions", async () => {
     tab: "me",
     unreadInvites: 0,
     teamOpen: false,
+    planOpen: false,
+    canArchiveRecipes: false,
     setTab: vi.fn(),
     notice: "Shop ready",
     sessionNotice: undefined,

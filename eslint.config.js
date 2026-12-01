@@ -11,7 +11,7 @@ import tseslint from 'typescript-eslint';
  * routing or business orchestration. Accessible interactions are tested by role.
  */
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules'] },
+  { ignores: ['dist', 'coverage', 'node_modules', 'Temp'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
