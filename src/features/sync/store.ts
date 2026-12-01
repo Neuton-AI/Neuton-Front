@@ -1,5 +1,5 @@
 import { currentOrderCacheAccess, orderCacheAccess, projectOrderCache, type OrderCacheAccess } from '@/features/orders/cacheProjection';
-import type { LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork } from './types';
+import type { Kind, LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork } from './types';
 
 const DATABASE = 'neuton-documents-v1';
 const STORES = [
@@ -121,6 +121,20 @@ export async function documents(scope: string) {
 export const writes = (scope: string) => rows<PendingWrite>('writes', scope);
 export const scans = (scope: string) => rows<PendingScan>('scans', scope);
 export const rejectedWork = (scope: string) => rows<RejectedSyncWork>('rejected', scope);
+
+export async function removeUnreadableDocuments(scope: string, kinds: Kind[], signal?: AbortSignal) {
+  await transaction(['documents', 'pulls'], async (tx) => {
+    for (const name of ['documents', 'pulls'] as const) {
+      const objectStore = tx.objectStore(name);
+      const rows = await result<Array<LocalDocument | PendingPull>>(objectStore.index('scope').getAll(scope));
+      signal?.throwIfAborted();
+      for (const row of rows) {
+        if (!kinds.includes(row.kind)) objectStore.delete(row.key);
+      }
+    }
+  });
+  changed();
+}
 
 export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSignal) {
   await transaction(['writes', 'rejected', 'documents', 'pulls'], async (tx) => {

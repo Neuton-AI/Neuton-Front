@@ -73,61 +73,77 @@ beforeEach(async () => {
   );
 });
 
-it('bounds large-shop comparisons and does not download unchanged documents from other chunks', async () => {
-  const count = 20001;
-  await store.transaction(['documents'], (tx) => {
-    tx.objectStore('documents').clear();
-    for (let index = 0; index < count; index++) {
-      const id = `doc-${index}`;
-      tx.objectStore('documents').put({
-        ...original,
-        id,
-        key: documentKey(scope, 'recipe', id),
-        data: { id, name: 'Original' },
-      });
-    }
-  });
-  const remote = Array.from({ length: count + 1 }, (_, index) => ({
-    kind: 'recipe',
-    id: `doc-${index}`,
-    updatedAt: index >= count - 1 ? 200 : 100,
-  }));
-  api.fetch.mockImplementation(
-    async (
-      path: string,
-      options?: { body?: { documents: { id: string; updatedAt: number }[] } },
-    ) => {
-      if (path === '/sync/check') {
-        const local = options!.body!.documents;
-        expect(local.length).toBeLessThanOrEqual(20000);
-        const versions = new Map(local.map((row) => [row.id, row.updatedAt]));
-        return {
-          toPush: [],
-          toPull: remote.filter(
-            (row) =>
-              !versions.has(row.id) || versions.get(row.id)! < row.updatedAt,
-          ),
-        };
+
+const accessKey = 'test-access';
+const changePage = (documents: unknown[], cursor = '42') => ({
+  status: 'changes', kinds: ['recipe', 'receipt', 'order'], accessKey, cursor, page: null, documents,
+});
+
+it('uses a cursor after paging through the initial download and transfers no documents on an unchanged check', async () => {
+  const first = { kind: 'recipe', id, updatedAt: 100 };
+  const second = { kind: 'recipe', id: 'second-recipe', updatedAt: 200 };
+  const page = { through: '42', after: { revision: '41', kind: first.kind, id: first.id } };
+  api.fetch.mockImplementation(async (path: string, options) => {
+    if (path === '/sync/changes') {
+      expect(options.body).not.toHaveProperty('documents');
+      if (options.body.cursor === '42') return changePage([]);
+      if (options.body.page) {
+        expect(options.body.page).toEqual(page);
+        expect(options.body.accessKey).toEqual(accessKey);
+        return changePage([second]);
       }
-      const id = path.split('/').at(-1)!;
-      return { recipe: { id, name: 'Updated' } };
-    },
-  );
+      return { ...changePage([first]), page };
+    }
+    if (path === '/recipes/second-recipe') return { recipe: { id: second.id, name: 'New recipe' } };
+    throw new Error(path);
+  });
   online();
   await syncDocuments(scope, context);
-  const downloads = api.fetch.mock.calls
-    .filter(([path]) => path !== '/sync/check')
-    .map(([path]) => path);
-  expect(downloads.sort()).toEqual(
-    [`/recipes/doc-${count - 1}`, `/recipes/doc-${count}`].sort(),
-  );
-  expect(await store.documents(scope.key)).toHaveLength(count + 1);
-}, 20000);
+  expect(await store.documents(scope.key)).toHaveLength(2);
+  expect(api.fetch.mock.calls.map(([path]) => path)).toEqual([
+    '/sync/changes', '/sync/changes', '/recipes/second-recipe',
+  ]);
+  api.fetch.mockClear();
+  await syncDocuments(scope, context);
+  expect(api.fetch.mock.calls.map(([path]) => path)).toEqual(['/sync/changes']);
+  expect(api.fetch.mock.calls[0][1].body).toMatchObject({ accessKey, cursor: '42' });
+});
+
 const online = () =>
   Object.defineProperty(navigator, 'onLine', {
     value: true,
     configurable: true,
   });
+
+it('keeps the saved cursor until all downloads succeed and then applies a permission reset', async () => {
+  const revokedId = 'restricted-order';
+  const revokedKey = documentKey(scope, 'order', revokedId);
+  await store.transaction(['documents', 'settings'], (tx) => {
+    tx.objectStore('documents').put({ ...original, key: revokedKey, id: revokedId, kind: 'order' });
+    tx.objectStore('settings').put({ key: scope.key, scope: scope.key, checkpoint: { cursor: '41', accessKey } });
+  });
+  let fail = true;
+  const nextAccess = 'changed-grants';
+  api.fetch.mockImplementation(async (path: string, options) => {
+    if (path === '/sync/changes') {
+      if (options.body.accessKey === accessKey) {
+        return { status: 'reset', accessKey: nextAccess, kinds: ['recipe'] };
+      }
+      expect(options.body.cursor).toBeUndefined();
+      return { ...changePage([{ kind: 'recipe', id, updatedAt: 100 }]), accessKey: nextAccess };
+    }
+    if (fail) throw new ApiError('Download failed', 503);
+    return { recipe: { ...original.data, name: 'New permission projection' } };
+  });
+  online();
+  await expect(syncDocuments(scope, context)).rejects.toThrow('Download failed');
+  expect(await store.get('documents', revokedKey)).toBeUndefined();
+  expect(await store.get('settings', scope.key)).toMatchObject({ checkpoint: { cursor: '41', accessKey } });
+  fail = false;
+  await syncDocuments(scope, context, { force: true });
+  expect(await store.get('settings', scope.key)).toMatchObject({ checkpoint: { cursor: '42', accessKey: nextAccess } });
+  expect(await store.get<LocalDocument>('documents', key)).toMatchObject({ data: { name: 'New permission projection' } });
+});
 
 it('archives a recipe offline while keeping the detail and queueing one legacy request', async () => {
   const recipe = { ...buildRecipe(), id, storagePath: 'shop-one/recipes/scan.jpg' };
@@ -152,12 +168,12 @@ it('keeps initialized legacy pricing usable without an extra download or pricing
     tx.objectStore('settings').put({ key: scope.key, scope: scope.key, initialized: true });
   });
   online();
-  api.fetch.mockResolvedValue({ toPush: [], toPull: [] });
+  api.fetch.mockResolvedValue(changePage([]));
   await syncDocuments(scope, context);
   const local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
   expect(recipeOrderPricing(local.recipe).orderPricing?.unitPrice).toBe('10.50');
   expect(local.recipe).not.toHaveProperty('orderPricing');
-  expect(api.fetch.mock.calls.every(([path]) => path === '/sync/check')).toBe(true);
+  expect(api.fetch.mock.calls.every(([path]) => path === '/sync/changes')).toBe(true);
 });
 
 it('replaces an initialized legacy snapshot with the rolled-out pricing through normal sync', async () => {
@@ -168,8 +184,8 @@ it('replaces an initialized legacy snapshot with the rolled-out pricing through 
   });
   const pricing = { unitPrice: '3.33', unitCost: '3.3333', costComplete: false };
   api.fetch.mockImplementation(async (path: string) => {
-    if (path === '/sync/check') {
-      return { toPush: [], toPull: [{ kind: 'recipe', id, updatedAt: 200 }] };
+    if (path === '/sync/changes') {
+      return changePage([{ kind: 'recipe', id, updatedAt: 200 }]);
     }
     expect(path).toBe(`/recipes/${id}`);
     return { recipe: { ...recipe, orderPricing: pricing, orderPricingError: null }, syncVersion: 201 };
@@ -189,7 +205,7 @@ it('keeps legacy partial prices readable when a rollout download fails', async (
   Object.assign(recipe.costing, { costComplete: false, unitCost: null, retailPrice: null, ingredientsCost: 1, laborCost: 9 });
   await store.transaction(['documents'], (tx) => tx.objectStore('documents').put({ ...original, data: recipe }));
   api.fetch.mockImplementation(async (path: string) => {
-    if (path === '/sync/check') return { toPush: [], toPull: [{ kind: 'recipe', id, updatedAt: 200 }] };
+    if (path === '/sync/changes') return changePage([{ kind: 'recipe', id, updatedAt: 200 }]);
     throw new ApiError('Download failed', 0);
   });
   online();
@@ -271,9 +287,9 @@ describe('classified queue recovery', () => {
       ingredientsCost: 3, ingredients: [{ name: 'Manual butter', baseUnitAmount: '150.000', lineCost: 3 }],
     } };
       api.fetch.mockImplementation(async (path: string, options?: { method?: string }) => {
-      if (path === '/sync/check') return {
-        toPush: pushed ? [] : [{ kind: 'recipe', id, updatedAt: write!.updatedAt }], toPull: [],
-      };
+      if (path === '/sync/changes') {
+        return changePage(pushed ? [{ kind: 'recipe', id, updatedAt: write!.updatedAt }] : []);
+      }
       if (options?.method === 'PATCH') { pushed = true; return { recipe: { id } }; }
       return { recipe };
     });
@@ -299,10 +315,7 @@ describe('classified queue recovery', () => {
     });
     let failRefresh = true;
     api.fetch.mockImplementation(async (path: string, options?: { method?: string }) => {
-      if (path === '/sync/check') return {
-        toPush: (await store.writes(scope.key)).map((write) => ({ kind: 'recipe', id, updatedAt: write.updatedAt })),
-        toPull: [],
-      };
+      if (path === '/sync/changes') return changePage([]);
       if (options?.method === 'PATCH') return { recipe: { id } };
       if (failRefresh) throw new ApiError('Refresh unavailable', 503);
       return { recipe: { id, name: 'Updated', costing: { ingredientsCost: 3 } } };
@@ -327,8 +340,8 @@ describe('classified queue recovery', () => {
   it('reports a background processing failure without presenting its technical message as success', async () => {
     online();
     api.fetch.mockImplementation(async (path: string) =>
-      path === '/sync/check'
-        ? { toPush: [], toPull: [{ kind: 'recipe', id, updatedAt: 200 }] }
+      path === '/sync/changes'
+        ? changePage([{ kind: 'recipe', id, updatedAt: 200 }])
         : {
             recipe: {
               id,
@@ -350,8 +363,8 @@ describe('classified queue recovery', () => {
       },
     ]);
     api.fetch.mockImplementation(async (path: string) =>
-      path === '/sync/check'
-        ? { toPush: [], toPull: [{ kind: 'recipe', id, updatedAt: 300 }] }
+      path === '/sync/changes'
+        ? changePage([{ kind: 'recipe', id, updatedAt: 300 }])
         : { recipe: { id, status: 'unverified' } },
     );
     await syncDocuments(scope, context);
@@ -382,15 +395,8 @@ describe('classified queue recovery', () => {
   }
   function compareAndPush(fail: (path: string) => unknown) {
     api.fetch.mockImplementation(async (path: string) => {
-      if (path === '/sync/check')
-        return {
-          toPush: (await store.writes(scope.key)).map((write) => ({
-            kind: write.path.startsWith('/receipts') ? 'receipt' : 'recipe',
-            id: write.path.split('/')[2],
-            updatedAt: write.updatedAt,
-          })),
-          toPull: [],
-        };
+      if (path === '/sync/changes')
+        return changePage([]);
       const error = fail(path);
       if (error) throw error;
       return { recipe: { ...original.data, name: 'Changed' } };
@@ -518,8 +524,8 @@ describe('classified queue recovery', () => {
   it('keeps cancellation, version negotiation and pull tombstones out of user errors', async () => {
     await queueEdit();
     api.fetch.mockImplementation(async (path: string, options?: { method?: string }) =>
-      path === '/sync/check'
-        ? { toPush: [{ kind: 'recipe', id, updatedAt: 100 }], toPull: [] }
+      path === '/sync/changes'
+        ? changePage([])
         : options?.method === 'PATCH' ? { syncConflict: true } : { recipe: original.data },
     );
     online();
@@ -551,7 +557,7 @@ describe('local-first persistence and synchronization', () => {
       await store.documents(scopeFor(another, context.shopId).key),
     ).toEqual([]);
     // Release this scope's single-flight run before subsequent tests.
-    release({ toPush: [], toPull: [] });
+    release(changePage([]));
     await syncDocuments(scope, context);
   });
 
@@ -645,7 +651,7 @@ describe('local-first persistence and synchronization', () => {
     api.fetch.mockImplementation(async (path: string) => {
       if (path === deniedPath) throw new ApiError('Forbidden', 403, 'FORBIDDEN');
       if (path === '/uploads/complete') throw new ApiError('No upload yet', 404);
-      return { toPush: [], toPull: [] };
+      return changePage([]);
     });
     online();
     await expect(syncDocuments(scope, context)).rejects.toThrow();
@@ -671,7 +677,7 @@ describe('local-first persistence and synchronization', () => {
         if (capacityAvailable) return { queued: true };
         throw new ApiError('No upload yet', 404);
       }
-      return { toPush: [], toPull: [] };
+      return changePage([]);
     });
     online();
     await expect(syncDocuments(scope, context)).rejects.toThrow();
@@ -701,17 +707,9 @@ describe('local-first persistence and synchronization', () => {
     const hold = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let checks = 0;
     api.fetch.mockImplementation(async (path: string) => {
-      if (path === '/sync/check') {
-        checks++;
-        return {
-          toPush:
-            checks === 1
-              ? [{ kind: 'recipe', id, updatedAt: 200 }]
-              : [{ kind: 'recipe', id, updatedAt: 300 }],
-          toPull: [],
-        };
+      if (path === '/sync/changes') {
+        return changePage([]);
       }
       started();
       await hold;
@@ -746,8 +744,8 @@ describe('local-first persistence and synchronization', () => {
     online();
     api.fetch.mockImplementation(
       async (path: string, options?: { method?: string }) =>
-        path === '/sync/check'
-          ? { toPush: [], toPull: [{ kind: 'recipe', id, updatedAt: version }] }
+        path === '/sync/changes'
+          ? changePage([{ kind: 'recipe', id, updatedAt: version }])
           : options?.method === 'PATCH'
             ? { syncConflict: true }
             : { recipe: { id, name: 'From device two' } },
@@ -760,10 +758,7 @@ describe('local-first persistence and synchronization', () => {
     expect(
       (await store.get<LocalDocument>('documents', key))?.conflicts,
     ).toContain('name');
-    api.fetch.mockResolvedValue({
-      toPush: [],
-      toPull: [{ kind: 'recipe', id, updatedAt: version + 1, deleted: true }],
-    });
+    api.fetch.mockResolvedValue(changePage([{ kind: 'recipe', id, updatedAt: version + 1, deleted: true }]));
     await syncDocuments(scope, context);
     expect(
       (await store.get<LocalDocument>('documents', key))?.remoteDeleted,
@@ -773,9 +768,9 @@ describe('local-first persistence and synchronization', () => {
 
   it('does not transfer full documents for equal versions', async () => {
     online();
-    api.fetch.mockResolvedValue({ toPush: [], toPull: [] });
+    api.fetch.mockResolvedValue(changePage([]));
     await syncDocuments(scope, context);
-    expect(api.fetch.mock.calls.every(([path]) => path === '/sync/check')).toBe(true);
+    expect(api.fetch.mock.calls.every(([path]) => path === '/sync/changes')).toBe(true);
   });
 
   it('replays the same mutation identity before acknowledging an equal queued revision', async () => {
@@ -786,8 +781,8 @@ describe('local-first persistence and synchronization', () => {
     });
     const [queued] = await store.writes(scope.key);
     online();
-    api.fetch.mockImplementation(async (path: string) => path === '/sync/check'
-      ? { toPush: [], toPull: [] } : { recipe: { ...original.data, name: 'Already on server' } });
+    api.fetch.mockImplementation(async (path: string) => path === '/sync/changes'
+      ? changePage([]) : { recipe: { ...original.data, name: 'Already on server' } });
     await syncDocuments(scope, context);
     const replay = api.fetch.mock.calls.find(
       ([, options]) => options?.method === 'PATCH',
@@ -805,8 +800,8 @@ describe('local-first persistence and synchronization', () => {
   it('persists pending downloads when a full-document request fails', async () => {
     online();
     api.fetch.mockImplementation(async (path: string) => {
-      if (path === '/sync/check')
-        return { toPush: [], toPull: [{ kind: 'recipe', id, updatedAt: 200 }] };
+      if (path === '/sync/changes')
+        return changePage([{ kind: 'recipe', id, updatedAt: 200 }]);
       throw new ApiError('Connection dropped during pull', 0);
     });
     await expect(syncDocuments(scope, context)).rejects.toThrow(
@@ -903,7 +898,7 @@ describe('local-first persistence and synchronization', () => {
             },
           ],
         };
-      return { toPush: [], toPull: [] };
+      return changePage([]);
     });
     const upload = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
     vi.stubGlobal('fetch', upload);
@@ -948,14 +943,14 @@ describe('upload document continuity', () => {
       let checks = 0;
       const completedIds: string[] = [];
       api.fetch.mockImplementation(async (path: string, options) => {
-        if (path === '/sync/check') {
+        if (path === '/sync/changes') {
           checks++;
           if (checks === 1) {
             startCheck();
             await holdCheck;
             if (fails) throw new ApiError('Sync unavailable', 503);
           }
-          return { toPush: [], toPull: [] };
+          return changePage([]);
         }
         if (path === '/uploads/complete') {
           completedIds.push(options.body.uploadId);
@@ -983,7 +978,7 @@ describe('upload document continuity', () => {
       await waitFor(async () => {
         expect(completedIds).toEqual(pendingIds);
         expect(await store.scans(scope.key)).toEqual([]);
-        if (!fails) expect(checks).toBe(4);
+        if (!fails) expect(checks).toBe(2);
       });
     },
   );
@@ -1000,7 +995,7 @@ describe('upload document continuity', () => {
       let seenDuringCheck = false;
       api.fetch.mockImplementation(async (path: string) => {
         if (path === '/uploads/complete') return { queued: true };
-        if (path === '/sync/check') {
+        if (path === '/sync/changes') {
           const during = await store.get<LocalDocument>(
             'documents',
             scan.documentKey,
@@ -1009,10 +1004,7 @@ describe('upload document continuity', () => {
           expect(during?.id).toBe(scan.id);
           expect(during?.data.name).toBe('scan.jpg');
           seenDuringCheck = true;
-          return {
-            toPush: [],
-            toPull: [{ kind: storedKind, id: scan.id, updatedAt: 50 }],
-          };
+          return changePage([{ kind: storedKind, id: scan.id, updatedAt: 50 }]);
         }
         if (path === `/${collection}/${scan.id}`) {
           return {
@@ -1052,11 +1044,8 @@ describe('upload document continuity', () => {
     const scan = await queueScan('receipt');
     api.fetch.mockImplementation(async (path: string) => {
       if (path === '/uploads/complete') return { queued: true };
-      if (path === '/sync/check')
-        return {
-          toPush: [],
-          toPull: [{ kind: 'receipt', id: scan.id, updatedAt: 50 }],
-        };
+      if (path === '/sync/changes')
+        return changePage([{ kind: 'receipt', id: scan.id, updatedAt: 50 }]);
       return {
         receipt: { id: scan.id, status: 'processing', progressMessage: 'Reading' },
       };
@@ -1076,11 +1065,8 @@ describe('upload document continuity', () => {
     const scan = await queueScan('recipe');
     api.fetch.mockImplementation(async (path: string) => {
       if (path === '/uploads/complete') return { queued: true };
-      if (path === '/sync/check')
-        return {
-          toPush: [],
-          toPull: [{ kind: 'recipe', id: scan.id, updatedAt: 50 }],
-        };
+      if (path === '/sync/changes')
+        return changePage([{ kind: 'recipe', id: scan.id, updatedAt: 50 }]);
       return {
         recipe: { id: scan.id, name: 'Unreadable', status: 'failed', errorMessage: 'Try again' },
       };
@@ -1101,13 +1087,10 @@ describe('upload document continuity', () => {
     let ready = false;
     api.fetch.mockImplementation(async (path: string) => {
       if (path === '/uploads/complete') return { queued: true };
-      if (path === '/sync/check')
-        return {
-          toPush: [],
-          toPull: ready
+      if (path === '/sync/changes')
+        return changePage(ready
             ? [{ kind: 'receipt', id: scan.id, updatedAt: 50 }]
-            : [],
-        };
+            : []);
       return { receipt: { id: scan.id, name: 'Extracted later', status: 'unverified' } };
     });
     online();
@@ -1154,13 +1137,10 @@ describe('upload document continuity', () => {
     const scan = await queueScan('recipe');
     api.fetch.mockImplementation(async (path: string) => {
       if (path === '/uploads/complete') return { queued: true };
-      if (path === '/sync/check')
-        return {
-          toPush: [],
-          toPull: [
+      if (path === '/sync/changes')
+        return changePage([
             { kind: 'recipe', id: scan.id, updatedAt: Date.now() + 1000 },
-          ],
-        };
+          ]);
       throw new ApiError('Connection dropped during pull', 0);
     });
     online();
@@ -1177,13 +1157,10 @@ describe('upload document continuity', () => {
     const scan = await queueScan('product');
     api.fetch.mockImplementation(async (path: string) => {
       if (path === '/uploads/complete') return { queued: true };
-      if (path === '/sync/check')
-        return {
-          toPush: [],
-          toPull: [
+      if (path === '/sync/changes')
+        return changePage([
             { kind: 'recipe', id: scan.id, updatedAt: Date.now() + 1000 },
-          ],
-        };
+          ]);
       return {
         recipe: { id: scan.id, name: 'Saved', status: 'unverified' },
       };
@@ -1228,13 +1205,11 @@ describe('upload document continuity', () => {
   it('does not report placeholders as owned documents, so a missing server row is not a deletion', async () => {
     const scan = await queueScan('receipt');
     api.fetch.mockImplementation(
-      async (path: string, options?: { body?: { documents?: { id: string }[] } }) => {
+      async (path: string, options) => {
         if (path === '/uploads/complete') return { queued: true };
-        if (path === '/sync/check') {
-          expect(
-            options?.body?.documents?.some((row) => row.id === scan.id),
-          ).toBe(false);
-          return { toPush: [], toPull: [] };
+        if (path === '/sync/changes') {
+          expect(options.body).not.toHaveProperty('documents');
+          return changePage([]);
         }
         throw new Error(path);
       },
@@ -1256,8 +1231,8 @@ describe('upload document continuity', () => {
     });
     online();
     api.fetch.mockImplementation(async (path: string) =>
-      path === '/sync/check'
-        ? { toPush: [], toPull: [{ kind: 'recipe', id, updatedAt: 200 }] }
+      path === '/sync/changes'
+        ? changePage([{ kind: 'recipe', id, updatedAt: 200 }])
         : { recipe: { id, name: 'Stale server' } },
     );
     await syncDocuments(scope, context);
@@ -1270,10 +1245,7 @@ describe('upload document continuity', () => {
     const scan = await queueScan('receipt');
     const otherToken = 'user-two';
     online();
-    api.fetch.mockResolvedValue({
-      toPush: [],
-      toPull: [{ kind: 'receipt', id: scan.id, updatedAt: 50, deleted: true }],
-    });
+    api.fetch.mockResolvedValue(changePage([{ kind: 'receipt', id: scan.id, updatedAt: 50, deleted: true }]));
     await syncDocuments(scopeFor(otherToken, 'shop-two'), {
       userId: otherToken,
       shopId: 'shop-two',
