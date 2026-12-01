@@ -39,9 +39,9 @@ function publishScopeChange() {
   scopeChanges.dispatchEvent(new Event('change'));
 }
 
-export async function refreshDeniedShopAccess() {
+export async function refreshDeniedShopAccess(force = false) {
   const now = Date.now();
-  if (lastPermissionRefresh && lastPermissionRefresh.sessionId === sessionId &&
+  if (!force && lastPermissionRefresh && lastPermissionRefresh.sessionId === sessionId &&
     lastPermissionRefresh.shopId === shopId && now - lastPermissionRefresh.at < 5000) return;
   lastPermissionRefresh = { sessionId, shopId, at: now };
   await onSessionFailure?.(403);

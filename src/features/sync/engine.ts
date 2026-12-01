@@ -6,6 +6,7 @@ import {
   type UploadSession,
 } from '@/features/uploads/uploadSources';
 import * as store from './store';
+import { readChanges, type DocumentChange as Meta, type SyncCheckpoint } from './changes';
 import { mergeDraft } from './merge';
 import { rebaseBody } from './rebaseBody';
 import {
@@ -19,7 +20,6 @@ import {
 } from './errors';
 import {
   documentKey,
-  type Kind,
   type LocalDocument,
   type PendingPull,
   type PendingScan,
@@ -27,8 +27,7 @@ import {
   type Scope,
 } from './types';
 
-type Meta = { kind: Kind; id: string; updatedAt: number; deleted?: boolean };
-type Comparison = { toPush: Meta[]; toPull: Meta[] };
+type Comparison = { toPull: Meta[]; remote: Map<string, Meta>; checkpoint: SyncCheckpoint };
 const plural = { receipt: 'receipts', recipe: 'recipes', order: 'orders' };
 const running = new Map<string, Promise<void>>();
 const queued = new Map<string, Promise<void>>();
@@ -269,69 +268,33 @@ async function transfer(
         { rejectWork: (signal) => store.rejectScan(scan, signal) },
       );
     }
-    let comparedVersions = new Map<string, number>();
-    const compare = async () => {
-      const local = await store.documents(scope.key);
-      comparedVersions = new Map(local.map((row) => [row.key, row.updatedAt]));
-      const metadataRows = local.filter((row) => !row.localOnly);
-      const known = new Set(metadataRows.map((row) => `${row.kind}:${row.id}`));
-      const toPull = new Map<string, Meta>(),
-        toPush = new Map<string, Meta>();
-      for (
-        let offset = 0;
-        offset < Math.max(1, metadataRows.length);
-        offset += 20000
-      ) {
-        const chunk = metadataRows.slice(offset, offset + 20000);
-        const included = new Set(chunk.map((row) => `${row.kind}:${row.id}`));
-        const result = await apiFetch<Comparison>('/sync/check', {
-          ...context,
-          method: 'POST',
-          body: {
-            documents: chunk.map(
-              ({ kind, id, updatedAt, deleted, serverVersion }) => ({
-                kind,
-                id,
-                updatedAt,
-                deleted,
-                ...(serverVersion === undefined
-                  ? {}
-                  : { baseUpdatedAt: serverVersion }),
-              }),
-            ),
-          },
-        });
-        for (const meta of result.toPush)
-          toPush.set(`${meta.kind}:${meta.id}`, meta);
-        for (const meta of result.toPull) {
-          const key = `${meta.kind}:${meta.id}`;
-          if (included.has(key) || !known.has(key)) toPull.set(key, meta);
+    const settings = await store.get<{ checkpoint?: SyncCheckpoint }>('settings', scope.key);
+    const checkpoint = settings?.checkpoint;
+    const compare = async (): Promise<Comparison> => {
+      const result = await readChanges(scope, context, checkpoint);
+      const toPull: Meta[] = [];
+      const remote = new Map<string, Meta>();
+      for (const meta of result.documents) {
+        const key = documentKey(scope, meta.kind, meta.id);
+        remote.set(key, meta);
+        const local = await store.get<LocalDocument>('documents', key);
+        if (!local || local.localOnly || result.refreshAll ||
+            Boolean(meta.deleted) !== local.deleted ||
+            meta.updatedAt !== (local.serverVersion ?? local.updatedAt)) {
+          toPull.push(meta);
         }
       }
-      return { toPush: [...toPush.values()], toPull: [...toPull.values()] };
+      return { toPull, remote, checkpoint: result.checkpoint };
     };
-    let comparison: Comparison = { toPush: [], toPull: [] };
-    if (
-      !(await attempt(
-        metadata,
-        async () => {
-          comparison = await compare();
-        },
-        { notify: false },
-      ))
-    ) {
+    let comparison: Comparison | undefined;
+    await attempt(metadata, async () => { comparison = await compare(); }, { notify: false });
+    if (!comparison) {
       if (failures.length) throw failures[0];
       return;
     }
-    const pushKeys = new Set(
-      comparison.toPush.map((meta) => documentKey(scope, meta.kind, meta.id)),
-    );
-    const pullKeys = new Set(
-      comparison.toPull.map((meta) => documentKey(scope, meta.kind, meta.id)),
-    );
-    const pending = (await store.writes(scope.key)).sort(
-      (a, b) => a.updatedAt - b.updatedAt,
-    );
+    const pullKeys = new Set(comparison.toPull.map((meta) => documentKey(scope, meta.kind, meta.id)));
+    const pending = (await store.writes(scope.key)).sort((a, b) => a.updatedAt - b.updatedAt);
+    let attemptedWrite = false;
     let acknowledged = false;
     const failedDocuments = new Set<string>();
     for (const write of pending) {
@@ -343,14 +306,16 @@ async function transfer(
       if (
         (pullKeys.has(write.documentKey) && write.baseVersion === undefined) ||
         failedDocuments.has(write.documentKey) ||
-        write.updatedAt > (comparedVersions.get(write.documentKey) ?? 0)
-      )
+        (!document && write.baseVersion === undefined)
+      ) {
         continue;
+      }
       const identity = writeContext(scope, write);
-      // An equal revision already exists remotely, including a successful push whose response was lost.
-      if (pushKeys.has(write.documentKey) || write.baseVersion !== undefined) {
+      // Replay versioned mutations by ID to recover a lost acknowledgement.
+      if (comparison.remote.get(write.documentKey)?.updatedAt !== write.updatedAt || write.baseVersion !== undefined) {
         let conflicted = false;
         const pushed = await attempt(identity, async () => {
+          attemptedWrite = true;
           const response = await apiFetch<
             { syncConflict?: boolean } | undefined
           >(write.path, {
@@ -386,11 +351,14 @@ async function transfer(
                 tx.objectStore('documents').get(write.documentKey),
               )) as LocalDocument | undefined;
               context.signal?.throwIfAborted();
-              if (current)
+              if (current) {
+                const latestWrite = current.updatedAt === write.updatedAt;
                 tx.objectStore('documents').put({
                   ...current,
                   serverVersion: write.updatedAt,
+                  ...(latestWrite ? { syncStatus: 'synced', lastSyncedAt: Date.now() } : {}),
                 });
+              }
               // Recipe PATCH returns the saved row without calculated ingredient costs.
               // Fetch the enriched detail even when revision negotiation now reports equality.
               if (current?.kind === 'recipe' && !current.deleted &&
@@ -414,41 +382,31 @@ async function transfer(
       }
       acknowledged = true;
     }
-    let final: Comparison = { toPush: [], toPull: [] };
-    if (
-      !(await attempt(
-        metadata,
-        async () => {
-          final = await compare();
-        },
-        { notify: false },
-      ))
-    ) {
-      if (failures.length) throw failures[0];
-      return;
-    }
-    await store.transaction(['pulls', 'documents'], async (tx) => {
-      context.signal?.throwIfAborted();
-      for (const meta of final.toPull) {
-        const key = documentKey(scope, meta.kind, meta.id);
-        tx.objectStore('pulls').put({
-          ...meta,
-          key,
-          scope: scope.key,
-        } satisfies PendingPull);
-        const current = (await store.result(
-          tx.objectStore('documents').get(key),
-        )) as LocalDocument | undefined;
-        context.signal?.throwIfAborted();
-        if (current && current.updatedAt <= meta.updatedAt)
-          tx.objectStore('documents').put({
-            ...current,
-            syncStatus: 'pending-pull',
-          });
+    let final = comparison;
+    if (attemptedWrite) {
+      const checked = await attempt(metadata, async () => { final = await compare(); }, { notify: false });
+      if (!checked) {
+        if (failures.length) throw failures[0];
+        return;
       }
-    });
+    }
+    if (final.toPull.length) {
+      await store.transaction(['pulls', 'documents'], async (tx) => {
+        context.signal?.throwIfAborted();
+        for (const meta of final.toPull) {
+          const key = documentKey(scope, meta.kind, meta.id);
+          tx.objectStore('pulls').put({ ...meta, key, scope: scope.key } satisfies PendingPull);
+          const current = await store.result<LocalDocument | undefined>(tx.objectStore('documents').get(key));
+          context.signal?.throwIfAborted();
+          if (current && current.updatedAt <= meta.updatedAt) {
+            tx.objectStore('documents').put({ ...current, syncStatus: 'pending-pull' });
+          }
+        }
+      });
+    }
+    let pullsComplete = true;
     for (const meta of await store.rows<PendingPull>('pulls', scope.key)) {
-      await attempt(
+      const applied = await attempt(
         {
           scope,
           entity: meta.kind,
@@ -461,35 +419,20 @@ async function transfer(
         () => pull(scope, context, meta),
         { notify: false },
       );
+      if (!applied) pullsComplete = false;
     }
-    await store.transaction(['documents', 'settings', 'writes'], async (tx) => {
-      const docs = tx.objectStore('documents');
-      const all = (await store.result(
-        docs.index('scope').getAll(scope.key),
-      )) as LocalDocument[];
-      const remaining = (await store.result(
-        tx.objectStore('writes').index('scope').getAll(scope.key),
-      )) as { documentKey: string }[];
-      context.signal?.throwIfAborted();
-      for (const row of all) {
-        // Equal revisions require no full transfer. Pending edits racing this run keep their state.
-        if (
-          !row.localOnly &&
-          !remaining.some((write) => write.documentKey === row.key) &&
-          !final.toPush.some(
-            (meta) => meta.id === row.id && meta.kind === row.kind,
-          ) &&
-          row.syncStatus === 'pending-push'
-        ) {
-          docs.put({ ...row, syncStatus: 'synced', lastSyncedAt: Date.now() });
-        }
-      }
-      tx.objectStore('settings').put({
-        key: scope.key,
-        scope: scope.key,
-        initialized: true,
+    if (pullsComplete && (checkpoint?.cursor !== final.checkpoint.cursor ||
+        checkpoint.accessKey !== final.checkpoint.accessKey)) {
+      await store.transaction(['settings'], (tx) => {
+        context.signal?.throwIfAborted();
+        tx.objectStore('settings').put({
+          key: scope.key,
+          scope: scope.key,
+          initialized: true,
+          checkpoint: final.checkpoint,
+        });
       });
-    });
+    }
     if (lastSuccess) syncActivity.set(scope.key, lastSuccess);
     if (acknowledged) store.changed();
     await pruneErrors(scope.key);
