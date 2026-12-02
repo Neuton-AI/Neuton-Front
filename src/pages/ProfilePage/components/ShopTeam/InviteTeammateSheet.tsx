@@ -41,7 +41,7 @@ function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
         {account ? (
           <form className="flex flex-col gap-3" onSubmit={submit}>
             <p className="text-body text-ink-muted">Invite to {shopName}</p>
-            <div className={`${accountRow} rounded-card bg-[#E7F0E7]`}>
+            <div className={`${accountRow} rounded-card bg-semantic-success-soft`}>
               <TeamAccountIdentity account={account} />
             </div>
             <fieldset disabled={inviting}>

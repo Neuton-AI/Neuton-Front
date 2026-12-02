@@ -124,7 +124,7 @@ export function ShopTeam({ userId, shopId, shopName }: {
             <li key={invitation.id} className="flex items-center justify-between gap-2.5 p-3">
               <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                 <TeamAccountIdentity account={invitation} />
-                <span className="rounded-pill bg-[#F3E9D8] px-2 py-1 text-xs font-semibold text-[#795027]">
+                <span className="rounded-pill bg-brand-amber-soft px-2 py-1 text-xs font-semibold text-brand-amber-strong">
                   Invited as {roleLabels[invitation.offeredRole]}
                 </span>
               </div>
