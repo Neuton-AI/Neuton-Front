@@ -49,14 +49,14 @@ export const LandingPricing: React.FC = () => {
                   {tier.price}
                 </span>
                 <span
-                  className={`font-sans text-[13px] leading-[18px] ${popular ? "text-[#A09D96]" : "text-ink-muted"}`}
+                  className={`font-sans text-[13px] leading-[18px] ${popular ? "text-ink-on-dark-soft" : "text-ink-muted"}`}
                 >
                   {tier.period}
                 </span>
               </div>
             </div>
             <p
-              className={`font-sans text-[14px] leading-[21px] ${popular ? "text-[#C9C6BE]" : "text-ink-body"}`}
+              className={`font-sans text-[14px] leading-[21px] ${popular ? "text-ink-on-dark-muted" : "text-ink-body"}`}
             >
               {tier.description}
             </p>
@@ -91,7 +91,7 @@ export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => 
           Neuton
         </span>
       </div>
-      <nav className="flex w-[240px] flex-wrap gap-x-7 gap-y-3 font-sans text-[14px] leading-[20px] text-[#C9C6BE]">
+      <nav className="flex w-[240px] flex-wrap gap-x-7 gap-y-3 font-sans text-[14px] leading-[20px] text-ink-on-dark-muted">
         <a href="#features" className="transition-colors hover:text-white">
           Features
         </a>
@@ -114,8 +114,8 @@ export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => 
           Terms
         </a>
       </nav>
-      <div className="h-[1px] w-full bg-[#252320]" />
-      <p className="font-sans text-[13px] leading-[18px] text-[#A09D96]">
+      <div className="h-[1px] w-full bg-surface-dark-elevated" />
+      <p className="font-sans text-[13px] leading-[18px] text-ink-on-dark-soft">
         © 2026 Neuton. All rights reserved.
       </p>
     </footer>

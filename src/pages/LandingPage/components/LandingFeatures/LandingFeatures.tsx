@@ -51,7 +51,7 @@ export const LandingFeatures: React.FC = () => {
             className={`flex flex-col gap-2 rounded-[12px] p-6 ${toneClass[card.tone]}`}
           >
             <span
-              className={`font-sans text-[11px] font-medium uppercase tracking-[0.12em] ${card.tone === "card" ? "text-ink-muted" : card.tone === "dark" ? "text-[#A09D96]" : "text-[#F3DDD3]"}`}
+              className={`font-sans text-[11px] font-medium uppercase tracking-[0.12em] ${card.tone === "card" ? "text-ink-muted" : card.tone === "dark" ? "text-ink-on-dark-soft" : "text-ink-on-brand-muted"}`}
             >
               {card.eyebrow}
             </span>
@@ -61,7 +61,7 @@ export const LandingFeatures: React.FC = () => {
               {card.title}
             </h3>
             <p
-              className={`font-sans text-[15px] leading-[23px] ${card.tone === "dark" ? "text-[#C9C6BE]" : card.tone === "brand" ? "text-[#FBEEE8]" : "text-ink-body"}`}
+              className={`font-sans text-[15px] leading-[23px] ${card.tone === "dark" ? "text-ink-on-dark-muted" : card.tone === "brand" ? "text-ink-on-brand-soft" : "text-ink-body"}`}
             >
               {card.body}
             </p>

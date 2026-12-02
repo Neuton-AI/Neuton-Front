@@ -42,7 +42,7 @@ export const LandingCta: React.FC = () => {
         >
           Create free account
         </Link>
-        <p className="text-center font-sans text-[13px] leading-[18px] text-[#F3DDD3]">
+        <p className="text-center font-sans text-[13px] leading-[18px] text-ink-on-brand-muted">
           Free to start · No credit card
         </p>
       </div>

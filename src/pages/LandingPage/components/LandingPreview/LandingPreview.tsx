@@ -49,7 +49,7 @@ export const LandingPreview: React.FC = () => {
       </div>
       <div className="flex flex-col gap-1.5 rounded-[16px] bg-surface-dark p-5 shadow-sm">
         <div className="flex items-center justify-between">
-          <span className="font-sans text-[12px] font-medium tracking-[0.12em] text-[#A09D96]">
+          <span className="font-sans text-[12px] font-medium tracking-[0.12em] text-ink-on-dark-soft">
             NET PROFIT
           </span>
           <div className="rounded-full bg-brand-teal px-2.5 py-1">
@@ -66,13 +66,13 @@ export const LandingPreview: React.FC = () => {
           height="56"
           viewBox="0 0 302 56"
           fill="none"
-          className="w-full shrink-0"
+          className="w-full shrink-0 text-brand-amber"
           aria-hidden="true"
         >
           <path
             d="M0 48C30 46 50 34 80 38S130 46 160 30 220 14 250 22 285 8 302 6"
             fill="none"
-            stroke="#E8A55A"
+            stroke="currentColor"
             strokeWidth="2.5"
             strokeLinecap="round"
           />
