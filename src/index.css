@@ -4,6 +4,57 @@
 
 @layer base {
   :root {
+    /* Palette. Stored as R G B channels so Tailwind's `/NN` opacity
+       modifiers keep working: rgb(var(--color-x) / 0.45).
+       See docs/design-tokens.md before changing a value. */
+    --color-brand-primary: 204 120 92; /* #CC785C */
+    --color-brand-primary-active: 169 88 62; /* #A9583E */
+    --color-brand-primary-disabled: 230 223 216; /* #E6DFD8 */
+    --color-brand-teal: 93 184 166; /* #5DB8A6 */
+    --color-brand-teal-soft: 216 239 232; /* #D8EFE8 */
+    --color-brand-teal-strong: 34 93 81; /* #225D51 */
+    --color-brand-amber: 232 165 90; /* #E8A55A */
+    --color-brand-amber-soft: 243 233 216; /* #F3E9D8 */
+    --color-brand-amber-strong: 121 80 39; /* #795027 */
+    --color-surface-canvas: 250 249 245; /* #FAF9F5 */
+    --color-surface-soft: 245 240 232; /* #F5F0E8 */
+    --color-surface-card: 239 233 222; /* #EFE9DE */
+    --color-surface-cream-strong: 232 224 210; /* #E8E0D2 */
+    --color-surface-dark: 24 23 21; /* #181715 */
+    --color-surface-dark-elevated: 37 35 32; /* #252320 */
+    --color-surface-dark-soft: 31 30 27; /* #1F1E1B */
+    --color-ink: 20 20 19; /* #141413 */
+    --color-ink-strong: 37 37 35; /* #252523 */
+    --color-ink-body: 61 61 58; /* #3D3D3A */
+    --color-ink-muted: 108 106 100; /* #6C6A64 */
+    --color-ink-muted-soft: 142 139 130; /* #8E8B82 */
+    --color-ink-on-primary: 255 255 255; /* #FFFFFF */
+    --color-ink-on-dark: 250 249 245; /* #FAF9F5 */
+    --color-ink-on-dark-soft: 160 157 150; /* #A09D96 */
+    --color-ink-on-dark-muted: 201 198 190; /* #C9C6BE */
+    --color-ink-on-brand-soft: 251 238 232; /* #FBEEE8 */
+    --color-ink-on-brand-muted: 243 221 211; /* #F3DDD3 */
+    --color-hairline: 230 223 216; /* #E6DFD8 */
+    --color-hairline-soft: 235 230 223; /* #EBE6DF */
+    --color-semantic-success: 93 184 114; /* #5DB872 */
+    --color-semantic-success-soft: 231 240 231; /* #E7F0E7 */
+    --color-semantic-success-strong: 47 143 78; /* #2F8F4E */
+    --color-semantic-warning: 212 160 23; /* #D4A017 */
+    --color-semantic-warning-soft: 254 243 199; /* #FEF3C7 */
+    --color-semantic-warning-strong: 169 77 66; /* #A94D42 */
+    --color-semantic-error: 198 69 69; /* #C64545 */
+    --color-semantic-error-soft: 246 222 218; /* #F6DEDA */
+    --color-semantic-error-strong: 166 59 59; /* #A63B3B */
+    --color-semantic-danger: 159 55 52; /* #9F3734 */
+    --color-semantic-danger-hover: 168 65 61; /* #A8413D */
+    --color-neutral-line: 216 207 195; /* #D8CFC3 */
+    --color-neutral-line-soft: 220 211 198; /* #DCD3C6 */
+    --color-neutral-line-strong: 181 169 154; /* #B5A99A */
+    --color-neutral-tint: 230 224 211; /* #E6E0D3 */
+    --color-deleted-surface: 243 244 246; /* #F3F4F6 */
+    --color-deleted-border: 201 199 193; /* #C9C7C1 */
+    --color-deleted-badge: 229 225 216; /* #E5E1D8 */
+
     /* Keep controls clear of cutouts and gesture areas in either orientation. */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
