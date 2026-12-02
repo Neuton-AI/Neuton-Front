@@ -18,7 +18,7 @@ export const DashboardPage: React.FC = () => {
     return <DashboardEmpty onSetUp={model.handleSetUpShop} />;
   return (
     <Layout
-      className="shell bg-[#FAF9F5]"
+      className="shell bg-surface-canvas"
       mainContent={
         <div className="flex-1 space-y-3 px-4 pb-32">
           <DashboardHeader {...model} />
