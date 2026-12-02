@@ -50,7 +50,7 @@ export const CancelOrderDialog: React.FC<ICancelOrderDialog> = ({ order, currenc
         <legend className="mb-2 text-label font-semibold text-ink">Was anything made for this order?</legend>
         <div className="grid grid-cols-2 gap-2">
           {[true, false].map(answer => <label key={String(answer)} className="pressable flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-hairline px-3 text-label font-medium has-[:checked]:bg-brand-teal">
-            <input className="size-4 shrink-0 accent-[#225D51]" type="radio" name="made-items"
+            <input className="size-4 shrink-0 accent-brand-teal-strong" type="radio" name="made-items"
               checked={model.madeItems === answer} onChange={() => model.choose(answer)} />
             {answer ? 'Yes' : 'No'}
           </label>)}

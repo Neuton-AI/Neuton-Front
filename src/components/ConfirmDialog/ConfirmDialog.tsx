@@ -48,9 +48,9 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
   const standard = variant === "standard";
   const surfaceClass = standard ? "bg-surface-canvas" : "bg-white";
   const titleClass = standard ? "font-display text-[28px] font-semibold" : "text-[20px] font-bold";
-  let confirmClass = "bg-semantic-error text-white hover:bg-[#B03C3C]";
+  let confirmClass = "bg-semantic-error text-white hover:bg-semantic-danger-hover";
   if (standard) confirmClass = "bg-brand-primary text-ink hover:bg-brand-primary/90";
-  if (confirmTone === "danger") confirmClass = "bg-[#9F3734] text-white hover:bg-[#A8413D]";
+  if (confirmTone === "danger") confirmClass = "bg-semantic-danger text-white hover:bg-semantic-danger-hover";
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
       <button
@@ -71,7 +71,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
         className={`relative flex max-h-[calc(100dvh-48px)] w-full max-w-[400px] flex-col gap-4 rounded-[16px] border border-hairline p-6 shadow-[0_20px_50px_rgba(20,20,19,0.18)] motion-safe:animate-[sheet-in_220ms_cubic-bezier(0.32,0.72,0,1)] ${surfaceClass}`}
       >
         {!standard && (
-          <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-[#FEF3C7] text-ink">
+          <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-semantic-warning-soft text-ink">
             <IconWarning className="h-[22px] w-[22px]" />
           </span>
         )}

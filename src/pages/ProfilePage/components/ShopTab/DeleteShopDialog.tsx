@@ -38,9 +38,9 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
         aria-modal="true"
         aria-labelledby="delete-shop-title"
         aria-describedby="delete-shop-description"
-        className="relative flex w-full max-w-[400px] flex-col gap-4 rounded-[16px] border border-hairline bg-[#FFFFFF] p-6 shadow-[0_20px_50px_rgba(20,20,19,0.18)]"
+        className="relative flex w-full max-w-[400px] flex-col gap-4 rounded-[16px] border border-hairline bg-white p-6 shadow-[0_20px_50px_rgb(var(--color-ink)/0.18)]"
       >
-        <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-[#FEF3C7] text-ink">
+        <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-semantic-warning-soft text-ink">
           <IconWarning className="h-[22px] w-[22px]" />
         </span>
         <div className="flex flex-col gap-1.5">
@@ -74,7 +74,7 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
             type="button"
             onClick={onConfirm}
             disabled={confirmDisabled || pending}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] bg-[#9A3412] text-[14px] font-semibold text-white disabled:opacity-40"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] bg-semantic-danger text-[14px] font-semibold text-white disabled:opacity-40"
           >
             {pending ? "Deleting…" : "Delete shop"}
           </button>

@@ -19,10 +19,10 @@ export function UnavailableItemsDialog({ open, onCancel, onConfirm }: Props) {
   if (!open) return null;
 
   return (
-    <div className='fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#14141366] p-6'>
+    <div className='fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-6'>
       <div ref={dialogRef} role='dialog' aria-modal='true' aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-description`}
-        className='flex w-full max-w-[342px] flex-col gap-4 rounded-[16px] border border-hairline bg-surface-canvas p-6 shadow-[0_12px_40px_#14141326]'>
+        className='flex w-full max-w-[342px] flex-col gap-4 rounded-[16px] border border-hairline bg-surface-canvas p-6 shadow-[0_12px_40px_rgb(var(--color-ink)/0.15)]'>
         <div className='flex items-center gap-3'>
           <span className='grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-card text-brand-primary-active'>
             <IconInfo className='h-5 w-5' />
