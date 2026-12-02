@@ -39,7 +39,7 @@ export function OrderActions({ model }: { model: OrderDetailPageModel }) {
         <div role="group" aria-label="Order actions" className="flex gap-3">
           {model.canCancel && <button
             type="button"
-            className={`${actionClassName} pressable bg-[#F6DEDA] text-[#A63B3B] disabled:opacity-45`}
+            className={`${actionClassName} pressable bg-semantic-error-soft text-semantic-error-strong disabled:opacity-45`}
             disabled={actionPending}
             aria-busy={model.cancellation.pending}
             onClick={model.cancellation.start}

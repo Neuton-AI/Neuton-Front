@@ -48,7 +48,7 @@ export const VerificationStatus: React.FC<IVerificationStatus> = ({
 }) => {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill py-1.5 pl-2.5 pr-3.5 text-label font-medium ${verified ? "bg-brand-teal text-ink" : "bg-[#F6DEDA] text-[#A63B3B]"}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill py-1.5 pl-2.5 pr-3.5 text-label font-medium ${verified ? "bg-brand-teal text-ink" : "bg-semantic-error-soft text-semantic-error-strong"}`}
     >
       <VerificationStatusIcon
         verified={verified}
