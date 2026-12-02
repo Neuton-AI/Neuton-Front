@@ -19,7 +19,7 @@ export const BarcodeScanner: React.FC<IBarcodeScanner> = ({ ...props }) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby={model.titleId}
-      className={`fixed inset-0 z-[60] flex flex-col items-center overflow-y-auto pt-[max(var(--safe-top)+16px,16px)] ${model.manual ? "bg-[#FAF9F5] text-[#141413]" : "bg-[#181715] px-4 pb-[max(var(--safe-bottom)+32px,32px)] text-[#FAF9F5]"}`}
+      className={`fixed inset-0 z-[60] flex flex-col items-center overflow-y-auto pt-[max(var(--safe-top)+16px,16px)] ${model.manual ? "bg-surface-canvas text-ink" : "bg-surface-dark px-4 pb-[max(var(--safe-bottom)+32px,32px)] text-ink-on-dark"}`}
     >
       <BarcodeHeader {...props} model={model} />
       {model.manual && props.onManualSave ? (
@@ -54,7 +54,7 @@ const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model }) => {
         }
         disabled={busy}
         onClick={() => (model.manual ? model.changeMode(false) : model.close())}
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${model.manual ? "bg-[#EFE9DE]" : "bg-[#252320]"}`}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${model.manual ? "bg-surface-card" : "bg-surface-dark-elevated"}`}
       >
         {model.manual ? (
           <span aria-hidden="true">←</span>
@@ -77,7 +77,7 @@ const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model }) => {
           type="button"
           disabled={busy}
           onClick={() => model.changeMode(false)}
-          className="flex items-center gap-1.5 text-sm font-medium text-[#A9583E]"
+          className="flex items-center gap-1.5 text-sm font-medium text-brand-primary-active"
         >
           <IconProductScan />
           Scan
@@ -89,7 +89,7 @@ const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model }) => {
           disabled={!model.torchAvailable || model.waiting}
           aria-pressed={model.torchOn}
           onClick={() => void model.toggleTorch()}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#252320] disabled:opacity-40"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-dark-elevated disabled:opacity-40"
         >
           <svg
             aria-hidden="true"
