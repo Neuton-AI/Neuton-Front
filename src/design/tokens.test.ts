@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LEGACY_PALETTE } from './legacyPalette';
+import { RUNTIME_PALETTE } from './palette';
 
 /**
  * jsdom never loads `src/index.css`, and the Vitest config disables CSS
@@ -79,6 +80,15 @@ describe('design tokens', () => {
 
     expect([...wired].sort()).toEqual(Object.keys(LEGACY_PALETTE).sort());
     expect(tailwindConfig).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+  });
+
+  it('keeps the runtime palette on its tokens', () => {
+    for (const [key, entry] of Object.entries(RUNTIME_PALETTE)) {
+      const legacy = LEGACY_PALETTE[entry.variable];
+      expect(legacy, key).toBeDefined();
+      expect(defined.get(entry.variable), key).toBe(legacy);
+      expect(entry.hex.toUpperCase(), key).toBe(legacy);
+    }
   });
 
   it('resolves every var(--color-*) used in a stylesheet', () => {

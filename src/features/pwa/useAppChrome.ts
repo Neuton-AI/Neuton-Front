@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { RUNTIME_PALETTE } from '@/design/palette';
 
 /** Keep the canvas and any platform-retained system UI in sync with the page. */
 export function useAppChrome() {
@@ -12,7 +13,9 @@ export function useAppChrome() {
     const previousTheme = theme?.content;
     const previousBackground = root.style.getPropertyValue('--app-background');
     const previousScheme = root.style.colorScheme;
-    const color = capture ? '#181715' : '#FAF9F5';
+    const color = capture
+      ? RUNTIME_PALETTE.capture.hex
+      : RUNTIME_PALETTE.canvas.hex;
 
     const apply = () => {
       if (theme) theme.content = color;
