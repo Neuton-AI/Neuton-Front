@@ -195,12 +195,13 @@ Thirteen shades belong to one surface only and stay out of the global palette. D
 
 ## Where hex is still allowed
 
-Four locations need a literal colour because they are read before or outside CSS:
+A handful of locations need a literal colour because they are read before or outside CSS, or record the pre-migration baseline:
 
 | Location | Why |
 |---|---|
 | The `:root` block in `src/index.css` | This is the definition itself. |
 | `src/design/palette.ts` | `<meta name="theme-color">` needs a literal value at runtime. A parity test keeps it in sync with `:root`. |
+| `src/design/legacyPalette.ts` | Test fixture that records every original hex for the parity test; never imported by app code. |
 | `index.html` | Static `theme-color` meta, rendered before any stylesheet. |
 | `vite.config.ts` | PWA manifest `background_color` / `theme_color`, resolved at build time. |
 
