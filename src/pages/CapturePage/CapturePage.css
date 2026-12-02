@@ -3,11 +3,11 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   /* Capture-only shades, stored as channels so the stylesheet holds no hex. */
-  --capture-card-surface: 242 238 228; /* #F2EEE4 */
-  --capture-card-back: 228 216 194; /* #E4D8C2 */
-  --capture-text: 43 41 38; /* #2B2926 */
-  --capture-border: 59 56 51; /* #3B3833 */
-  --capture-surface: 42 39 35; /* #2A2723 */
+  --capture-card-surface: 242 238 228;
+  --capture-card-back: 228 216 194;
+  --capture-text: 43 41 38;
+  --capture-border: 59 56 51;
+  --capture-surface: 42 39 35;
   color: rgb(var(--color-ink-on-dark));
   background: rgb(var(--color-surface-dark));
   font-family: Inter, system-ui, sans-serif;

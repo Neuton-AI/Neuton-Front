@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run build"
+    "check:tokens": "node scripts/check-design-tokens.mjs",
+    "verify": "npm run check:tokens && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",
