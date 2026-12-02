@@ -175,7 +175,7 @@ The 13 eight-digit values are not new tokens. Each is the same hue at a fixed op
 
 ## Component-local variables
 
-Thirteen shades belong to one surface only and stay out of the global palette. Declare them on the component's root class so they inherit into that subtree.
+Thirteen shades belong to one surface only and stay out of the global palette. Declare them on the component's root class so they inherit into that subtree. They use the same channel format as the global tokens — `--capture-card-surface: 242 238 228;` used as `rgb(var(--capture-card-surface))` — so no hex appears in a stylesheet.
 
 | Variable | Hex | Owner | Purpose |
 |---|---|---|---|

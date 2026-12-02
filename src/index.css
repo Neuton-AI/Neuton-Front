@@ -65,12 +65,12 @@
 
   html {
     -webkit-text-size-adjust: 100%;
-    background: var(--app-background, #FAF9F5);
+    background: var(--app-background, rgb(var(--color-surface-canvas)));
   }
 
   body {
     @apply text-ink font-sans antialiased;
-    background: var(--app-background, #FAF9F5);
+    background: var(--app-background, rgb(var(--color-surface-canvas)));
     /* Prevents the grey tap flash on touch devices. */
     -webkit-tap-highlight-color: transparent;
   }
@@ -223,7 +223,7 @@
   z-index: 90;
   max-width: calc(100vw - 32px);
   font: 11px/14px Inter, sans-serif;
-  color: #141413;
+  color: rgb(var(--color-ink));
 }
 
 .sync-popup__pill {
@@ -235,10 +235,10 @@
   width: 26px;
   height: 26px;
   padding: 1px;
-  background: #fff;
-  border: 1px solid #e6dfd8;
+  background: white;
+  border: 1px solid rgb(var(--color-hairline));
   border-radius: 999px;
-  box-shadow: 0 8px 20px #14141324, 0 2px 6px #1414131a;
+  box-shadow: 0 8px 20px rgb(var(--color-ink) / 0.14), 0 2px 6px rgb(var(--color-ink) / 0.1);
 }
 
 .sync-popup__pill--opened {
@@ -262,8 +262,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #e6e0d3;
-  color: #6c6a64;
+  background: rgb(var(--color-neutral-tint));
+  color: rgb(var(--color-ink-muted));
   font-size: 15px;
   font-weight: 700;
 }
@@ -274,21 +274,21 @@
 }
 
 .sync-popup--error .sync-popup__disc {
-  background: #c6454524;
-  color: #c64545;
+  background: rgb(var(--color-semantic-error) / 0.14);
+  color: rgb(var(--color-semantic-error));
 }
 
 .sync-popup--success .sync-popup__disc {
-  background: #5db87238;
-  color: #2f8f4e;
+  background: rgb(var(--color-semantic-success) / 0.22);
+  color: rgb(var(--color-semantic-success-strong));
 }
 
 .sync-popup__message {
-  color: #3d3d3a;
+  color: rgb(var(--color-ink-body));
 }
 
 .sync-popup--error .sync-popup__message {
-  color: #c64545;
+  color: rgb(var(--color-semantic-error));
 }
 
 .sync-popup__count {
@@ -298,7 +298,7 @@
   min-width: 14px;
   padding: 1px 3px;
   border-radius: 8px;
-  background: #c64545;
+  background: rgb(var(--color-semantic-error));
   color: white;
   font-size: 9px;
 }
@@ -310,7 +310,7 @@
   align-items: center;
   gap: 10px;
   margin-top: 5px;
-  color: #6c6a64;
+  color: rgb(var(--color-ink-muted));
   font-size: 10px;
 }
 

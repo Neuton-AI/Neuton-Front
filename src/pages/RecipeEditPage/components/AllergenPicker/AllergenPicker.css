@@ -2,6 +2,6 @@
   background: linear-gradient(
     to bottom,
     transparent var(--allergen-scrim-top),
-    #faf9f5d1 var(--allergen-scrim-top)
+    rgb(var(--color-surface-canvas) / 0.82) var(--allergen-scrim-top)
   );
 }
