@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Guards the colour single-source rule.
+ * Guards the design single-source rule.
  *
  * Every colour must come from a token in `src/index.css`, a component-local
- * variable, or one of the three files that the browser/build needs before CSS
- * exists. This scans components and stylesheets for hex literals and fails
- * when one appears outside the allowlist. It has no dependencies so it can run
- * in CI before anything is installed beyond Node itself.
+ * variable, or one of the files that the browser/build needs before CSS
+ * exists. Every static size must come from the Tailwind scale in
+ * `tailwind.config.js`. This scans components and stylesheets for hex
+ * literals and arbitrary utility values, and fails when one appears outside
+ * the allowlist. It has no dependencies so it can run in CI before anything
+ * is installed beyond Node itself.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -14,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
+const ARBITRARY = /(?:^|[\s"'`])(-?[a-z][a-z0-9]*(?:-[a-z0-9.]+)*)-\[([^\]\n]+)\]/g;
 
 /** Files that may hold a literal colour, in full. */
 const ALLOWED_FILES = new Set([
@@ -82,6 +85,17 @@ const files = [
   join(ROOT, 'vite.config.ts'),
 ];
 
+/**
+ * Arbitrary values that depend on runtime layout are the only ones allowed.
+ * Everything static belongs in `tailwind.config.js`.
+ */
+const DYNAMIC_VALUE = /(?:var|calc|min|max|clamp)\(|(?:%|dvh|vh|vw|ch|rem|em|fr)$|^(?:auto|none|inherit|initial|unset)$/;
+
+/** Arbitrary variants (`has-[:checked]`) and grid templates are not sizes. */
+function isDynamic(value) {
+  return value.startsWith(':') || value.includes('fr') || DYNAMIC_VALUE.test(value);
+}
+
 const violations = [];
 
 for (const absolute of files) {
@@ -93,18 +107,29 @@ for (const absolute of files) {
 
   for (const match of scanned.matchAll(HEX)) {
     const { line, column } = position(scanned, match.index);
-    violations.push({ file, line, column, value: match[0] });
+    violations.push({ file, line, column, value: match[0], kind: 'colour' });
+  }
+
+  for (const match of scanned.matchAll(ARBITRARY)) {
+    const [raw, prefix, value] = match;
+    if (isDynamic(value)) continue;
+    const start = match.index + raw.indexOf('[');
+    const { line, column } = position(scanned, start);
+    violations.push({ file, line, column, value: `${prefix}-[${value}]`, kind: 'value' });
   }
 }
 
 if (violations.length > 0) {
-  console.error(`Found ${violations.length} raw colour literal(s) outside the token allowlist:\n`);
+  const colours = violations.filter((violation) => violation.kind === 'colour').length;
+  const values = violations.length - colours;
+  console.error(`Found ${violations.length} design-token violation(s): ${colours} colour(s), ${values} arbitrary value(s).\n`);
   for (const { file, line, column, value } of violations) {
     console.error(`  ${file}:${line}:${column}  ${value}`);
   }
   console.error('\nUse a Tailwind token, `var(--color-…)`, or a component-local variable.');
+  console.error('Static sizes belong in the scales in tailwind.config.js.');
   console.error('See docs/design-tokens.md.');
   process.exit(1);
 }
 
-console.log(`Design tokens OK: scanned ${files.length} files, no stray hex.`);
+console.log(`Design tokens OK: scanned ${files.length} files, no stray hex or arbitrary values.`);

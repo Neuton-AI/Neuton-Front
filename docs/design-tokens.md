@@ -1,8 +1,8 @@
 # Design tokens
 
-Every colour in Neuton-Front resolves from one place: the CSS custom properties declared on `:root` in `src/index.css`, exposed to Tailwind in `tailwind.config.js`.
+Every colour in Neuton-Front resolves from one place: the CSS custom properties declared on `:root` in `src/index.css`, exposed to Tailwind in `tailwind.config.js`. Every static size resolves from the scales in `tailwind.config.js`.
 
-Do not write a hex value in a component. Use a Tailwind utility (`bg-surface-dark`, `text-ink-muted`, `border-semantic-error/30`), a `var(--color-…)` in hand-written CSS, or a component-local variable when the shade belongs to one surface. `npm run verify` enforces this.
+Do not write a hex value in a component. Use a Tailwind utility (`bg-surface-dark`, `text-ink-muted`, `border-semantic-error/30`), a `var(--color-…)` in hand-written CSS, or a component-local variable when the shade belongs to one surface. Do not write a static size either: use `text-body`, `rounded-card`, `shadow-dialog`, `h-18`, and so on. `npm run verify` enforces both.
 
 ## How colour works here
 
@@ -192,6 +192,38 @@ Thirteen shades belong to one surface only and stay out of the global palette. D
 | `--capture-text` | `#2B2926` | CapturePage | Small file-card text |
 | `--capture-border` | `#3B3833` | CapturePage | Dialog border |
 | `--capture-surface` | `#2A2723` | CapturePage | Preview surface |
+
+## Type, radius, shadow and spacing scales
+
+The same single-source rule applies to size. `tailwind.config.js` defines the only static values the app may render; a component uses the named utility.
+
+| Group | Utilities | Notes |
+|---|---|---|
+| Font family | `font-display`, `font-sans`, `font-mono` | `font-display` is Cormorant Garamond. |
+| Font size | `text-eyebrow`, `text-label`, `text-body`, `text-title`, `text-card-value`, plus `text-11` … `text-56` | Numeric keys are the pixel size. |
+| Line height | `leading-16` … `leading-54`, `leading-1.2` … `leading-1.5`, `leading-140`, `leading-155` | Keys are the pixel value, a unitless ratio, or the percentage. |
+| Letter spacing | `tracking-caps`, `tracking-caps-sm`, `tracking-barcode`, `tracking-display`, `tracking-display-sm`, `tracking-display-xs`, `tracking-heading`, `tracking-heading-sm`, `tracking-heading-xs`, `tracking-pill`, `tracking-eyebrow` | |
+| Radius | `rounded-chip`, `rounded-input`, `rounded-badge`, `rounded-control`, `rounded-card`, `rounded-panel`, `rounded-dialog`, `rounded-device`, `rounded-sheet`, `rounded-pill` | |
+| Shadow | `shadow-brand-sm`, `shadow-brand`, `shadow-glow`, `shadow-focus-ring`, `shadow-dialog`, `shadow-sheet`, `shadow-popover`, `shadow-modal`, `shadow-menu` | Each is built from `rgb(var(--color-…) / a)`, so it stays themeable. |
+| Spacing | Quarter-rem numeric steps (`h-18` = 72px), fractional steps (`h-4.5` = 18px), plus `nav` | Fractional keys preserve the exact pre-migration pixel value. |
+| Max width | `max-w-shell`, `max-w-dialog`, `max-w-dialog-sm`, `max-w-popover`, `max-w-frame`, `max-w-stage`, `max-w-card` | |
+| Grid | `grid-cols-nav`, `grid-cols-summary`, `grid-cols-cancel-option` | |
+| Motion | `animate-fade-in`, `animate-sheet-in`, `animate-sheet-in-fast` | |
+| Breakpoints | `xs` = 360px | |
+
+### Arbitrary values
+
+`npm run verify` fails on `utility-[value]` outside the allowlist. Only values that depend on runtime layout are allowed:
+
+- `var(…)`, `calc(…)`, `min(…)`, `max(…)`, `clamp(…)`
+- percentages, `dvh`/`vh`/`vw`, `ch`, `rem`/`em`, `fr`
+- arbitrary variants such as `has-[:checked]`
+
+Everything static belongs in `tailwind.config.js`. If a one-off is genuinely new, add a named scale entry so the next component reuses it instead of inventing another number.
+
+### Focus visibility
+
+`src/index.css` supplies one global `:focus-visible` outline. Interactive components must not suppress it with `outline-none` or `outline: none`; only programmatically focused headings keep a documented opt-out.
 
 ## Where hex is still allowed
 
