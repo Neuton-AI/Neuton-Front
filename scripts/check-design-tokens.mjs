@@ -91,9 +91,9 @@ const files = [
  */
 const DYNAMIC_VALUE = /(?:var|calc|min|max|clamp)\(|(?:%|dvh|vh|vw|ch|rem|em|fr)$|^(?:auto|none|inherit|initial|unset)$/;
 
-/** Arbitrary variants (`has-[:checked]`) and grid templates are not sizes. */
+/** Arbitrary variants (`has-[:checked]`) are selectors, not sizes. */
 function isDynamic(value) {
-  return value.startsWith(':') || value.includes('fr') || DYNAMIC_VALUE.test(value);
+  return value.startsWith(':') || DYNAMIC_VALUE.test(value);
 }
 
 const violations = [];
