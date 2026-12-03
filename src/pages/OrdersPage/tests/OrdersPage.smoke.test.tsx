@@ -15,7 +15,7 @@ it("shows the relevant empty state for All and Delivered", async () => {
   expect(
     await screen.findByRole("heading", { name: "No orders yet" }),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("tab", { name: "Delivered" }));
+  await user.click(screen.getByRole("button", { name: "Delivered" }));
   expect(
     await screen.findByRole("heading", { name: "No delivered orders" }),
   ).toBeInTheDocument();

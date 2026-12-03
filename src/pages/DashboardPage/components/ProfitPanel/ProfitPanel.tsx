@@ -47,33 +47,32 @@ export const ProfitPanel: React.FC<IProfitPanel> = ({
     >
       <div className="flex items-start justify-between">
         <div className="flex flex-col gap-1">
-          <p className="text-[12px] font-medium uppercase leading-[17px] tracking-[1.5px] text-ink-on-dark-soft">
+          <p className="text-eyebrow font-medium uppercase text-ink-on-dark-soft">
             Net profit
           </p>
-          <p className="font-['Cormorant_Garamond',serif] text-[36px] leading-[43.6px] tracking-[-0.5px] text-ink-on-dark">
+          <p className="font-display text-title text-ink-on-dark">
             {isLoading && !data
               ? "—"
               : formatMoney(summary?.netProfit, currency)}
           </p>
         </div>
         {trend ? (
-          <span className="shrink-0 rounded-full bg-brand-teal px-2.5 py-1 text-[13px] font-medium leading-[18px] text-ink">
+          <span className="shrink-0 rounded-full bg-brand-teal px-2.5 py-1 text-13 font-medium leading-18 text-ink">
             {formatPercent(trend.profitPercent)}
           </span>
         ) : null}
       </div>
-      <div className="h-[104px] w-full">
+      <div className="h-26 w-full">
         <ProfitChart points={series} currency={currency} />
       </div>
-      <div role="tablist" aria-label="Period" className="mt-0.5 flex gap-1.5">
+      <div role="group" aria-label="Period" className="mt-0.5 flex gap-1.5">
         {DASHBOARD_PERIODS.map(({ key, label }) => (
           <button
             key={key}
-            role="tab"
-            aria-selected={period === key}
             type="button"
+            aria-pressed={period === key}
             onClick={() => setPeriod(key)}
-            className={`rounded-full px-3 py-1.5 text-[13px] font-medium leading-[18px] transition-colors duration-200 ${
+            className={`rounded-full px-3 py-1.5 text-13 font-medium leading-18 transition-colors duration-200 ${
               period === key ? "bg-surface-dark-elevated text-ink-on-dark" : "text-ink-on-dark-soft"
             }`}
           >

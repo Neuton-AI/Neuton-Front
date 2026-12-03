@@ -203,7 +203,7 @@ describe("OrdersPage", () => {
       expect.objectContaining({ shopId: "shop-1" }),
     );
 
-    await user.click(screen.getByRole("tab", { name: "Delivered" }));
+    await user.click(screen.getByRole("button", { name: "Delivered" }));
 
     await waitFor(() => {
       expect(api.apiFetch).toHaveBeenCalledWith(
@@ -222,7 +222,7 @@ describe("OrdersPage", () => {
       expect(screen.getByText(/Maya C\. · #1048/)).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole("tab", { name: "Canceled" }));
+    await user.click(screen.getByRole("button", { name: "Canceled" }));
 
     await waitFor(() => {
       expect(api.apiFetch).toHaveBeenCalledWith(

@@ -39,7 +39,7 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
   return (
     <div className={`contents ${LOCAL_SHADES}`}>
       {ingredient ? (
-        <p className="mb-4 inline-flex w-max max-w-[60vw] shrink-0 items-center gap-2 rounded-full bg-surface-dark-elevated px-3.5 py-[7px] text-[13px] leading-[18px]">
+        <p className="mb-4 inline-flex w-max max-w-[60vw] shrink-0 items-center gap-2 rounded-full bg-surface-dark-elevated px-3.5 py-1.75 text-13 leading-18">
           <span className="shrink-0 text-[rgb(var(--barcode-accent-soft))]" aria-hidden="true">
             <IconProductLink />
           </span>
@@ -57,7 +57,7 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
       ) : null}
       <BarcodeViewfinder model={model} />
       <p
-        className={`mt-5 max-w-[358px] rounded-full px-3.5 py-2 text-center text-[13px] leading-[18px] ${error ? "bg-[rgb(var(--barcode-error-bg))] text-[rgb(var(--barcode-error-text))]" : "bg-surface-dark-elevated"}`}
+        className={`mt-5 max-w-frame rounded-full px-3.5 py-2 text-center text-13 leading-18 ${error ? "bg-[rgb(var(--barcode-error-bg))] text-[rgb(var(--barcode-error-text))]" : "bg-surface-dark-elevated"}`}
         role={error ? "alert" : "status"}
       >
         {error ??
@@ -67,8 +67,8 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
       <div className="min-h-6 flex-1" />
       <BarcodeEntry model={model} error={error} />
       {onManualSave ? (
-        <div className="flex w-full max-w-[358px] flex-col gap-3">
-          <div className="flex items-center gap-3 text-[13px] font-medium text-ink-on-dark-soft">
+        <div className="flex w-full max-w-frame flex-col gap-3">
+          <div className="flex items-center gap-3 text-13 font-medium text-ink-on-dark-soft">
             <span className="h-px flex-1 bg-[rgb(var(--barcode-divider))]" />
             No barcode, or it won’t scan?
             <span className="h-px flex-1 bg-[rgb(var(--barcode-divider))]" />
@@ -77,9 +77,9 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
             type="button"
             disabled={model.waiting}
             onClick={() => model.changeMode(true)}
-            className="flex h-[52px] items-center justify-center gap-2.5 rounded-lg bg-surface-canvas text-[15px] font-semibold text-ink disabled:opacity-50"
+            className="flex h-13 items-center justify-center gap-2.5 rounded-lg bg-surface-canvas text-15 font-semibold text-ink disabled:opacity-50"
           >
-            <IconEdit className="h-[18px] w-[18px]" />
+            <IconEdit className="h-4.5 w-4.5" />
             Add manually
           </button>
         </div>
@@ -94,7 +94,7 @@ interface IBarcodeViewfinder {
 
 const BarcodeViewfinder: React.FC<IBarcodeViewfinder> = ({ model }) => {
   return (
-    <div className="relative flex min-h-[240px] w-full max-w-[358px] flex-1 basis-[390px] items-center justify-center overflow-hidden rounded-2xl bg-surface-dark-soft">
+    <div className="relative flex min-h-60 w-full max-w-frame flex-1 basis-97.5 items-center justify-center overflow-hidden rounded-2xl bg-surface-dark-soft">
       <video
         ref={model.videoRef}
         autoPlay
@@ -108,7 +108,7 @@ const BarcodeViewfinder: React.FC<IBarcodeViewfinder> = ({ model }) => {
         <span className="absolute right-0 top-0 h-9 w-9 rounded-tr-md border-r-4 border-t-4" />
         <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-md border-b-4 border-l-4" />
         <span className="absolute bottom-0 right-0 h-9 w-9 rounded-br-md border-b-4 border-r-4" />
-        <div className="absolute inset-x-4 top-1/2 h-0.5 rounded bg-brand-primary shadow-[0_0_14px_2px_rgb(var(--color-brand-primary)/0.55)]" />
+        <div className="absolute inset-x-4 top-1/2 h-0.5 rounded bg-brand-primary shadow-glow" />
       </div>
       {model.waiting ? (
         <div
@@ -132,17 +132,17 @@ const BarcodeEntry: React.FC<IBarcodeEntry> = ({ model, error }) => {
   return (
     <form
       onSubmit={model.submit}
-      className="mb-5 flex w-full max-w-[358px] flex-col gap-2"
+      className="mb-5 flex w-full max-w-frame flex-col gap-2"
     >
       {error ? (
-        <p className="text-[13px] text-ink-on-dark-soft">
+        <p className="text-13 text-ink-on-dark-soft">
           Type the number printed under the bars instead.
         </p>
       ) : null}
       <label htmlFor={`${model.titleId}-barcode`} className="sr-only">
         Or enter barcode
       </label>
-      <div className="flex h-12 items-center gap-2.5 rounded-[10px] border border-[rgb(var(--barcode-border))] bg-[rgb(var(--barcode-input))] pl-3.5 pr-2 focus-within:border-brand-primary focus-within:shadow-[0_0_0_4px_rgb(var(--color-brand-primary)/0.16)]">
+      <div className="flex h-12 items-center gap-2.5 rounded-control border border-[rgb(var(--barcode-border))] bg-[rgb(var(--barcode-input))] pl-3.5 pr-2 focus-within:border-brand-primary focus-within:shadow-focus-ring">
         <svg
           aria-hidden="true"
           width="18"
@@ -169,7 +169,7 @@ const BarcodeEntry: React.FC<IBarcodeEntry> = ({ model, error }) => {
             model.validationError ? `${model.titleId}-error` : undefined
           }
           placeholder="Type barcode number"
-          className="h-full min-w-0 flex-1 bg-transparent text-base tracking-[0.06em] outline-none placeholder:text-sm placeholder:tracking-normal placeholder:text-ink-on-dark-soft disabled:opacity-50"
+          className="h-full min-w-0 flex-1 bg-transparent text-base tracking-barcode placeholder:text-sm placeholder:tracking-normal placeholder:text-ink-on-dark-soft disabled:opacity-50"
         />
         <button
           type="submit"

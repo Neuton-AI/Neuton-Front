@@ -6,7 +6,7 @@ import { useInviteTeammateSheet, type InviteTeammateSheetProps } from "./InviteT
 import { TeamAccountIdentity } from "./TeamAccountIdentity";
 
 const eligibilityLabels = { member: "Already on team", pending: "Invite pending" };
-const accountRow = "flex min-h-[59px] w-full items-center justify-between gap-2 px-3 py-2 text-left";
+const accountRow = "flex min-h-14.75 w-full items-center justify-between gap-2 px-3 py-2 text-left";
 const roleLabels = { member: "Member", admin: "Admin" };
 
 export function InviteTeammateSheet(props: InviteTeammateSheetProps) {
@@ -25,7 +25,7 @@ function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
     <Sheet open label="Invite teammate" onClose={close}>
       <div className="min-h-0 overflow-y-auto px-4">
         <header className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-[30px] font-semibold leading-9 text-ink">Invite teammate</h2>
+          <h2 className="font-display text-30 font-semibold leading-9 text-ink">Invite teammate</h2>
           <button
             ref={closeRef}
             type="button"
@@ -82,7 +82,7 @@ function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
                 value={input}
                 maxLength={320}
                 onChange={(event) => changeInput(event.currentTarget.value)}
-                className="min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-muted"
+                className="min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-muted"
               />
             </label>
             {searchFailed && (
@@ -106,7 +106,7 @@ function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
                     ) : (
                       <div className={accountRow}>
                         <TeamAccountIdentity account={candidate} />
-                        <span className="max-w-[40%] shrink-0 rounded-pill bg-surface-soft px-2 py-1 text-center text-[11px] font-medium text-ink-muted">
+                        <span className="max-w-[40%] shrink-0 rounded-pill bg-surface-soft px-2 py-1 text-center text-11 font-medium text-ink-muted">
                           {eligibilityLabels[candidate.eligibility]}
                         </span>
                       </div>
@@ -117,7 +117,7 @@ function ScopedInviteTeammateSheet(props: InviteTeammateSheetProps) {
             )}
             {results && (results.pageCount > 1 || page > 1) && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p role="status" className="text-[13px] text-ink-muted">
+                <p role="status" className="text-13 text-ink-muted">
                   {results.pageCount > 0 ? `Page ${results.page} of ${results.pageCount}` : "Page unavailable"}
                 </p>
                 <div className="flex flex-wrap gap-2">

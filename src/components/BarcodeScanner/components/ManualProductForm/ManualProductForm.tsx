@@ -10,9 +10,9 @@ import {
 export type { ProductDetails };
 
 const fieldClass =
-  "h-11 min-w-0 rounded-lg border border-hairline bg-transparent px-3.5 text-base text-ink outline-none focus:border-brand-primary";
+  "h-11 min-w-0 rounded-lg border border-hairline bg-transparent px-3.5 text-base text-ink focus:border-brand-primary";
 const labelClass =
-  "flex min-w-0 flex-col gap-1.5 text-xs font-medium tracking-[0.12em] text-ink-muted";
+  "flex min-w-0 flex-col gap-1.5 text-xs font-medium tracking-caps text-ink-muted";
 
 interface IManualProductForm {
   onSave: (details: ProductDetails) => void;
@@ -33,11 +33,11 @@ export const ManualProductForm: React.FC<IManualProductForm> = ({
   return (
     <form
       onSubmit={form.submit}
-      className="flex w-full max-w-[390px] flex-1 flex-col"
+      className="flex w-full max-w-stage flex-1 flex-col"
     >
       <fieldset
         disabled={busy}
-        className="flex min-w-0 flex-1 flex-col gap-[22px] px-4 pt-1"
+        className="flex min-w-0 flex-1 flex-col gap-5.5 px-4 pt-1"
       >
         {ingredient ? (
           <div className="flex items-center gap-2.5 rounded-xl bg-surface-card px-3.5 py-2.5">
@@ -48,10 +48,10 @@ export const ManualProductForm: React.FC<IManualProductForm> = ({
               <IconProductLink />
             </span>
             <div>
-              <p className="text-xs font-medium tracking-[0.12em] text-ink-muted">
+              <p className="text-xs font-medium tracking-caps text-ink-muted">
                 LINKING TO INGREDIENT
               </p>
-              <p className="text-[15px] font-medium leading-5">
+              <p className="text-15 font-medium leading-5">
                 {ingredient.rawMaterialName} · {ingredient.quantity}{" "}
                 {ingredient.rawSrcUnit} in this recipe
               </p>
@@ -72,7 +72,7 @@ export const ManualProductForm: React.FC<IManualProductForm> = ({
           />
         </label>
         <ManualPriceRow form={form} />
-        <p className="-mt-3 text-[13px] leading-[18px] text-ink-muted">
+        <p className="-mt-3 text-13 leading-18 text-ink-muted">
           What one pack contains, e.g. 250 g or 12 pcs.
         </p>
         <ManualUsage form={form} />
@@ -119,7 +119,7 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
             value={form.price}
             onChange={(event) => form.setPrice(event.target.value)}
             placeholder="4.50"
-            className="h-full w-0 min-w-0 flex-1 bg-transparent text-base tracking-normal text-ink outline-none"
+            className="h-full w-0 min-w-0 flex-1 bg-transparent text-base tracking-normal text-ink"
           />
         </div>
       </label>
@@ -138,7 +138,7 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
             value={form.size}
             onChange={(event) => form.setSize(event.target.value)}
             placeholder="250"
-            className="h-full w-0 min-w-0 flex-1 bg-transparent pl-3.5 text-base tracking-normal text-ink outline-none"
+            className="h-full w-0 min-w-0 flex-1 bg-transparent pl-3.5 text-base tracking-normal text-ink"
           />
           <button
             type="button"
@@ -146,7 +146,7 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
             aria-expanded={form.open}
             aria-controls="manual-package-units"
             onClick={() => form.setOpen(!form.open)}
-            className={`flex h-[34px] shrink-0 items-center gap-2 rounded-md border bg-surface-soft pl-3 pr-2.5 text-[15px] font-medium tracking-normal text-ink ${form.open ? "border-brand-primary" : "border-hairline"}`}
+            className={`flex h-8.5 shrink-0 items-center gap-2 rounded-md border bg-surface-soft pl-3 pr-2.5 text-15 font-medium tracking-normal text-ink ${form.open ? "border-brand-primary" : "border-hairline"}`}
           >
             {form.unit}
             <svg
@@ -172,7 +172,7 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
             id="manual-package-units"
             role="group"
             aria-label="Package units"
-            className="absolute right-0 top-[72px] z-10 w-[172px] rounded-[10px] border border-hairline bg-surface-canvas p-[5px] shadow-lg"
+            className="absolute right-0 top-18 z-10 w-43 rounded-control border border-hairline bg-surface-canvas p-1.25 shadow-lg"
           >
             {packageUnits.map(([value, label]) => (
               <button
@@ -182,7 +182,7 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
                 onClick={() => form.changePackageUnit(value)}
                 className={`flex h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left tracking-normal ${form.unit === value ? "bg-surface-card text-brand-primary-active" : "text-ink"}`}
               >
-                <span className="w-[30px] shrink-0 text-[15px]">{value}</span>
+                <span className="w-7.5 shrink-0 text-15">{value}</span>
                 <span className="flex-1 text-sm">{label}</span>
                 {form.unit === value ? <span aria-hidden="true">✓</span> : null}
               </button>
@@ -222,7 +222,7 @@ const ManualUsage: React.FC<IManualUsage> = ({ form }) => {
           aria-label="Recipe amount unit"
           value={form.usageUnit}
           onChange={(event) => form.changeUsageUnit(event.target.value)}
-          className={`${fieldClass} w-[132px] shrink-0 tracking-normal`}
+          className={`${fieldClass} w-33 shrink-0 tracking-normal`}
         >
           {form.usageUnits.map(({ unit, label }) => (
             <option key={unit} value={unit}>
@@ -233,7 +233,7 @@ const ManualUsage: React.FC<IManualUsage> = ({ form }) => {
       </div>
       <p
         id="manual-recipe-amount-help"
-        className="text-[13px] font-normal leading-[18px] tracking-normal"
+        className="text-13 font-normal leading-18 tracking-normal"
       >
         How much this recipe uses, separate from the package size.
       </p>

@@ -75,6 +75,14 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* One visible focus ring for every keyboard-reachable control. Components
+     must not opt out with `outline-none`; programmatically focused headings
+     are the only documented exception. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-brand-primary-active));
+    outline-offset: 2px;
+  }
+
   /* Removes the 300ms delay some mobile browsers add to taps. */
   button,
   a,

@@ -201,12 +201,10 @@ describe("CatalogPage receipts tab", () => {
       name: /Merchant processing/,
     });
 
-    await user.tab();
-    expect(screen.getByRole("tab", { name: "Recipes" })).toHaveFocus();
+    // Roving tabindex: only the selected tab sits in the tab order, so one Tab
+    // lands on Receipts and the next moves past the tab list to the row.
     await user.tab();
     expect(screen.getByRole("tab", { name: "Receipts" })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("tab", { name: "Inventory" })).toHaveFocus();
     await user.tab();
     expect(row).toHaveFocus();
 
@@ -217,6 +215,29 @@ describe("CatalogPage receipts tab", () => {
         "/catalog/receipts/rc-processing",
       ),
     );
+  });
+
+  it("moves between catalog tabs with the arrow, Home and End keys", async () => {
+    const user = userEvent.setup();
+    renderCatalog([makeReceipt("processing")]);
+
+    const receipts = await screen.findByRole("tab", { name: "Receipts" });
+    receipts.focus();
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Inventory" })).toHaveFocus();
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Recipes" })).toHaveFocus();
+
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: "Inventory" })).toHaveFocus();
+
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("tab", { name: "Recipes" })).toHaveFocus();
+
+    await user.keyboard("{End}");
+    expect(screen.getByRole("tab", { name: "Inventory" })).toHaveFocus();
   });
 
   it("keeps the failure reason on the row while making it a link", async () => {

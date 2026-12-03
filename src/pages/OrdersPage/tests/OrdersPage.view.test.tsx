@@ -25,7 +25,7 @@ it("renders module errors and forwards retry and status-selection actions", asyn
   expect(screen.queryByRole("heading", { name: "No orders yet" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(model.handleRetry).toHaveBeenCalledOnce();
-  await user.click(screen.getByRole("tab", { name: "Delivered" }));
+  await user.click(screen.getByRole("button", { name: "Delivered" }));
   expect(model.setStatusFilter).toHaveBeenCalledWith("delivered");
 });
 

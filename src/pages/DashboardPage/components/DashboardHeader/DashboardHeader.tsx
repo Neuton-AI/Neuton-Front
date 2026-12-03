@@ -20,21 +20,21 @@ export const DashboardHeader: React.FC<IDashboardHeader> = ({
 }) => {
   return (
     <header className="page-header screen-header -mx-4 flex flex-col gap-0.5 px-4">
-      <p className="text-[12px] font-medium uppercase leading-[17px] tracking-[1.5px] text-brand-primary">
+      <p className="text-eyebrow font-medium uppercase text-brand-primary">
         {dateLabel}
       </p>
       <div className="flex items-center justify-between">
-        <h1 className="font-['Cormorant_Garamond',serif] text-[36px] leading-[43.6px] tracking-[-0.5px] text-ink">
+        <h1 className="font-display text-title text-ink">
           Dashboard
         </h1>
         {memberships.length > 1 && activeShopId ? (
-          <label className="flex items-center gap-1.5 rounded-full border border-hairline bg-surface-canvas py-1.5 pl-3 pr-2 text-[13px] font-medium text-ink">
+          <label className="flex items-center gap-1.5 rounded-full border border-hairline bg-surface-canvas py-1.5 pl-3 pr-2 text-13 font-medium text-ink">
             <IconStore className="h-4 w-4 text-ink-on-dark-soft" />
             <span className="sr-only">Active shop</span>
             <select
               value={activeShopId}
               onChange={(event) => setActiveShopId(event.target.value)}
-              className="max-w-[7rem] bg-transparent font-medium text-ink outline-none"
+              className="max-w-28 bg-transparent font-medium text-ink"
             >
               {memberships.map((row) => (
                 <option key={row.shopId} value={row.shopId}>

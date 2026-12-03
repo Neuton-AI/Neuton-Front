@@ -29,7 +29,6 @@
   background: transparent;
   font-size: 14px;
   line-height: 20px;
-  outline: none;
 }
 .search input::placeholder { color: rgb(var(--color-ink-muted)); }
 .count, .status {

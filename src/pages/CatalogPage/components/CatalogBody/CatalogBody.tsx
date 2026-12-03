@@ -14,6 +14,9 @@ export const CatalogBody: React.FC<ICatalogBody> = ({ model }) => {
   const { tab, errors, loadingTab, showInventoryGrid } = model;
   return (
     <div
+      role="tabpanel"
+      id="catalog-panel"
+      aria-labelledby={`catalog-tab-${tab}`}
       className={
         showInventoryGrid
           ? "mt-4 grid grid-cols-2 gap-x-5 gap-y-3 px-4"

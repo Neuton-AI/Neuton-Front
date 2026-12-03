@@ -19,7 +19,7 @@ type ButtonRadius = "pill" | "input" | "card";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-brand-primary text-ink-on-primary shadow-[0_6px_18px_rgba(204,120,92,0.28)]",
+    "bg-brand-primary text-ink-on-primary shadow-brand",
   secondary: "bg-surface-dark text-ink-on-dark",
   ghost: "bg-surface-cream-strong text-ink",
   danger: "border border-semantic-error/40 bg-semantic-error/10 text-ink",
@@ -30,7 +30,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 const BUTTON_SIZES: Record<ButtonSize, string> = {
   sm: "h-9 px-3 text-label",
   md: "h-11 px-4 text-body",
-  lg: "h-[52px] px-5 text-body",
+  lg: "h-13 px-5 text-body",
 };
 
 /** Form-heavy screens in the design use an 8px radius; primary CTAs stay pill. */
@@ -108,7 +108,7 @@ export const ButtonLink: React.FC<IButtonLink> = ({
 /* -------------------------------------------------------------------------- */
 
 const CONTROL =
-  "w-full rounded-input border border-hairline bg-surface-canvas px-3 text-body text-ink placeholder:text-ink-muted-soft transition-colors duration-200 focus:border-brand-primary focus:outline-none disabled:opacity-50";
+  "w-full rounded-input border border-hairline bg-surface-canvas px-3 text-body text-ink placeholder:text-ink-muted-soft transition-colors duration-200 focus:border-brand-primary disabled:opacity-50";
 
 interface IField {
   label: string;
