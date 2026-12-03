@@ -76,8 +76,8 @@
   }
 
   /* One visible focus ring for every keyboard-reachable control. Components
-     must not opt out with `outline-none`; programmatically focused headings
-     are the only documented exception. */
+     must not opt out with `outline-none`; programmatically focused containers
+     and headings are the only documented exception. */
   :focus-visible {
     outline: 2px solid rgb(var(--color-brand-primary-active));
     outline-offset: 2px;

@@ -33,7 +33,10 @@ export const Sheet: React.FC<ISheet> = ({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in ${fillHeight ? "h-[calc(100dvh-56px)] rounded-t-2xl" : "max-h-[88dvh] rounded-t-sheet"}`}
+        tabIndex={-1}
+        // The dialog is a programmatic focus target, not a control; the next
+        // Tab lands on a real control and shows the global focus ring there.
+        className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in focus:outline-none ${fillHeight ? "h-[calc(100dvh-56px)] rounded-t-2xl" : "max-h-[88dvh] rounded-t-sheet"}`}
       >
         <div
           data-sheet-drag-handle
