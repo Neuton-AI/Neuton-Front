@@ -47,7 +47,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
   if (!open) return null;
   const standard = variant === "standard";
   const surfaceClass = standard ? "bg-surface-canvas" : "bg-white";
-  const titleClass = standard ? "font-display text-[28px] font-semibold" : "text-[20px] font-bold";
+  const titleClass = standard ? "font-display text-28 font-semibold" : "text-20 font-bold";
   let confirmClass = "bg-semantic-error text-white hover:bg-semantic-danger-hover";
   if (standard) confirmClass = "bg-brand-primary text-ink hover:bg-brand-primary/90";
   if (confirmTone === "danger") confirmClass = "bg-semantic-danger text-white hover:bg-semantic-danger-hover";
@@ -59,7 +59,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
         aria-hidden={standard ? true : undefined}
         tabIndex={standard ? -1 : undefined}
         onClick={onCancel}
-        className="absolute inset-0 bg-surface-dark/45 animate-[fade-in_200ms_ease-out]"
+        className="absolute inset-0 bg-surface-dark/45 animate-fade-in"
       />
       <div
         ref={dialogRef}
@@ -68,16 +68,16 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
         aria-busy={pending}
-        className={`relative flex max-h-[calc(100dvh-48px)] w-full max-w-[400px] flex-col gap-4 rounded-[16px] border border-hairline p-6 shadow-[0_20px_50px_rgba(20,20,19,0.18)] motion-safe:animate-[sheet-in_220ms_cubic-bezier(0.32,0.72,0,1)] ${surfaceClass}`}
+        className={`relative flex max-h-[calc(100dvh-48px)] w-full max-w-dialog flex-col gap-4 rounded-dialog border border-hairline p-6 shadow-dialog motion-safe:animate-sheet-in-fast ${surfaceClass}`}
       >
         {!standard && (
           <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-semantic-warning-soft text-ink">
-            <IconWarning className="h-[22px] w-[22px]" />
+            <IconWarning className="h-5.5 w-5.5" />
           </span>
         )}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 id="confirm-dialog-title" className={`leading-[1.2] text-ink ${titleClass}`}>{title}</h2>
+            <h2 id="confirm-dialog-title" className={`leading-1.2 text-ink ${titleClass}`}>{title}</h2>
             {standard && (
               <button type="button" aria-label="Close confirmation" onClick={onCancel} disabled={pending}
                 className="pressable flex size-9 shrink-0 items-center justify-center rounded-pill bg-surface-card text-ink">
@@ -87,7 +87,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
           </div>
           <p
             id="confirm-dialog-description"
-            className="text-[14px] leading-[1.5] text-ink-muted"
+            className="text-14 leading-1.5 text-ink-muted"
           >
             {description}
           </p>
@@ -99,7 +99,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
             type="button"
             onClick={onCancel}
             disabled={pending}
-            className="pressable inline-flex h-11 flex-1 items-center justify-center rounded-[10px] border border-hairline bg-transparent text-[14px] font-semibold text-ink transition-colors hover:bg-surface-soft"
+            className="pressable inline-flex h-11 flex-1 items-center justify-center rounded-control border border-hairline bg-transparent text-14 font-semibold text-ink transition-colors hover:bg-surface-soft"
           >
             {cancelLabel}
           </button>
@@ -107,7 +107,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
             type="button"
             onClick={onConfirm}
             disabled={pending || confirmDisabled}
-            className={`pressable inline-flex h-11 flex-1 items-center justify-center rounded-[10px] px-1 text-[14px] font-semibold transition-colors disabled:opacity-50 ${confirmClass}`}
+            className={`pressable inline-flex h-11 flex-1 items-center justify-center rounded-control px-1 text-14 font-semibold transition-colors disabled:opacity-50 ${confirmClass}`}
           >
             {confirmLabel}
           </button>

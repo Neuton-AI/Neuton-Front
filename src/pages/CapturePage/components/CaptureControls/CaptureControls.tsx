@@ -71,7 +71,7 @@ const CapturedControls: React.FC<ICapturedControls> = ({
         disabled={locked}
         onClick={retake}
       >
-        <IconClose className="h-[22px] w-[22px]" />
+        <IconClose className="h-5.5 w-5.5" />
       </CaptureAction>
       <CaptureAction
         label="Add"

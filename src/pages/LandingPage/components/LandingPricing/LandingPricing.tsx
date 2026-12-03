@@ -11,10 +11,10 @@ export const LandingPricing: React.FC = () => {
       className="flex flex-col gap-7 bg-surface-soft px-6 py-14"
     >
       <div className="flex flex-col gap-3">
-        <span className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-brand-primary-active">
+        <span className="font-sans text-12 font-medium uppercase tracking-caps text-brand-primary-active">
           Pricing
         </span>
-        <h2 className="font-display text-[38px] leading-[40px] tracking-[-0.02em] text-ink">
+        <h2 className="font-display text-38 leading-40 tracking-display-sm text-ink">
           Start free. Upgrade when you need more.
         </h2>
       </div>
@@ -25,38 +25,38 @@ export const LandingPricing: React.FC = () => {
           return (
           <article
             key={tier.name}
-            className={`flex flex-col gap-2.5 rounded-[12px] px-6 py-[22px] ${popular ? "bg-surface-dark text-surface-canvas" : "border border-hairline bg-surface-canvas"}`}
+            className={`flex flex-col gap-2.5 rounded-card px-6 py-5.5 ${popular ? "bg-surface-dark text-surface-canvas" : "border border-hairline bg-surface-canvas"}`}
           >
             <div
               className={`flex ${popular ? "items-center" : "items-baseline"} justify-between`}
             >
               <div className="flex items-center gap-2.5">
                 <span
-                  className={`font-sans text-[18px] font-medium leading-[24px] ${popular ? "text-ink-on-dark" : "text-ink"}`}
+                  className={`font-sans text-18 font-medium leading-24 ${popular ? "text-ink-on-dark" : "text-ink"}`}
                 >
                   {tier.name}
                 </span>
                 {popular ? (
-                  <span className="rounded-full bg-brand-primary px-2.5 py-[3px] font-sans text-[11px] font-medium tracking-[0.08em] text-white">
+                  <span className="rounded-full bg-brand-primary px-2.5 py-0.75 font-sans text-11 font-medium tracking-caps-sm text-white">
                     MOST POPULAR
                   </span>
                 ) : null}
               </div>
               <div className="flex items-baseline gap-1.5">
                 <span
-                  className={`font-display text-[36px] leading-[36px] ${popular ? "text-ink-on-dark" : "text-ink"}`}
+                  className={`font-display text-36 leading-36 ${popular ? "text-ink-on-dark" : "text-ink"}`}
                 >
                   {tier.price}
                 </span>
                 <span
-                  className={`font-sans text-[13px] leading-[18px] ${popular ? "text-ink-on-dark-soft" : "text-ink-muted"}`}
+                  className={`font-sans text-13 leading-18 ${popular ? "text-ink-on-dark-soft" : "text-ink-muted"}`}
                 >
                   {tier.period}
                 </span>
               </div>
             </div>
             <p
-              className={`font-sans text-[14px] leading-[21px] ${popular ? "text-ink-on-dark-muted" : "text-ink-body"}`}
+              className={`font-sans text-14 leading-21 ${popular ? "text-ink-on-dark-muted" : "text-ink-body"}`}
             >
               {tier.description}
             </p>
@@ -64,7 +64,7 @@ export const LandingPricing: React.FC = () => {
           );
         })}
       </div>
-      <div className="flex flex-col gap-3 font-sans text-[14px] leading-[21px] text-ink-body">
+      <div className="flex flex-col gap-3 font-sans text-14 leading-21 text-ink-body">
         <ul className="flex flex-col gap-2" aria-label="Tax treatment">
           <li>{billingTerms.exclusive}</li>
           <li>{billingTerms.inclusive}</li>
@@ -82,16 +82,16 @@ export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => 
   return (
     <footer className="flex flex-col gap-6 bg-surface-dark px-6 py-10">
       <div className="flex items-center gap-2.5">
-        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[8px] bg-brand-primary">
-          <span className="font-display text-[20px] font-medium leading-none text-white">
+        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-input bg-brand-primary">
+          <span className="font-display text-20 font-medium leading-none text-white">
             N
           </span>
         </div>
-        <span className="font-display text-[28px] leading-none text-ink-on-dark">
+        <span className="font-display text-28 leading-none text-ink-on-dark">
           Neuton
         </span>
       </div>
-      <nav className="flex w-[240px] flex-wrap gap-x-7 gap-y-3 font-sans text-[14px] leading-[20px] text-ink-on-dark-muted">
+      <nav className="flex w-60 flex-wrap gap-x-7 gap-y-3 font-sans text-14 leading-20 text-ink-on-dark-muted">
         <a href="#features" className="transition-colors hover:text-white">
           Features
         </a>
@@ -114,8 +114,8 @@ export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => 
           Terms
         </a>
       </nav>
-      <div className="h-[1px] w-full bg-surface-dark-elevated" />
-      <p className="font-sans text-[13px] leading-[18px] text-ink-on-dark-soft">
+      <div className="h-px w-full bg-surface-dark-elevated" />
+      <p className="font-sans text-13 leading-18 text-ink-on-dark-soft">
         © 2026 Neuton. All rights reserved.
       </p>
     </footer>

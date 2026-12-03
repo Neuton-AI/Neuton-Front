@@ -4,8 +4,8 @@ import { VerificationStatusIcon } from "@/components/VerificationStatus/Verifica
 import type { OrderDetailPageModel } from "../../OrderDetailPage.module";
 
 const actionClassName =
-  "inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-card px-1 text-body font-semibold min-[360px]:gap-2";
-const iconClassName = "h-[18px] w-[18px] shrink-0";
+  "inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-card px-1 text-body font-semibold xs:gap-2";
+const iconClassName = "h-4.5 w-4.5 shrink-0";
 
 export function OrderActions({ model }: { model: OrderDetailPageModel }) {
   const status = model.order?.status;

@@ -16,9 +16,9 @@ export const NotFoundPage: React.FC = () => {
           <IconSearch className="h-7 w-7" />
         </span>
 
-        <p className="font-display text-[56px] leading-none text-ink">404</p>
+        <p className="font-display text-56 leading-none text-ink">404</p>
 
-        <h1 className="font-display text-[26px] leading-tight text-ink">
+        <h1 className="font-display text-26 leading-tight text-ink">
           Page not found
         </h1>
 

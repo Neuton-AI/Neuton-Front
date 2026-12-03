@@ -14,19 +14,19 @@ export const LandingNav: React.FC<ILandingNav> = ({ menuOpen, onToggle }) => {
         className="flex items-center gap-2.5"
         aria-label="Neuton home"
       >
-        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[8px] bg-brand-primary">
-          <span className="font-display text-[20px] font-medium leading-none text-white">
+        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-input bg-brand-primary">
+          <span className="font-display text-20 font-medium leading-none text-white">
             N
           </span>
         </div>
-        <span className="font-display text-[28px] leading-none tracking-[-0.3px] text-ink">
+        <span className="font-display text-28 leading-none tracking-heading-xs text-ink">
           Neuton
         </span>
       </Link>
       <div className="flex items-center gap-3">
         <Link
           to="/signup"
-          className="flex h-9 items-center justify-center rounded-[8px] bg-brand-primary px-4 font-sans text-[14px] font-medium text-white transition hover:bg-brand-primary-active active:scale-[0.98]"
+          className="flex h-9 items-center justify-center rounded-input bg-brand-primary px-4 font-sans text-14 font-medium text-white transition hover:bg-brand-primary-active active:scale-[0.98]"
         >
           Start free
         </Link>
@@ -35,7 +35,7 @@ export const LandingNav: React.FC<ILandingNav> = ({ menuOpen, onToggle }) => {
           aria-label="Toggle navigation menu"
           aria-expanded={menuOpen}
           onClick={onToggle}
-          className="flex h-9 w-9 items-center justify-center rounded-[8px] text-ink hover:bg-surface-soft active:scale-[0.96]"
+          className="flex h-9 w-9 items-center justify-center rounded-input text-ink hover:bg-surface-soft active:scale-[0.96]"
         >
           {menuOpen ? (
             <svg
@@ -76,7 +76,7 @@ interface ILandingMenu {
 export const LandingMenu: React.FC<ILandingMenu> = ({ onNavigate, returnTo }) => {
   return (
     <div className="animate-in fade-in border-b border-hairline bg-surface-canvas px-6 py-4">
-      <nav className="flex flex-col gap-3 font-sans text-[15px]">
+      <nav className="flex flex-col gap-3 font-sans text-15">
         <a
           href="#how-it-works"
           onClick={onNavigate}
@@ -98,7 +98,7 @@ export const LandingMenu: React.FC<ILandingMenu> = ({ onNavigate, returnTo }) =>
         >
           Pricing
         </a>
-        <div className="my-1 h-[1px] bg-hairline" />
+        <div className="my-1 h-px bg-hairline" />
         <Link
           to="/signin"
           state={{ from: returnTo }}
@@ -110,7 +110,7 @@ export const LandingMenu: React.FC<ILandingMenu> = ({ onNavigate, returnTo }) =>
         <Link
           to="/signup"
           onClick={onNavigate}
-          className="flex h-11 items-center justify-center rounded-[8px] bg-brand-primary font-medium text-white transition hover:bg-brand-primary-active"
+          className="flex h-11 items-center justify-center rounded-input bg-brand-primary font-medium text-white transition hover:bg-brand-primary-active"
         >
           Create free account
         </Link>

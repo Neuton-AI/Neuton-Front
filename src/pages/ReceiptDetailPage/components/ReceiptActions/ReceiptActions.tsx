@@ -23,7 +23,7 @@ export const ReceiptActions: React.FC<IReceiptActions> = ({ model }) => {
         onClick={() => void model.verify()}
         className="pressable inline-flex h-12 items-center justify-center gap-2 rounded-card bg-brand-teal text-body font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-45"
       >
-        <ReceiptStatusIcon verified className="h-[18px] w-[18px] shrink-0" />
+        <ReceiptStatusIcon verified className="h-4.5 w-4.5 shrink-0" />
         {model.verifyPending ? "Verifying…" : "Verify Receipt"}
       </button>
     </div>

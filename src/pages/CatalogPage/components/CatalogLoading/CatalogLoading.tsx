@@ -21,9 +21,9 @@ export const CatalogLoading: React.FC<ICatalogLoading> = ({ tab }) => {
             className="flex aspect-square flex-col gap-2 rounded-card bg-surface-card p-3"
           >
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-input bg-surface-canvas" />
-            <div className="h-[18px] shrink-0" />
-            <Pulse className="h-3 w-[80px] max-w-full rounded-[6px]" />
-            <Pulse className="h-7 w-[60px] max-w-full rounded-[6px]" />
+            <div className="h-4.5 shrink-0" />
+            <Pulse className="h-3 w-20 max-w-full rounded-chip" />
+            <Pulse className="h-7 w-15 max-w-full rounded-chip" />
           </div>
         ))}
       </div>
@@ -40,8 +40,8 @@ export const CatalogLoading: React.FC<ICatalogLoading> = ({ tab }) => {
             <Pulse
               className={
                 tab === "recipes"
-                  ? "h-14 w-[200px] max-w-[50%] rounded-card"
-                  : "h-6 w-[180px] max-w-[50%] rounded-card"
+                  ? "h-14 w-50 max-w-[50%] rounded-card"
+                  : "h-6 w-45 max-w-[50%] rounded-card"
               }
             />
             <Pulse
@@ -56,15 +56,15 @@ export const CatalogLoading: React.FC<ICatalogLoading> = ({ tab }) => {
             <Pulse
               className={
                 tab === "recipes"
-                  ? "h-3 w-[120px] max-w-[40%] rounded-[6px]"
-                  : "h-3 w-[100px] max-w-[40%] rounded-[6px]"
+                  ? "h-3 w-30 max-w-[40%] rounded-chip"
+                  : "h-3 w-25 max-w-[40%] rounded-chip"
               }
             />
             <Pulse
               className={
                 tab === "recipes"
-                  ? "h-3 w-[80px] max-w-[30%] rounded-[6px]"
-                  : "h-[18px] w-14 shrink-0 rounded-[6px]"
+                  ? "h-3 w-20 max-w-[30%] rounded-chip"
+                  : "h-4.5 w-14 shrink-0 rounded-chip"
               }
             />
           </div>

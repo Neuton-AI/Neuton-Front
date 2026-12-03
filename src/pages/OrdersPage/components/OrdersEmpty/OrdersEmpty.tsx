@@ -26,7 +26,7 @@ export const OrdersEmpty: React.FC<{ status: StatusFilter }> = ({ status }) => {
       <h2 className="font-display text-card-value tracking-normal text-ink">
         {isUnfiltered ? "No orders yet" : `No ${statusName} orders`}
       </h2>
-      <p className="max-w-[270px] text-sm leading-[18px] text-ink-muted">
+      <p className="max-w-card text-sm leading-18 text-ink-muted">
         {isUnfiltered
           ? "Log your first sale to start tracking revenue, delivery fees and profit per order."
           : "Try a different status to see more orders."}

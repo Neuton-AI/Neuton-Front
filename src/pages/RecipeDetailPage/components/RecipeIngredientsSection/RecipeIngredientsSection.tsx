@@ -39,7 +39,7 @@ export const RecipeIngredientsSection: React.FC<IRecipeIngredientsSection> = ({
       <div className="flex items-center justify-between gap-3 pb-0.5">
         <h2
           id="recipe-ingredients"
-          className="text-[18px] font-medium leading-[25px] text-ink"
+          className="text-18 font-medium leading-25 text-ink"
         >
           Ingredients
         </h2>

@@ -49,7 +49,7 @@ function OrderEditor({ snapshot }: { snapshot?: OrderEditSnapshot }) {
     <div ref={contentRef} className={`shell ${styles.page}`}>
       <header className={styles.header}>
         <button ref={closeRef} type='button' aria-label={edit ? 'Close edit order' : 'Close new order'} onClick={close}
-          disabled={model.createOrderPending}><IconClose className='h-[18px] w-[18px]' /></button>
+          disabled={model.createOrderPending}><IconClose className='h-4.5 w-4.5' /></button>
         <h1>{edit ? 'Edit order' : 'New order'}</h1>
       </header>
       <form onSubmit={model.submit} className={styles.form}>

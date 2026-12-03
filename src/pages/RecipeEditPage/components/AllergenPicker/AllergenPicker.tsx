@@ -21,7 +21,7 @@ export const AllergenPicker: React.FC<IAllergenPicker> = ({
       aria-labelledby="edit-allergens"
     >
       <div className="flex items-baseline justify-between">
-        <h2 id="edit-allergens" className="text-[18px] font-medium leading-6">
+        <h2 id="edit-allergens" className="text-18 font-medium leading-6">
           Allergens
         </h2>
         {picker.allergens.length > 0 ? (
@@ -37,7 +37,7 @@ export const AllergenPicker: React.FC<IAllergenPicker> = ({
             key={allergen}
             aria-pressed={selected.includes(allergen)}
             onClick={() => onToggle(allergen)}
-            className={`flex h-[34px] items-center gap-1.5 rounded-pill pl-2.5 pr-3.5 text-sm font-medium leading-[18px] ${selected.includes(allergen) ? "bg-surface-dark text-ink-on-dark" : "bg-surface-card text-ink-body"}`}
+            className={`flex h-8.5 items-center gap-1.5 rounded-pill pl-2.5 pr-3.5 text-sm font-medium leading-18 ${selected.includes(allergen) ? "bg-surface-dark text-ink-on-dark" : "bg-surface-card text-ink-body"}`}
           >
             {selected.includes(allergen) ? (
               <svg
@@ -65,7 +65,7 @@ export const AllergenPicker: React.FC<IAllergenPicker> = ({
           aria-haspopup="dialog"
           aria-expanded={picker.open}
           onClick={picker.show}
-          className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-pill bg-surface-card ${picker.open ? "border border-brand-primary text-brand-primary-active" : "text-ink-body"}`}
+          className={`flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-pill bg-surface-card ${picker.open ? "border border-brand-primary text-brand-primary-active" : "text-ink-body"}`}
         >
           <IconPlus className="h-4 w-4" />
         </button>

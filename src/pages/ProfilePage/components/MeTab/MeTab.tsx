@@ -34,9 +34,9 @@ export const MeTab: React.FC<IMeTab> = ({
 
       <Link
         to="/profile/invites"
-        className="pressable flex min-h-[66px] items-center gap-3 rounded-card border border-hairline bg-surface-card px-3 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
+        className="pressable flex min-h-16.5 items-center gap-3 rounded-card border border-hairline bg-surface-card px-3 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
       >
-        <span className="grid size-[38px] shrink-0 place-items-center rounded-input bg-surface-cream-strong text-brand-primary-active">
+        <span className="grid size-9.5 shrink-0 place-items-center rounded-input bg-surface-cream-strong text-brand-primary-active">
           <IconEnvelope className="size-5" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -48,7 +48,7 @@ export const MeTab: React.FC<IMeTab> = ({
           )}
         </span>
         {unreadInvites > 0 && <span className="size-2 shrink-0 rounded-full bg-semantic-error" aria-hidden="true" />}
-        <IconChevronRight className="size-[17px] shrink-0 text-ink-muted" />
+        <IconChevronRight className="size-4.25 shrink-0 text-ink-muted" />
       </Link>
 
       <section>
@@ -77,7 +77,7 @@ export const MeTab: React.FC<IMeTab> = ({
                     }`}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-[20px] leading-tight">
+                    <span className="block truncate font-display text-20 leading-tight">
                       {shops.name}
                     </span>
                     <span

@@ -24,7 +24,7 @@ interface IStockLine {
 }
 
 const StockLine: React.FC<IStockLine> = ({ line, select, setQuantity }) => (
-  <li className="grid min-h-12 grid-cols-[1fr_70px] items-center gap-2 py-1.5">
+  <li className="grid min-h-12 grid-cols-cancel-option items-center gap-2 py-1.5">
     <label className="flex min-w-0 items-center gap-2 break-words">
       <input type="checkbox" className="size-4 shrink-0 accent-brand-teal" aria-label={`Add ${line.name}`}
         checked={line.entered !== undefined} disabled={line.maximum < 1}
@@ -49,7 +49,7 @@ export const CancelOrderDialog: React.FC<ICancelOrderDialog> = ({ order, currenc
       <fieldset disabled={pending || loading} className="min-w-0">
         <legend className="mb-2 text-label font-semibold text-ink">Was anything made for this order?</legend>
         <div className="grid grid-cols-2 gap-2">
-          {[true, false].map(answer => <label key={String(answer)} className="pressable flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-hairline px-3 text-label font-medium has-[:checked]:bg-brand-teal">
+          {[true, false].map(answer => <label key={String(answer)} className="pressable flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-hairline px-3 text-label font-medium has-[:checked]:bg-brand-teal">
             <input className="size-4 shrink-0 accent-brand-teal-strong" type="radio" name="made-items"
               checked={model.madeItems === answer} onChange={() => model.choose(answer)} />
             {answer ? 'Yes' : 'No'}
@@ -63,7 +63,7 @@ export const CancelOrderDialog: React.FC<ICancelOrderDialog> = ({ order, currenc
           select={model.selectLine} setQuantity={model.setQuantity} />)}</ul>
         {model.invalid && <InlineNotice tone="error">Enter a whole number within the quantity ordered.</InlineNotice>}
       </fieldset>}
-      {model.madeItems !== null && model.hasPaymentData && <div className="space-y-1 rounded-[10px] bg-surface-card px-3 py-2 text-label">
+      {model.madeItems !== null && model.hasPaymentData && <div className="space-y-1 rounded-control bg-surface-card px-3 py-2 text-label">
         {model.permanent ? <><strong>This order will be permanently deleted.</strong><p>No payment is recorded. The order number stays retired.</p></> : <>
           {model.refund && <strong>Refund due · {model.refund}</strong>}
           <p>The order stays in history as Canceled.</p>

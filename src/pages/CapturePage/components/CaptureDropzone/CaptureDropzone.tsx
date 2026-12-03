@@ -29,7 +29,7 @@ export const CaptureDropzone: React.FC<ICaptureDropzone> = ({
       onDrop={handleDrop}
     >
       <span className="capture-action-circle">
-        <IconUpload className="h-[17px] w-[17px]" aria-hidden="true" />
+        <IconUpload className="h-4.25 w-4.25" aria-hidden="true" />
       </span>
       <span>Upload</span>
     </button>

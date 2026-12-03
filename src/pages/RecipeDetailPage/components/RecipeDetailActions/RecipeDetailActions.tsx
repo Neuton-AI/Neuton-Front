@@ -64,7 +64,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             className={`${actionClassName} border border-hairline bg-surface-canvas text-ink`}
           >
             <IconEdit
-              className="h-[18px] w-[18px] shrink-0"
+              className="h-4.5 w-4.5 shrink-0"
               strokeWidth={1.5}
             />
             Edit Recipe
@@ -81,7 +81,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
           >
             <VerificationStatusIcon
               verified
-              className="h-[18px] w-[18px] shrink-0"
+              className="h-4.5 w-4.5 shrink-0"
             />
             {model.verifyPending ? "Verifying…" : "Verify Recipe"}
           </button>
@@ -95,7 +95,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             className={`${actionClassName} pressable border border-hairline bg-surface-card text-ink disabled:cursor-not-allowed disabled:opacity-45`}
           >
             <IconBox
-              className="h-[18px] w-[18px] shrink-0"
+              className="h-4.5 w-4.5 shrink-0"
               strokeWidth={1.5}
             />
             {model.archivePending ? "Archiving…" : "Archive Recipe"}

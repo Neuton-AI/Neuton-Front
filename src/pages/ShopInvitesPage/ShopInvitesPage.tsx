@@ -20,7 +20,7 @@ function InvitationCard({ invitation, disabled, decision, onRespond }: Invitatio
   return (
     <li className="flex flex-col gap-3 rounded-card border border-hairline bg-surface-card p-3">
       <div className="flex items-start gap-3">
-        <span className="grid size-[38px] shrink-0 place-items-center rounded-input bg-surface-cream-strong text-brand-primary-active">
+        <span className="grid size-9.5 shrink-0 place-items-center rounded-input bg-surface-cream-strong text-brand-primary-active">
           <IconStore className="size-5" />
         </span>
         <div className="min-w-0">
@@ -53,7 +53,7 @@ function ShopInvites({ userId }: { userId: string }) {
         <main className="flex flex-1 flex-col gap-4 px-4 pb-28 pt-[calc(var(--safe-top)+26px)]">
           <header className="flex flex-col gap-2">
             <Link to="/profile" className="pressable flex min-h-11 w-fit items-center gap-1 rounded-input pr-3 text-body font-medium text-ink">
-              <IconChevronLeft className="size-[18px]" />
+              <IconChevronLeft className="size-4.5" />
               Back to Profile
             </Link>
             <h1 ref={headingRef} tabIndex={-1} className="font-display text-title font-semibold text-ink focus:outline-none">

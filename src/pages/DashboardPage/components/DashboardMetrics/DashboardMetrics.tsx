@@ -87,7 +87,7 @@ export const DashboardMetrics: React.FC<IDashboardMetrics> = ({
                   aria-selected={profitability === mode}
                   type="button"
                   onClick={() => setProfitability(mode)}
-                  className={`rounded-full px-2 py-[3px] text-[13px] font-medium leading-[18px] transition-colors duration-200 ${
+                  className={`rounded-full px-2 py-0.75 text-13 font-medium leading-18 transition-colors duration-200 ${
                     profitability === mode
                       ? "bg-surface-canvas text-ink"
                       : "text-ink-muted"

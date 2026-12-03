@@ -63,10 +63,10 @@ export const ShopTab: React.FC<IShopTab> = ({
   if (shopQueryIsLoading && !shop) {
     return (
       <div className="flex flex-col gap-3">
-        <Skeleton className="h-[87px]" />
-        <Skeleton className="h-[87px]" />
-        <Skeleton className="h-[87px]" />
-        <Skeleton className="h-[85px]" />
+        <Skeleton className="h-21.75" />
+        <Skeleton className="h-21.75" />
+        <Skeleton className="h-21.75" />
+        <Skeleton className="h-21.25" />
       </div>
     );
   }
@@ -106,7 +106,7 @@ export const ShopTab: React.FC<IShopTab> = ({
     </form>
     {canDelete ? (
       <section className="flex flex-col gap-3 border-t border-hairline pt-6">
-        <h2 className="text-[16px] font-bold text-ink">Danger Zone</h2>
+        <h2 className="text-16 font-bold text-ink">Danger Zone</h2>
         <p className="text-body text-ink-muted">
           Delete this shop permanently. This cannot be undone.
         </p>

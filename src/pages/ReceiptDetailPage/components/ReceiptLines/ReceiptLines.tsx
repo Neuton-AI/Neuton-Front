@@ -22,7 +22,7 @@ export const ReceiptLines: React.FC<IReceiptLines> = ({
       <div className="flex items-center justify-between gap-3 pb-0.5">
         <h2
           id="receipt-line-items"
-          className="text-[18px] font-medium leading-[25px] text-ink"
+          className="text-18 font-medium leading-25 text-ink"
         >
           Line items
         </h2>
@@ -64,7 +64,7 @@ const ReceiptLine: React.FC<IReceiptLine> = ({ item, currency }) => {
   return (
     <li className="flex items-center justify-between gap-3 border-b border-hairline-soft py-2">
       <div className="flex min-w-0 flex-col">
-        <span className="break-words text-[14px] leading-[155%] text-ink">
+        <span className="break-words text-14 leading-155 text-ink">
           {item.rawName}
         </span>
         <span className="text-label font-medium text-ink-muted">
@@ -75,7 +75,7 @@ const ReceiptLine: React.FC<IReceiptLine> = ({ item, currency }) => {
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <span className="text-[16px] font-medium leading-[140%] text-ink">
+        <span className="text-16 font-medium leading-140 text-ink">
           {item.totalPrice === null || item.totalPrice === undefined
             ? "—"
             : formatMoney(item.totalPrice, currency)}

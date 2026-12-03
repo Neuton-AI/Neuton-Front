@@ -26,14 +26,14 @@ export const Sheet: React.FC<ISheet> = ({
         type="button"
         aria-label="Close"
         onClick={onClose}
-        className="absolute inset-0 bg-surface-dark/45 animate-[fade-in_200ms_ease-out]"
+        className="absolute inset-0 bg-surface-dark/45 animate-fade-in"
       />
       <div
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-[0_-12px_40px_rgba(24,23,21,0.28)] animate-[sheet-in_260ms_cubic-bezier(0.32,0.72,0,1)] ${fillHeight ? "h-[calc(100dvh-56px)] rounded-t-2xl" : "max-h-[88dvh] rounded-t-[20px]"}`}
+        className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in ${fillHeight ? "h-[calc(100dvh-56px)] rounded-t-2xl" : "max-h-[88dvh] rounded-t-sheet"}`}
       >
         <div
           data-sheet-drag-handle
@@ -57,7 +57,7 @@ interface ISheetSection {
 export const SheetSection: React.FC<ISheetSection> = ({ title, children }) => {
   return (
     <section className="flex flex-col gap-1.5">
-      <h2 className="text-[18px] font-medium leading-[25px] text-ink">
+      <h2 className="text-18 font-medium leading-25 text-ink">
         {title}
       </h2>
       {children}
@@ -81,7 +81,7 @@ export const SheetBadge: React.FC<ISheetBadge> = ({
     danger: "bg-semantic-error text-ink-on-primary",
     teal: "bg-brand-teal text-ink",
     // The design's "DELETED" pill: grey, spaced, and set in caps.
-    deleted: "bg-deleted-badge text-ink-muted uppercase tracking-[0.66px]",
+    deleted: "bg-deleted-badge text-ink-muted uppercase tracking-pill",
   } as const;
   return (
     <span

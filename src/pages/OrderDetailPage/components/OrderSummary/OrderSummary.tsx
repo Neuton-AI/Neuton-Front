@@ -87,10 +87,10 @@ export const OrderItems: React.FC<IOrderItems> = ({ order, currency }) => {
       {order.items.map((item) => (
         <div
           key={item.id}
-          className="flex items-center justify-between gap-3 border-b border-hairline-soft py-[7px] last:border-b-0"
+          className="flex items-center justify-between gap-3 border-b border-hairline-soft py-1.75 last:border-b-0"
         >
           <div className="flex min-w-0 flex-col">
-            <span className="break-words text-[14px] leading-[22px] text-ink">{item.name}</span>
+            <span className="break-words text-14 leading-22 text-ink">{item.name}</span>
             <span className="text-label font-medium text-ink-muted">
               {formatQuantity(item.quantity)} ×{" "}
               {formatMoney(item.unitPrice, currency)}
@@ -99,7 +99,7 @@ export const OrderItems: React.FC<IOrderItems> = ({ order, currency }) => {
               <span className="text-label text-ink-muted">Partial cost</span>
             ) : null}
           </div>
-          <span className="shrink-0 text-[14px] leading-[22px] text-ink">
+          <span className="shrink-0 text-14 leading-22 text-ink">
             {formatMoney(item.lineTotal, currency)}
           </span>
         </div>
@@ -121,8 +121,8 @@ export const OrderDelivery: React.FC<IOrderDelivery> = ({
     <SheetSection title="Delivery">
       {order.destinationAddress ? (
         <div className="flex items-start gap-2 py-1">
-          <IconPin className="mt-0.5 h-[18px] w-[18px] shrink-0 text-ink-muted" />
-          <span className="text-[14px] leading-[22px] text-ink">{order.destinationAddress}</span>
+          <IconPin className="mt-0.5 h-4.5 w-4.5 shrink-0 text-ink-muted" />
+          <span className="text-14 leading-22 text-ink">{order.destinationAddress}</span>
         </div>
       ) : null}
       {order.deliveryDate ? (
@@ -132,8 +132,8 @@ export const OrderDelivery: React.FC<IOrderDelivery> = ({
         </div>
       ) : null}
       <div className="flex items-center justify-between gap-3 py-1.5">
-        <span className="text-[16px] font-medium text-ink">Delivery fee</span>
-        <span className="text-[16px] font-medium text-ink">
+        <span className="text-16 font-medium text-ink">Delivery fee</span>
+        <span className="text-16 font-medium text-ink">
           {formatMoney(order.deliveryFee, currency)}
         </span>
       </div>

@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/feedback";
 export const RecipeDetailSkeleton: React.FC = () => {
   return (
     <>
-      <Skeleton className="h-[72px]" />
+      <Skeleton className="h-18" />
       <Skeleton className="h-14" />
       <Skeleton className="h-40" />
       <Skeleton className="h-24" />
@@ -15,7 +15,7 @@ export const RecipeDetailSkeleton: React.FC = () => {
 export const RecipeImagePlaceholder: React.FC = () => {
   return (
     <svg
-      className="h-[43.2px] w-[43.2px] text-ink-muted-soft"
+      className="h-10.8 w-10.8 text-ink-muted-soft"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
