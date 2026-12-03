@@ -33,7 +33,7 @@ export const PreparationPanel: React.FC<IPreparationPanel> = ({ model }) => {
           className="flex flex-col gap-2.5"
           aria-labelledby="edit-preparation"
         >
-          <h2 id="edit-preparation" className="text-[18px] font-medium">
+          <h2 id="edit-preparation" className="text-18 font-medium">
             Preparation
           </h2>
           {draft.steps.map((instruction, index) => (

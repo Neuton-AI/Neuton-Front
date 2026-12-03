@@ -38,35 +38,35 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
         aria-modal="true"
         aria-labelledby="delete-shop-title"
         aria-describedby="delete-shop-description"
-        className="relative flex w-full max-w-[400px] flex-col gap-4 rounded-[16px] border border-hairline bg-[#FFFFFF] p-6 shadow-[0_20px_50px_rgba(20,20,19,0.18)]"
+        className="relative flex w-full max-w-dialog flex-col gap-4 rounded-dialog border border-hairline bg-white p-6 shadow-dialog"
       >
-        <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-[#FEF3C7] text-ink">
-          <IconWarning className="h-[22px] w-[22px]" />
+        <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-semantic-warning-soft text-ink">
+          <IconWarning className="h-5.5 w-5.5" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h2 id="delete-shop-title" className="text-[20px] font-bold leading-[1.2] text-ink">
+          <h2 id="delete-shop-title" className="text-20 font-bold leading-1.2 text-ink">
             Delete this shop?
           </h2>
-          <p id="delete-shop-description" className="text-[14px] leading-[1.5] text-ink-muted">
+          <p id="delete-shop-description" className="text-14 leading-1.5 text-ink-muted">
             Deleting {shopName} is dangerous and cannot be undone. The shop and everything in it are removed.
           </p>
         </div>
-        <label className="flex flex-col gap-1.5 text-[14px] font-semibold text-ink" htmlFor="delete-shop-name">
+        <label className="flex flex-col gap-1.5 text-14 font-semibold text-ink" htmlFor="delete-shop-name">
           Type the shop name to confirm
           <input
             id="delete-shop-name"
             value={typedName}
             autoComplete="off"
             onChange={(event) => onTypedName(event.target.value)}
-            className="h-11 rounded-[10px] border border-hairline px-3 text-[14px] font-normal text-ink"
+            className="h-11 rounded-control border border-hairline px-3 text-14 font-normal text-ink"
           />
         </label>
-        {message ? <p className="text-[14px] text-ink">{message}</p> : null}
+        {message ? <p className="text-14 text-ink">{message}</p> : null}
         <div className="flex gap-2.5">
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] border border-hairline text-[14px] font-semibold text-ink"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-control border border-hairline text-14 font-semibold text-ink"
           >
             Cancel
           </button>
@@ -74,7 +74,7 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
             type="button"
             onClick={onConfirm}
             disabled={confirmDisabled || pending}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] bg-[#9A3412] text-[14px] font-semibold text-white disabled:opacity-40"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-control bg-semantic-danger text-14 font-semibold text-white disabled:opacity-40"
           >
             {pending ? "Deleting…" : "Delete shop"}
           </button>

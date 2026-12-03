@@ -14,7 +14,7 @@ export const OrderCancellation: React.FC<IOrderCancellation> = ({ order }) => {
   return <SheetSection title="Cancellation">
     <p className="text-label text-ink-muted">{production}</p>
     {order.cancelledAt && <time className="text-label text-ink-muted" dateTime={order.cancelledAt}>{formatDate(order.cancelledAt)}</time>}
-    {stockAdded.length > 0 && <div className="space-y-1 rounded-[9px] bg-[#D8EFE8] px-3 py-2 text-label text-[#225D51]">
+    {stockAdded.length > 0 && <div className="space-y-1 rounded-badge bg-brand-teal-soft px-3 py-2 text-label text-brand-teal-strong">
       <p className="font-semibold">Added to inventory</p>
       <ul aria-label="Finished stock added" className="list-disc ps-4">
         {stockAdded.map(stock => <li key={stock.id} className="break-words">

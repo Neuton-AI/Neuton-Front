@@ -54,7 +54,7 @@ function Thumbnail({
   );
   return (
     <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden bg-surface-cream-strong text-ink-muted-soft ${compact ? 'h-9 w-9 rounded-[6px]' : 'h-20 w-20 rounded-input'}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden bg-surface-cream-strong text-ink-muted-soft ${compact ? 'h-9 w-9 rounded-chip' : 'h-20 w-20 rounded-input'}`}
       aria-hidden="true"
     >
       {imageUrl && !failed ? (

@@ -1,4 +1,5 @@
 import type React from "react";
+import { useState } from "react";
 import { Sheet, SheetBadge, SheetSection } from "@/components/Sheet/Sheet";
 import { useSheetClose } from "@/components/Sheet/Sheet.module";
 import { renderWithRouter } from "@/test/render";
@@ -193,6 +194,43 @@ describe("Sheet", () => {
     expect(dialog).toHaveAttribute("aria-modal", "true");
   });
 
+  it("moves focus into the dialog when it opens", () => {
+    renderWithRouter(
+      <Sheet open onClose={vi.fn()} label="Receipt details">
+        <p>Body</p>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole("dialog")).toHaveFocus();
+  });
+
+  it("returns focus to the trigger when it closes", async () => {
+    const user = userEvent.setup();
+    function FocusHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open details
+          </button>
+          <Sheet open={open} onClose={() => setOpen(false)} label="Receipt details">
+            <p>Body</p>
+          </Sheet>
+        </>
+      );
+    }
+
+    renderWithRouter(<FocusHarness />);
+    const trigger = screen.getByRole("button", { name: "Open details" });
+
+    await user.click(trigger);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
   it("renders nothing at all when closed", () => {
     renderWithRouter(
       <Sheet open={false} onClose={vi.fn()} label="Receipt details">
@@ -263,6 +301,22 @@ describe("Sheet", () => {
 
     // Focus must not escape the sheet into the page behind it.
     expect(first).toHaveFocus();
+  });
+
+  it("keeps shift-tab inside when the dialog itself has focus", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(
+      <Sheet open onClose={vi.fn()} label="Receipt details">
+        <button type="button">First</button>
+        <button type="button">Last</button>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    await user.tab({ shift: true });
+
+    // Shift-tab from the container wraps to the last control, not the scrim.
+    expect(screen.getByRole("button", { name: "Last" })).toHaveFocus();
   });
 });
 

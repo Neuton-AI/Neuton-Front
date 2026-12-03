@@ -23,7 +23,7 @@ export const RecipeDetailHero: React.FC<IRecipeDetailHero> = ({
       : `${formatMoney(recipe.costing.unitCost, currency)}${incomplete ? " (partial)" : ""}`;
   return (
     <>
-      <div className="flex h-[72px] items-center justify-center overflow-hidden rounded-card bg-surface-card">
+      <div className="flex h-18 items-center justify-center overflow-hidden rounded-card bg-surface-card">
         {recipe.imageUrl ? (
           <img
             src={recipe.imageUrl}
@@ -39,7 +39,7 @@ export const RecipeDetailHero: React.FC<IRecipeDetailHero> = ({
         <h1 className="break-words font-display text-card-value text-ink">
           {recipe.name}
         </h1>
-        <p className="text-[14px] leading-[155%] text-ink-muted">
+        <p className="text-14 leading-155 text-ink-muted">
           {recipe.prepTimeMinutes} min prep · Serves{" "}
           {formatQuantity(recipe.yieldQuantity)} · Unit cost {unitCost}
         </p>

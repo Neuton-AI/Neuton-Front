@@ -10,14 +10,21 @@ type Props = {
 };
 export function useSheet({ open, onClose }: Props) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  const closeAction = useRef(onClose);
+  useEffect(() => { closeAction.current = onClose; }, [onClose]);
   useSheetDrag(sheetRef, open, onClose);
 
   useEffect(() => {
     if (!open) return;
 
+    // Put focus on the dialog itself so assistive tech announces the sheet and
+    // the user starts tabbing from the top, not from the page behind it.
+    const trigger = document.activeElement;
+    sheetRef.current?.focus();
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        closeAction.current();
         return;
       }
       // Keep focus inside the sheet while it owns the screen.
@@ -25,14 +32,22 @@ export function useSheet({ open, onClose }: Props) {
       const focusable = sheetRef.current.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), input:not([disabled]), textarea, select, [tabindex]:not([tabindex="-1"])',
       );
-      if (focusable.length === 0) return;
-
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (!first || !last) {
+        // Nothing tabbable inside: keep focus on the dialog container.
+        if (active === sheetRef.current) event.preventDefault();
+        return;
+      }
+      if (!sheetRef.current.contains(active)) {
+        // Focus escaped to the scrim or the page behind: pull it back in.
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && (active === first || active === sheetRef.current)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
       }
@@ -48,8 +63,11 @@ export function useSheet({ open, onClose }: Props) {
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
+      // Route-level sheets unmount their trigger during navigation, so only
+      // restore when the element is still on the page.
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
   return { sheetRef };
 }
 export type SheetModel = ReturnType<typeof useSheet>;

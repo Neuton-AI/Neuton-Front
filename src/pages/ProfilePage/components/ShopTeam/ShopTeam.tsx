@@ -27,7 +27,7 @@ function memberInitials(fullName: string | null, email: string) {
 
 function TeamList({ label, loading, errorMessage, retry, emptyMessage, children }: TeamListProps) {
   if (loading) {
-    return <div role="status"><span className="sr-only">Loading {label.toLowerCase()}…</span><Skeleton className="h-[68px]" /></div>;
+    return <div role="status"><span className="sr-only">Loading {label.toLowerCase()}…</span><Skeleton className="h-17" /></div>;
   }
   return (
     <>
@@ -60,7 +60,7 @@ export function ShopTeam({ userId, shopId, shopName }: {
     <main className="flex flex-1 flex-col gap-4 px-4 pb-28 pt-[calc(var(--safe-top)+26px)]">
       <header className="flex flex-col gap-2">
         <Link to="?tab=shop" replace className="pressable flex min-h-11 w-fit items-center gap-1 rounded-input pr-3 text-body font-medium text-ink">
-          <IconChevronLeft className="h-[18px] w-[18px]" />
+          <IconChevronLeft className="h-4.5 w-4.5" />
           Shop
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,7 +73,7 @@ export function ShopTeam({ userId, shopId, shopName }: {
             onClick={() => setPickerOpen(true)}
             className="pressable inline-flex min-h-11 shrink-0 items-center gap-2 rounded-input bg-brand-primary-active px-3 text-label font-semibold text-ink-on-primary"
           >
-            <IconPlus className="h-[17px] w-[17px]" />
+            <IconPlus className="h-4.25 w-4.25" />
             Invite teammate
           </button>}
         </div>
@@ -92,7 +92,7 @@ export function ShopTeam({ userId, shopId, shopName }: {
             const canChange = canChangeMemberRole(member);
             const canRemove = canRemoveMember(member);
             return (
-              <li key={member.id} className="flex min-h-[68px] items-center gap-2.5 px-3 py-2.5">
+              <li key={member.id} className="flex min-h-17 items-center gap-2.5 px-3 py-2.5">
                 <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-card text-xs font-semibold text-brand-primary-active">
                   {memberInitials(member.fullName, member.email)}
                 </span>
@@ -124,7 +124,7 @@ export function ShopTeam({ userId, shopId, shopName }: {
             <li key={invitation.id} className="flex items-center justify-between gap-2.5 p-3">
               <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                 <TeamAccountIdentity account={invitation} />
-                <span className="rounded-pill bg-[#F3E9D8] px-2 py-1 text-xs font-semibold text-[#795027]">
+                <span className="rounded-pill bg-brand-amber-soft px-2 py-1 text-xs font-semibold text-brand-amber-strong">
                   Invited as {roleLabels[invitation.offeredRole]}
                 </span>
               </div>

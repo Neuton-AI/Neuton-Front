@@ -8,7 +8,7 @@ interface IOrderStatusPill {
 export const OrderStatusPill: React.FC<IOrderStatusPill> = ({ status }) => {
   if (status === "cancelled") {
     return (
-      <span className="inline-flex shrink-0 items-center rounded-pill bg-deleted-badge px-2.5 py-1 text-[11px] font-semibold uppercase leading-tight tracking-[0.66px] text-ink-muted">
+      <span className="inline-flex shrink-0 items-center rounded-pill bg-deleted-badge px-2.5 py-1 text-11 font-semibold uppercase leading-tight tracking-pill text-ink-muted">
         {getOrderStatusLabel(status)}
       </span>
     );
@@ -16,7 +16,7 @@ export const OrderStatusPill: React.FC<IOrderStatusPill> = ({ status }) => {
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-pill px-2 py-0.5 text-[11px] font-medium leading-tight text-ink ${
+      className={`inline-flex shrink-0 items-center rounded-pill px-2 py-0.5 text-11 font-medium leading-tight text-ink ${
         status === "delivered" ? "bg-brand-teal/25" : "bg-brand-amber/20"
       }`}
     >

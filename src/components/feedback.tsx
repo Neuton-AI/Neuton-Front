@@ -101,7 +101,7 @@ export const EmptyState: React.FC<IEmptyState> = ({
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
       {icon ? <div className="text-ink-muted-soft">{icon}</div> : null}
-      <h2 className="font-display text-[26px] leading-tight text-ink">
+      <h2 className="font-display text-26 leading-tight text-ink">
         {title}
       </h2>
       <p className="max-w-[30ch] text-body text-ink-muted">{body}</p>

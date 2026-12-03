@@ -19,12 +19,12 @@ export const OrderRow: React.FC<IOrderRow> = ({ order, currency }) => {
       to={`/orders/${order.id}`}
       className={`pressable flex items-center gap-3 rounded-card border p-3.5 transition-colors ${
         isDeleted
-          ? "border-deleted-border bg-deleted-surface opacity-[0.72]"
+          ? "border-deleted-border bg-deleted-surface opacity-72"
           : "border-hairline bg-surface-canvas hover:border-brand-primary/30"
       }`}
     >
       <div
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-ink-muted ${
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-input text-ink-muted ${
           isDeleted ? "bg-deleted-badge opacity-70" : "bg-surface-card"
         }`}
       >
@@ -32,14 +32,14 @@ export const OrderRow: React.FC<IOrderRow> = ({ order, currency }) => {
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <h2
-          className={`truncate text-[16px] font-medium leading-snug ${
+          className={`truncate text-16 font-medium leading-snug ${
             isDeleted ? "text-ink-muted line-through" : "text-ink"
           }`}
         >
           {order.header}
         </h2>
         <p
-          className={`flex items-center gap-1.5 truncate text-[13px] leading-snug ${
+          className={`flex items-center gap-1.5 truncate text-13 leading-snug ${
             isDeleted ? "text-ink-muted-soft" : "text-ink-muted"
           }`}
         >
@@ -50,7 +50,7 @@ export const OrderRow: React.FC<IOrderRow> = ({ order, currency }) => {
         </p>
       </div>
       <span
-        className={`shrink-0 text-[18px] font-medium leading-snug ${
+        className={`shrink-0 text-18 font-medium leading-snug ${
           isDeleted ? "text-ink-muted-soft line-through" : "text-ink"
         }`}
       >

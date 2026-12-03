@@ -25,22 +25,22 @@ export const ProfitChart: React.FC<IProfitChart> = ({ points, currency }) => {
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="h-full w-full"
+      className="h-full w-full text-brand-amber"
       preserveAspectRatio="none"
       role="img"
       aria-label={`Daily net profit, latest ${formatMoney(values[lastIndex], currency)}`}
     >
       <defs>
         <linearGradient id="profit-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#E8A55A" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#E8A55A" stopOpacity="0" />
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={area} fill="url(#profit-fill)" />
       <path
         d={line}
         fill="none"
-        stroke="#E8A55A"
+        stroke="currentColor"
         strokeWidth={2.5}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -50,7 +50,7 @@ export const ProfitChart: React.FC<IProfitChart> = ({ points, currency }) => {
         cx={x(lastIndex)}
         cy={y(values[lastIndex]!)}
         r={4}
-        fill="#E8A55A"
+        fill="currentColor"
       />
     </svg>
   );

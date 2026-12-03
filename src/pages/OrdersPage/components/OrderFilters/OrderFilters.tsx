@@ -21,18 +21,17 @@ export const OrderFilters: React.FC<IOrderFilters> = ({
 }) => {
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label="Order status filter"
       className="mx-4 mt-1 flex gap-1 rounded-card border border-hairline bg-surface-soft p-1"
     >
       {STATUS_FILTERS.map(({ key, label }) => (
         <button
           key={key}
-          role="tab"
-          aria-selected={statusFilter === key}
           type="button"
+          aria-pressed={statusFilter === key}
           onClick={() => onSelect(key)}
-          className={`pressable flex min-w-max flex-1 items-center justify-center whitespace-nowrap rounded-input px-1 py-2 text-sm font-medium leading-[1.4] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active ${
+          className={`pressable flex min-w-max flex-1 items-center justify-center whitespace-nowrap rounded-input px-1 py-2 text-sm font-medium leading-1.4 transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active ${
             statusFilter === key
               ? "bg-surface-card text-ink"
               : "text-ink-muted"

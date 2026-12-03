@@ -14,7 +14,7 @@ export const RecipeIdentity: React.FC<IRecipeIdentity> = ({ model, draft }) => {
   return (
     <>
       <div className="flex items-center gap-3.5">
-        <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-card bg-surface-cream-strong">
+        <div className="flex h-18 w-18 shrink-0 items-center justify-center overflow-hidden rounded-card bg-surface-cream-strong">
           {draft.imageUrl ? (
             <img
               src={draft.imageUrl}

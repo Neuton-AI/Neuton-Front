@@ -41,7 +41,7 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
           aria-label="Close review"
           onClick={model.closeReview}
         >
-          <IconClose className="h-[18px] w-[18px]" />
+          <IconClose className="h-4.5 w-4.5" />
         </button>
         <h2>Review</h2>
       </header>

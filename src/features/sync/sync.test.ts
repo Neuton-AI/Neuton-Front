@@ -3,7 +3,7 @@ import { File as NativeFile } from 'node:buffer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { documentFetch, saveScan } from './documentsApi';
-import { syncDocuments } from './engine';
+import { syncDocuments, syncActivity } from './engine';
 import { errorsFor, recordError, writeContext } from './errors';
 import * as store from './store';
 import { documentKey, scopeFor, type LocalDocument } from './types';
@@ -275,6 +275,35 @@ it('recipe Save completes offline and persists a pending edit before reconnect',
 });
 
 describe('classified queue recovery', () => {
+  it('keeps the success activity visible through a follow-up metadata check', async () => {
+    syncActivity.delete(scope.key);
+    await documentFetch(`/recipes/${id}`, {
+      ...context,
+      method: 'PATCH',
+      body: { name: 'Synced edit' },
+    });
+    api.fetch.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (path === '/sync/changes') return changePage([]);
+      if (options?.method === 'PATCH') return { recipe: { id } };
+      return { recipe: { id, name: 'Synced edit', costing: { ingredients: [] } } };
+    });
+    online();
+    await syncDocuments(scope, context);
+    const success = syncActivity.get(scope.key);
+    expect(success?.completedAt).toEqual(expect.any(Number));
+    expect(success?.message).toBe('Sync succeeded');
+
+    // The live-sync echo triggers a metadata check right after the push. It is
+    // background housekeeping and must not replace the success state before the
+    // popup can paint.
+    await syncDocuments(scope, context);
+    expect(syncActivity.get(scope.key)).toMatchObject({
+      completedAt: success!.completedAt,
+      message: 'Sync succeeded',
+      running: false,
+    });
+  });
+
   it.each([false, true])(
     'refreshes calculated recipe costs after an acknowledged edit (already pushed: %s)',
     async (alreadyPushed) => {

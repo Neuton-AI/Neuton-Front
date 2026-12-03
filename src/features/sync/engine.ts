@@ -186,13 +186,18 @@ async function transfer(
       )
     )
       return false;
-    syncActivity.set(scope.key, {
-      running: true,
-      entity: identity.entity,
-      operation: identity.operation,
-      message: 'In progress',
-    });
-    store.changed();
+    // Comparison and pull attempts are background housekeeping: they must not
+    // replace the visible result of the push that just finished, or the success
+    // pill is overwritten by "In progress" before React can paint it.
+    if (notify) {
+      syncActivity.set(scope.key, {
+        running: true,
+        entity: identity.entity,
+        operation: identity.operation,
+        message: 'In progress',
+      });
+      store.changed();
+    }
     try {
       context.signal?.throwIfAborted();
       await work();

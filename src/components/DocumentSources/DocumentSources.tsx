@@ -33,7 +33,7 @@ const DocumentSourceView: React.FC<IDocumentSourceView> = ({
           </button>
         ) : null}
       </div>
-      <div className="flex h-[150px] items-center justify-center overflow-hidden rounded-card bg-surface-cream-strong">
+      <div className="flex h-37.5 items-center justify-center overflow-hidden rounded-card bg-surface-cream-strong">
         {preview.failed ? (
           <p className="px-6 text-center text-label text-ink-muted">
             Preview could not be loaded.

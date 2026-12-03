@@ -51,7 +51,7 @@ export const RecipeSteps: React.FC<IRecipeSteps> = ({ steps }) => {
   return (
     <SheetSection title="Preparation">
       {steps.length === 0 ? (
-        <p className="text-[14px] leading-[155%] text-ink-muted">
+        <p className="text-14 leading-155 text-ink-muted">
           No preparation steps recorded.
         </p>
       ) : (
@@ -64,7 +64,7 @@ export const RecipeSteps: React.FC<IRecipeSteps> = ({ steps }) => {
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-pill bg-brand-primary text-label font-medium text-ink-on-primary">
                 {index + 1}
               </span>
-              <span className="min-w-0 whitespace-pre-wrap break-words text-[14px] leading-[155%] text-ink-body">
+              <span className="min-w-0 whitespace-pre-wrap break-words text-14 leading-155 text-ink-body">
                 {step}
               </span>
             </li>

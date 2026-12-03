@@ -40,7 +40,7 @@ export function RecipePicker({ recipes, loading, error, disabled, scrollArea, it
     {picker.open && scrollArea.current ? createPortal(
       <div ref={picker.panel} id={picker.panelId} className={styles.panel}>
         <div className={styles.search}>
-          <IconSearch className='h-[18px] w-[18px] shrink-0' />
+          <IconSearch className='h-4.5 w-4.5 shrink-0' />
           <input ref={picker.input} role='combobox' aria-label='Search recipes' type='text'
             aria-expanded='true' aria-autocomplete='list' aria-controls={picker.listId}
             aria-activedescendant={picker.activeId ? picker.optionId(picker.activeId) : undefined}

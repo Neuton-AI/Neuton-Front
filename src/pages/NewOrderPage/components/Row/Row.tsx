@@ -15,7 +15,7 @@ export const Row: React.FC<IRow> = ({ label, value, emphasis = false }) => {
       </span>
       <span
         className={
-          emphasis ? "font-display text-[20px] text-ink" : "text-body text-ink"
+          emphasis ? "font-display text-20 text-ink" : "text-body text-ink"
         }
       >
         {value}

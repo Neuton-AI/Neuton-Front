@@ -124,10 +124,10 @@ async function renderDashboard() {
   return view;
 }
 
-/** Clicks a period tab and waits for the chart to re-plot. */
+/** Clicks a period toggle and waits for the chart to re-plot. */
 async function showPeriod(tab: "7D" | "30D" | "90D" | "1Y", buckets: number) {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: tab }));
+  await user.click(screen.getByRole("button", { name: tab }));
   const chart = screen.getByRole("img", { name: /net profit/i });
   await waitFor(() => expect(plottedHeights(chart)).toHaveLength(buckets));
   return chart;
@@ -147,7 +147,7 @@ describe("DashboardPage profit chart", () => {
     "labels revenue and expense figures with the selected %s period",
     async (tab) => {
       await renderDashboard();
-      await userEvent.setup().click(screen.getByRole("tab", { name: tab }));
+      await userEvent.setup().click(screen.getByRole("button", { name: tab }));
       expect(
         await screen.findByText(`Gross income · ${tab}`),
       ).toBeInTheDocument();
@@ -196,7 +196,7 @@ describe("DashboardPage profit chart", () => {
       // closes on March = 30 + 40 + 20 = 90. A bucket that missed the totals map
       // would have reported $0.00 here.
       await renderDashboard();
-      await userEvent.setup().click(screen.getByRole("tab", { name: tab }));
+      await userEvent.setup().click(screen.getByRole("button", { name: tab }));
 
       await screen.findByRole("img", {
         name: `Daily net profit, latest ${latest}`,
@@ -204,12 +204,12 @@ describe("DashboardPage profit chart", () => {
     },
   );
 
-  it("keeps the four period tabs wired to the chart", async () => {
+  it("keeps the four period toggles wired to the chart", async () => {
     await renderDashboard();
 
     const tabs = within(
       screen.getByRole("region", { name: "Net profit" }),
-    ).getAllByRole("tab");
+    ).getAllByRole("button");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "7D",
       "30D",

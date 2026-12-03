@@ -30,7 +30,7 @@ export const IngredientsPanel: React.FC<IIngredientsPanel> = ({ model }) => {
         >
           <h2
             id="edit-ingredients"
-            className="text-[18px] font-medium leading-6"
+            className="text-18 font-medium leading-6"
           >
             Ingredients
           </h2>

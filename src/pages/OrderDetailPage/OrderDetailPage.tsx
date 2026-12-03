@@ -24,8 +24,8 @@ export const OrderDetailPage: React.FC = () => {
         {error ? <ErrorState message={error} onRetry={model.retry} /> : null}
         {loading && !order ? (
           <>
-            <Skeleton className="shrink-0 h-[88px]" />
-            <Skeleton className="shrink-0 h-[113px]" />
+            <Skeleton className="shrink-0 h-22" />
+            <Skeleton className="shrink-0 h-28.25" />
             <Skeleton className="shrink-0 h-40" />
           </>
         ) : order ? (
@@ -80,7 +80,7 @@ export const OrderDetailPage: React.FC = () => {
             ) : null}
           </>
         ) : !error ? (
-          <Skeleton className="shrink-0 h-[88px]" />
+          <Skeleton className="shrink-0 h-22" />
         ) : null}
       </div>
       <OrderActions model={model} />

@@ -21,12 +21,12 @@ export const RecipeCostWarning: React.FC<IRecipeCostWarning> = ({
       data-exiting={exiting}
       className="recipe-cost-warning pointer-events-none absolute bottom-[calc(100%+0px)] right-0 flex w-[calc(50%-6px)] flex-col items-end"
     >
-      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-input bg-[#A63B3B] py-2 pl-2.5 pr-3 text-label font-semibold text-white">
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-input bg-semantic-error-strong py-2 pl-2.5 pr-3 text-label font-semibold text-white">
         <VerificationStatusIcon verified={false} className="h-4 w-4 shrink-0" />
         Danger: Incomplete cost
       </span>
       <svg
-        className="h-1.5 w-3 self-center text-[#A63B3B]"
+        className="h-1.5 w-3 self-center text-semantic-error-strong"
         viewBox="0 0 12 6"
         fill="currentColor"
         aria-hidden="true"
@@ -64,7 +64,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             className={`${actionClassName} border border-hairline bg-surface-canvas text-ink`}
           >
             <IconEdit
-              className="h-[18px] w-[18px] shrink-0"
+              className="h-4.5 w-4.5 shrink-0"
               strokeWidth={1.5}
             />
             Edit Recipe
@@ -81,7 +81,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
           >
             <VerificationStatusIcon
               verified
-              className="h-[18px] w-[18px] shrink-0"
+              className="h-4.5 w-4.5 shrink-0"
             />
             {model.verifyPending ? "Verifying…" : "Verify Recipe"}
           </button>
@@ -95,7 +95,7 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             className={`${actionClassName} pressable border border-hairline bg-surface-card text-ink disabled:cursor-not-allowed disabled:opacity-45`}
           >
             <IconBox
-              className="h-[18px] w-[18px] shrink-0"
+              className="h-4.5 w-4.5 shrink-0"
               strokeWidth={1.5}
             />
             {model.archivePending ? "Archiving…" : "Archive Recipe"}

@@ -19,7 +19,7 @@ export const CaptureHeader: React.FC<ICaptureHeader> = ({
         disabled={disabled}
         onClick={onClose}
       >
-        <IconClose className="h-[18px] w-[18px]" strokeWidth={1.5} />
+        <IconClose className="h-4.5 w-4.5" strokeWidth={1.5} />
       </button>
       <h1>Capture</h1>
     </header>

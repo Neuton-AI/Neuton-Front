@@ -43,7 +43,7 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
           <IngredientScanButton index={index} onScan={onScan} />
         ) : null}
       </div>
-      <div className="w-[60px] shrink-0">
+      <div className="w-15 shrink-0">
         <Input
           aria-label={`Ingredient ${index + 1} amount`}
           type="number"
@@ -56,7 +56,7 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
           }
         />
       </div>
-      <div className="w-[58px] shrink-0">
+      <div className="w-14.5 shrink-0">
         <Input
           aria-label={`Ingredient ${index + 1} unit`}
           value={ingredient.rawSrcUnit}
@@ -96,7 +96,7 @@ const IngredientScanButton: React.FC<IIngredientScanButton> = ({
       className="absolute right-2 flex h-7 w-7 items-center justify-center rounded-md bg-surface-soft text-brand-primary-active"
     >
       <svg
-        className="h-[22px] w-[22px]"
+        className="h-5.5 w-5.5"
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"

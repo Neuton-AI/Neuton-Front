@@ -22,7 +22,7 @@ export const ReceiptDetailPage: React.FC = () => {
         ) : null}
         {loading && !receipt ? (
           <>
-            <Skeleton className="h-[144px] shrink-0" />
+            <Skeleton className="h-36 shrink-0" />
             <Skeleton className="h-40 shrink-0" />
             <Skeleton className="h-28 shrink-0" />
           </>
@@ -54,7 +54,7 @@ export const ReceiptDetailPage: React.FC = () => {
             />
           </>
         ) : !error ? (
-          <Skeleton className="h-[144px]" />
+          <Skeleton className="h-36" />
         ) : null}
       </div>
       <ReceiptActions model={model} />

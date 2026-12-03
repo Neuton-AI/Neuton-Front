@@ -26,7 +26,11 @@ export function CatalogEmpty({ tab, canCapture }: { tab: Tab; canCapture: boolea
 
   return (
     <div
-      role="status"
+      role="tabpanel"
+      id="catalog-panel"
+      aria-labelledby={`catalog-tab-${tab}`}
+      aria-live="polite"
+      aria-atomic="true"
       className="mt-3 flex flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center"
     >
       <svg
@@ -42,9 +46,9 @@ export function CatalogEmpty({ tab, canCapture }: { tab: Tab; canCapture: boolea
         <path d={icon} />
       </svg>
       <h2 className="font-display text-card-value tracking-normal text-ink">{title}</h2>
-      <p className="max-w-[270px] text-sm leading-[18px] text-ink-muted">{description}</p>
+      <p className="max-w-card text-sm leading-18 text-ink-muted">{description}</p>
       {canCapture && (
-        <p className="text-[13px] font-medium leading-4 text-ink-muted">
+        <p className="text-13 font-medium leading-4 text-ink-muted">
           Tap + to scan or upload
         </p>
       )}

@@ -20,10 +20,10 @@ export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
       onCancel={picker.dismiss}
       onClose={picker.dismiss}
       onClick={picker.onBackdropClick}
-      className="allergen-popover fixed m-0 max-w-none overflow-auto rounded-[14px] border border-hairline bg-white p-3 text-ink shadow-[0_16px_40px_#14141329,0_2px_6px_#1414130F]"
+      className="allergen-popover fixed m-0 max-w-none overflow-auto rounded-panel border border-hairline bg-white p-3 text-ink shadow-menu"
     >
-      <div className="flex h-11 shrink-0 items-center gap-2.5 rounded-input border-[1.5px] border-brand-primary pl-3.5 pr-3">
-        <IconSearch className="h-[18px] w-[18px] shrink-0 text-ink-muted" />
+      <div className="flex h-11 shrink-0 items-center gap-2.5 rounded-input border-1.5 border-brand-primary pl-3.5 pr-3">
+        <IconSearch className="h-4.5 w-4.5 shrink-0 text-ink-muted" />
         <input
           ref={picker.inputRef}
           role="combobox"
@@ -41,7 +41,7 @@ export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
           value={picker.query}
           onChange={(event) => picker.changeQuery(event.target.value)}
           onKeyDown={picker.onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-base leading-5 outline-none"
+          className="min-w-0 flex-1 bg-transparent text-base leading-5"
         />
         {picker.query ? (
           <button

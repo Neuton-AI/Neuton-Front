@@ -1,7 +1,7 @@
 .catalog-card {
   position: relative;
   border-radius: 12px;
-  background: #efe9de;
+  background: rgb(var(--color-surface-card));
 }
 .catalog-card__link {
   display: flex;
@@ -28,19 +28,19 @@
   line-height: 140%;
 }
 .catalog-card__metadata {
-  color: #6c6a64;
+  color: rgb(var(--color-ink-muted));
   font-size: 13px;
   font-weight: 500;
   line-height: 140%;
 }
 .catalog-card__amount {
-  color: #a9583e;
+  color: rgb(var(--color-brand-primary-active));
   font-size: 16px;
   font-weight: 500;
   line-height: 140%;
 }
 .catalog-card__link:focus-visible {
-  outline: 2px solid #141413;
+  outline: 2px solid rgb(var(--color-ink));
   outline-offset: 3px;
 }
 .catalog-card--receipt .catalog-card__link {

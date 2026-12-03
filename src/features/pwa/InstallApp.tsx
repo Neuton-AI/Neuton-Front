@@ -30,7 +30,7 @@ export const InstallAppButton: React.FC = () => {
       type="button"
       disabled={state.busy}
       onClick={() => void state.install()}
-      className="pressable flex h-9 items-center gap-[7px] rounded-[18px] bg-surface-card px-3.5 text-[14px] font-medium leading-5 text-brand-primary-active disabled:opacity-60"
+      className="pressable flex h-9 items-center gap-1.75 rounded-device bg-surface-card px-3.5 text-14 font-medium leading-5 text-brand-primary-active disabled:opacity-60"
     >
       <InstallIcon className="h-4 w-4" />
       Install app
@@ -44,20 +44,20 @@ export const InstallAppPopover: React.FC = () => {
   return (
     <aside
       aria-label="Install Neuton"
-      className="fixed inset-x-4 bottom-[calc(max(var(--safe-bottom),12px)+88px)] z-[35] mx-auto flex max-w-[388px] flex-col gap-[18px] rounded-[20px] bg-[#181715] p-5 shadow-[0_12px_36px_#14131347,0_2px_6px_#1413131F]"
+      className="fixed inset-x-4 bottom-[calc(max(var(--safe-bottom),12px)+88px)] z-35 mx-auto flex max-w-popover flex-col gap-4.5 rounded-sheet bg-surface-dark p-5 shadow-popover"
     >
       <div className="flex items-center gap-3.5">
         <span
           aria-hidden="true"
-          className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] bg-brand-primary font-display text-[34px] leading-[34px] tracking-[-0.5px] text-white"
+          className="flex h-13 w-13 shrink-0 items-center justify-center rounded-panel bg-brand-primary font-display text-34 leading-34 tracking-heading text-white"
         >
           N
         </span>
-        <div className="min-w-0 space-y-[3px]">
-          <h2 className="font-display text-[26px] leading-7 tracking-[-0.3px] text-[#FAF9F5]">
+        <div className="min-w-0 space-y-0.75">
+          <h2 className="font-display text-26 leading-7 tracking-heading-xs text-ink-on-dark">
             Install Neuton
           </h2>
-          <p className="text-[13px] font-medium leading-[18px] text-[#A09D96]">
+          <p className="text-13 font-medium leading-18 text-ink-on-dark-soft">
             Quick access from your home screen, even offline.
           </p>
         </div>
@@ -66,7 +66,7 @@ export const InstallAppPopover: React.FC = () => {
         <button
           type="button"
           onClick={state.dismiss}
-          className="pressable h-[46px] w-[116px] shrink-0 rounded-[14px] bg-[#252320] text-[15px] font-medium text-[#FAF9F5]"
+          className="pressable h-11.5 w-29 shrink-0 rounded-panel bg-surface-dark-elevated text-15 font-medium text-ink-on-dark"
         >
           Not now
         </button>
@@ -74,9 +74,9 @@ export const InstallAppPopover: React.FC = () => {
           type="button"
           disabled={state.busy}
           onClick={() => void state.install()}
-          className="pressable flex h-[46px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-brand-primary text-[15px] font-semibold text-white disabled:opacity-60"
+          className="pressable flex h-11.5 flex-1 items-center justify-center gap-2 rounded-panel bg-brand-primary text-15 font-semibold text-white disabled:opacity-60"
         >
-          <InstallIcon className="h-[18px] w-[18px]" />
+          <InstallIcon className="h-4.5 w-4.5" />
           Install
         </button>
       </div>
