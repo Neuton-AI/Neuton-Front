@@ -79,13 +79,16 @@ export const DashboardMetrics: React.FC<IDashboardMetrics> = ({
           className="flex-1"
           labelClassName="text-ink-muted opacity-100"
           middle={
-            <div className="flex w-fit gap-0.5 rounded-full bg-surface-cream-strong p-0.5">
+            <div
+              role="group"
+              aria-label="Profit per order"
+              className="flex w-fit gap-0.5 rounded-full bg-surface-cream-strong p-0.5"
+            >
               {(["average", "median"] as const).map((mode) => (
                 <button
                   key={mode}
-                  role="tab"
-                  aria-selected={profitability === mode}
                   type="button"
+                  aria-pressed={profitability === mode}
                   onClick={() => setProfitability(mode)}
                   className={`rounded-full px-2 py-0.75 text-13 font-medium leading-18 transition-colors duration-200 ${
                     profitability === mode

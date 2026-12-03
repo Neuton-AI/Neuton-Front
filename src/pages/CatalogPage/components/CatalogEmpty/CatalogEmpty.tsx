@@ -26,7 +26,11 @@ export function CatalogEmpty({ tab, canCapture }: { tab: Tab; canCapture: boolea
 
   return (
     <div
-      role="status"
+      role="tabpanel"
+      id="catalog-panel"
+      aria-labelledby={`catalog-tab-${tab}`}
+      aria-live="polite"
+      aria-atomic="true"
       className="mt-3 flex flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center"
     >
       <svg
