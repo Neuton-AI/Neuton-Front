@@ -51,9 +51,14 @@ export function useDeleteShop(userId: UserId, shopId: ShopId): UseMutationResult
   });
 }
 
-export function useCreateShop(userId: UserId): UseMutationResult<{ shop: Shop }, Error, string> {
+export type CreateShopBody = {
+  name: string;
+  countryCode: string;
+};
+
+export function useCreateShop(userId: UserId): UseMutationResult<{ shop: Shop }, Error, CreateShopBody> {
   return useMutation({
-    mutationFn: (name: string) =>
-      apiFetch<{ shop: Shop }>('/shops', { method: 'POST', userId, body: { name } }),
+    mutationFn: (body: CreateShopBody) =>
+      apiFetch<{ shop: Shop }>('/shops', { method: 'POST', userId, body }),
   });
 }

@@ -40,8 +40,8 @@ describe("useProfilePage", () => {
       }),
     );
     const { result } = renderHookWithProviders(() => useProfilePage());
-    await act(() => result.current.createShop("  Bakery  "));
-    expect(body).toEqual({ name: "Bakery" });
+    await act(() => result.current.createShop({ name: "  Bakery  ", countryCode: "IL" }));
+    expect(body).toEqual({ name: "Bakery", countryCode: "IL" });
     expect(reloadMemberships).toHaveBeenCalledOnce();
     expect(selectShop).toHaveBeenCalledWith("new-shop");
     expect(result.current.notice).toBe("Bakery is ready.");
@@ -56,9 +56,9 @@ describe("useProfilePage", () => {
       ),
     );
     const { result } = renderHookWithProviders(() => useProfilePage());
-    await act(() => result.current.createShop("x"));
+    await act(() => result.current.createShop({ name: "x", countryCode: "IL" }));
     expect(result.current.notice).toBeNull();
-    await act(() => result.current.createShop("Bakery"));
+    await act(() => result.current.createShop({ name: "Bakery", countryCode: "IL" }));
     expect(result.current.notice).toBe("Cannot create");
     expect(selectShop).not.toHaveBeenCalled();
   });

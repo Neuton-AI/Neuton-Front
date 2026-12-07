@@ -4,7 +4,7 @@ import {
   useCurrentShop,
   useShopMemberships,
 } from "@/features/auth/auth";
-import { useCreateShop } from "@/features/shops/shopsApi";
+import { useCreateShop, type CreateShopBody } from "@/features/shops/shopsApi";
 import { useIncomingInvitations } from "@/features/shops/shopInvitationsApi";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -49,12 +49,12 @@ export function useProfilePage() {
 
   const createShopMutation = useCreateShop(userId);
 
-  const createShop = async (name: string) => {
+  const createShop = async ({ name, countryCode }: CreateShopBody) => {
     if (!userId || createShopMutation.isPending || name.trim().length < 2)
       return;
     setNotice(null);
     try {
-      const { shop } = await createShopMutation.mutateAsync(name.trim());
+      const { shop } = await createShopMutation.mutateAsync({ name: name.trim(), countryCode });
       // Refresh the membership list before selecting the new shop.
       await reload();
       setActiveShopId(shop.id);

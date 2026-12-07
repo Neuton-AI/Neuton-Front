@@ -1,6 +1,7 @@
 import type React from "react";
 import { IconChevronRight, IconEnvelope, IconStore } from "@/components/icons";
 import type { ShopMembership } from "@/features/shops/types";
+import type { CreateShopBody } from "@/features/shops/shopsApi";
 import { Link } from "react-router-dom";
 import { CreateShopForm } from "./CreateShopForm/CreateShopForm";
 import { SignInMethods } from "../SignInMethods";
@@ -11,7 +12,7 @@ interface IMeTab {
   unreadInvites?: number;
   creating: boolean;
   onSelectShop: (shopId: string, name: string) => void;
-  onCreateShop: (name: string) => void;
+  onCreateShop: (body: CreateShopBody) => void;
 }
 
 export const MeTab: React.FC<IMeTab> = ({

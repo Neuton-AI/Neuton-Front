@@ -38,6 +38,12 @@ it("renders account status and forwards tab and sign-out actions", async () => {
   expect(screen.getByText("Shop ready")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "My Invites" })).toHaveAttribute("href", "/profile/invites");
   expect(screen.getByRole("heading", { name: "Your shops" })).toBeVisible();
+  const createShop = screen.getByRole("button", { name: "Create shop" });
+  await user.type(screen.getByRole("textbox", { name: "Shop name" }), "Bakery");
+  expect(createShop).toBeDisabled();
+  await user.type(screen.getByRole("textbox", { name: "Shop country code" }), "es");
+  await user.click(createShop);
+  expect(model.createShop).toHaveBeenCalledWith({ name: "Bakery", countryCode: "ES" });
   await user.click(screen.getByRole("tab", { name: "shop" }));
   expect(model.setTab).toHaveBeenCalledWith("shop");
   await user.click(screen.getByRole("button", { name: "Sign out" }));
