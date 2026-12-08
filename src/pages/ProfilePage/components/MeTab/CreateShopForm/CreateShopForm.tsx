@@ -1,18 +1,19 @@
 import type React from "react";
 import { FormFields } from "@/components/FormFields/FormFields";
 import { Button } from "@/components/ui";
+import type { CreateShopBody } from "@/features/shops/shopsApi";
 import { useCreateShopForm } from "./CreateShopForm.module";
 
 interface ICreateShopForm {
   busy: boolean;
-  onSubmit: (name: string) => void;
+  onSubmit: (body: CreateShopBody) => void;
 }
 
 export const CreateShopForm: React.FC<ICreateShopForm> = ({
   busy,
   onSubmit,
 }) => {
-  const { handleSubmit, fields, formValues, handleFieldChange, name } =
+  const { handleSubmit, fields, formValues, handleFieldChange, canSubmit } =
     useCreateShopForm({
       busy,
       onSubmit,
@@ -36,7 +37,7 @@ export const CreateShopForm: React.FC<ICreateShopForm> = ({
         size="md"
         block
         loading={busy}
-        disabled={name.trim().length < 2}
+        disabled={!canSubmit}
       >
         Create shop
       </Button>

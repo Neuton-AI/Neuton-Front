@@ -128,7 +128,7 @@ export const ProfilePage: React.FC = () => {
                 unreadInvites={unreadInvites}
                 creating={createShopPending}
                 onSelectShop={handleSelectShop}
-                onCreateShop={(name) => void createShop(name)}
+                onCreateShop={(body) => void createShop(body)}
               />
             ) : planOpen && activeShopId && userId && role ? (
               <PlanUsage userId={userId} shopId={activeShopId} timezone={activeShop?.timezone}
