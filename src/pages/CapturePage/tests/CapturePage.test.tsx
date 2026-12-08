@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, expect, it, vi } from "vitest";
 import { CapturePage } from "../CapturePage";
 import {
@@ -9,7 +10,10 @@ import {
   type CaptureSource,
 } from "../CapturePage.module";
 
-vi.mock("../CapturePage.module", () => ({ useCapturePage: vi.fn() }));
+vi.mock("../CapturePage.module", async (original) => ({
+  ...(await original<typeof import("../CapturePage.module")>()),
+  useCapturePage: vi.fn(),
+}));
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
@@ -71,10 +75,30 @@ const model = (): CapturePageModel => ({
   openCurrentReview: vi.fn(),
 });
 
+it.each(["?kind=order", "?kind=order&orderId=old-order", "?orderId=old-order"])(
+  "redirects retired capture links (%s) before initializing capture",
+  async (query) => {
+    vi.mocked(useCapturePage).mockClear().mockReturnValue(model());
+    const { container } = render(
+      <MemoryRouter initialEntries={[`/capture${query}`]}>
+        <Routes>
+          <Route path="/capture" element={<CapturePage />} />
+          <Route path="/orders" element={<h1>Orders</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "Orders" })).toBeVisible();
+    expect(useCapturePage).not.toHaveBeenCalled();
+    expect(container.querySelector('video, input[type="file"]')).toBeNull();
+  },
+);
+
+const renderCapture = () => render(<CapturePage />, { wrapper: MemoryRouter });
+
 it("wires camera, browse, close and permitted document types", async () => {
   const state = model();
   vi.mocked(useCapturePage).mockReturnValue(state);
-  render(<CapturePage />);
+  renderCapture();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Take photo" }));
   await user.click(screen.getByRole("button", { name: "Upload" }));
@@ -95,7 +119,7 @@ it("keeps Retake, Add and Send separate and disables adding at four sources", as
     stacked: [source("one"), source("two"), source("three")],
   };
   vi.mocked(useCapturePage).mockReturnValue(state);
-  render(<CapturePage />);
+  renderCapture();
   const user = userEvent.setup();
   expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   expect(
@@ -119,7 +143,7 @@ it("keeps Retake, Add and Send separate and disables adding at four sources", as
 it("passes keyboard activation through to Add without requesting motion", async () => {
   const state = { ...model(), current: source("current"), total: 1 };
   vi.mocked(useCapturePage).mockReturnValue(state);
-  render(<CapturePage />);
+  renderCapture();
   expect(
     screen.queryByRole("button", { name: "Upload" }),
   ).not.toBeInTheDocument();
@@ -142,7 +166,7 @@ it("reviews saved sources and the current preview in the same dialog", async () 
     reviewIndex: 0,
   };
   vi.mocked(useCapturePage).mockReturnValue(state);
-  render(<CapturePage />);
+  renderCapture();
   const dialog = within(
     screen.getByRole("dialog", { name: "Review document sources" }),
   );
@@ -181,7 +205,7 @@ it("can reorder the current document in full review at the four-source limit", a
     reviewSources: [...stacked, current],
   };
   vi.mocked(useCapturePage).mockReturnValue(state);
-  render(<CapturePage />);
+  renderCapture();
   const dialog = within(
     screen.getByRole("dialog", { name: "Review document sources" }),
   );
@@ -198,7 +222,7 @@ it("can reorder the current document in full review at the four-source limit", a
 it("offers gallery, file explorer and camera and accepts multiple files", async () => {
   const state = { ...model(), sourcePickerOpen: true };
   vi.mocked(useCapturePage).mockReturnValue(state);
-  render(<CapturePage />);
+  renderCapture();
   const dialog = within(
     screen.getByRole("dialog", { name: "Choose upload source" }),
   );
@@ -226,7 +250,7 @@ it("retains the file preview and allows resubmission after a local save failure"
     total: 1,
     error: "Device storage is full",
   });
-  render(<CapturePage />);
+  renderCapture();
   expect(screen.getByText("document.pdf")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Retake" })).toBeEnabled();

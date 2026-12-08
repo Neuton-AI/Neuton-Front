@@ -1,5 +1,4 @@
 import { useAuth, useShopMemberships } from "@/features/auth/auth";
-import { type MediaKind } from "@/features/uploads/types";
 import {
   MAX_UPLOAD_SOURCES,
   validateUploadFiles,
@@ -27,25 +26,25 @@ export type CaptureSource = {
   file: File;
   previewUrl: string | null;
 };
+export type CaptureKind = "receipt" | "recipe";
 type Collection = { sources: CaptureSource[]; currentId: string | null };
+
+export function useIsRetiredCapture() {
+  const [params] = useSearchParams();
+  return params.getAll("kind").includes("order") || params.has("orderId");
+}
 
 export function useCapturePage() {
   const { user, userId } = useAuth();
   const { activeShopId, hasPermission, loading } = useShopMemberships(user?.id);
   const [params] = useSearchParams();
-  const orderId = params.get("orderId") ?? undefined;
   const requestedKind = params.get("kind");
-  const availableKinds: MediaKind[] = [];
-  if (requestedKind === "order") {
-    if (hasPermission("orders.edit")) availableKinds.push("order");
-  } else {
-    if (hasPermission("receipts.upload")) availableKinds.push("receipt");
-    if (hasPermission("recipes.create")) availableKinds.push("recipe");
-  }
+  const availableKinds: CaptureKind[] = [];
+  if (hasPermission("receipts.upload")) availableKinds.push("receipt");
+  if (hasPermission("recipes.create")) availableKinds.push("recipe");
   const navigate = useNavigate();
-  const [selectedKind, updateKind] = useState<MediaKind>(() => {
+  const [selectedKind, updateKind] = useState<CaptureKind>(() => {
     if (requestedKind === "recipe" || requestedKind === "product") return "recipe";
-    if (requestedKind === "order") return "order";
     return "receipt";
   });
   const [collection, setCollection] = useState<Collection>({
@@ -394,10 +393,6 @@ export function useCapturePage() {
       capturingRef.current
     )
       return;
-    if (kind === "order" && !orderId) {
-      setError("Open this capture from an order to attach its document.");
-      return;
-    }
     busyRef.current = true;
     setBusy(true);
     setError(null);
@@ -406,7 +401,6 @@ export function useCapturePage() {
         collectionRef.current.sources.map((source) => source.file),
         kind,
         { userId, shopId: activeShopId },
-        kind === "order" ? orderId : undefined,
       );
       navigate(kind === "receipt" ? "/catalog?tab=receipts" : "/catalog");
     } catch (cause) {
@@ -431,7 +425,7 @@ export function useCapturePage() {
     availableKinds,
     canCapture,
     loading,
-    setKind: (next: MediaKind) => {
+    setKind: (next: CaptureKind) => {
       if (availableKinds.includes(next) && !collectionRef.current.sources.length && !editingLocked()) {
         updateKind(next);
       }

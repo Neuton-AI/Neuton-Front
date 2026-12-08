@@ -59,7 +59,6 @@ function makeOrderDetail(status: OrderStatus): OrderDetail {
     appliedProfitMargin: "30.00",
     totalCost: "40.00",
     totalAmount: "62.12",
-    documentUrl: null,
     status,
     netProfit: 22.12,
     createdAt: "2026-09-28T10:00:00.000Z",
@@ -313,6 +312,25 @@ describe("OrderDetailPage delivery", () => {
     expect(within(profit).getByText("$22.12")).toBeInTheDocument();
     expect(within(profit).getByText("36% margin")).toBeInTheDocument();
     expect(screen.queryByText("Distance fee")).not.toBeInTheDocument();
+  });
+
+  it("keeps manual actions and hides attachments from older order responses", async () => {
+    api.apiFetch.mockResolvedValue({
+      order: {
+        ...makeOrderDetail("processing"),
+        documentUrl: "https://example.test/order.pdf",
+        sources: [{
+          sourceId: "old-source", storagePath: "shop-1/orders/old.pdf",
+          originalFilename: "old.pdf", contentType: "application/pdf",
+        }],
+      },
+    });
+    renderDetail();
+
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+    expect(screen.queryByText("Original scans")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "View attached document" })).not.toBeInTheDocument();
   });
 
   it("shows the three footer actions in order for a processing order", async () => {

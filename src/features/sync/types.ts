@@ -46,10 +46,10 @@ export type PendingScan = {
   documentKey: string;
   id: string;
   kind: MediaKind;
-  orderId?: string;
   filenames: string[];
   createdAt: number;
 };
+export type StoredScan = PendingScan | (Omit<PendingScan, 'kind'> & { kind: 'order' });
 export type PendingPull = {
   key: string;
   scope: string;

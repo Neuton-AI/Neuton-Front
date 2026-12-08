@@ -12,7 +12,6 @@ const sampleOrder: Order = {
   appliedProfitMargin: null,
   totalCost: '40.00',
   totalAmount: '62.12',
-  documentUrl: null,
   status: 'processing',
   netProfit: 22.12,
   createdAt: '2026-09-28T10:00:00.000Z',

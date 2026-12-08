@@ -653,6 +653,67 @@ describe('local-first persistence and synchronization', () => {
     });
   });
 
+  it('discards a retired order scan while replaying current scans and a manual order edit', async () => {
+    const orderId = 'manual-order';
+    const orderKey = documentKey(scope, 'order', orderId);
+    const retiredScan = {
+      key: 'retired-scan',
+      id: 'retired-scan',
+      scope: scope.key,
+      documentKey: orderKey,
+      orderId,
+      kind: 'order',
+      filenames: ['retired.jpg'],
+      createdAt: 50,
+    };
+    await store.transaction(['documents', 'scans', 'blobs'], (tx) => {
+      tx.objectStore('documents').put({
+        ...original, key: orderKey, kind: 'order', id: orderId,
+        data: { id: orderId, customerName: 'Before' }, serverVersion: 100,
+      } satisfies LocalDocument);
+      tx.objectStore('scans').put(retiredScan);
+      tx.objectStore('blobs').put({
+        key: retiredScan.key, scope: scope.key,
+        files: [new File(['retired'], 'retired.jpg', { type: 'image/jpeg' }).slice()],
+      });
+    });
+    await documentFetch(`/orders/${orderId}`, {
+      ...context, method: 'PATCH', body: { customerName: 'Edited offline' },
+    });
+    const photo = new File(['scan'], 'current.jpg', { type: 'image/jpeg' });
+    await saveScan([photo], 'recipe', context);
+    await saveScan([photo], 'receipt', context);
+    const activeScans = (await store.scans(scope.key))
+      .filter((scan) => scan.id !== retiredScan.id);
+    const completed: string[] = [];
+    api.fetch.mockImplementation(async (path: string, options) => {
+      if (path === '/uploads/complete') {
+        expect(activeScans.map((scan) => scan.id)).toContain(options.body.uploadId);
+        completed.push(options.body.uploadId);
+        return { queued: true };
+      }
+      if (path === '/sync/changes') return changePage([]);
+      if (path === `/orders/${orderId}`) {
+        expect(options.method).toBe('PATCH');
+        expect(options.body).toMatchObject({ customerName: 'Edited offline' });
+        return { order: { id: orderId, customerName: 'Edited offline' } };
+      }
+      throw new Error(path);
+    });
+    online();
+    await syncDocuments(scope, context);
+    expect(completed.sort()).toEqual(activeScans.map((scan) => scan.id).sort());
+    expect(await store.scans(scope.key)).toEqual([]);
+    expect(await store.get('blobs', retiredScan.key)).toBeUndefined();
+    expect(await store.writes(scope.key)).toEqual([]);
+    expect(await store.get('documents', orderKey)).toMatchObject({
+      data: { customerName: 'Edited offline' },
+    });
+    api.fetch.mockClear();
+    await syncDocuments(scope, context);
+    expect(api.fetch.mock.calls.map(([path]) => path)).toEqual(['/sync/changes']);
+  });
+
   it('stores binary scans separately and retains both blobs and queue on failure', async () => {
     await saveScan(
       [new File(['scan bytes'], 'scan.jpg', { type: 'image/jpeg' })],

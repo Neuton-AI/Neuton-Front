@@ -23,7 +23,6 @@ export type UploadSession = {
   /** Kept even if the initial presign response is lost, so retries cannot create another document. */
   clientRequestId: string;
   kind: MediaKind;
-  orderId?: string;
   uploadId: string | null;
   receiptId: string | null;
   recipeId: string | null;
@@ -39,7 +38,6 @@ type UploadSourcesOptions = {
   session?: UploadSession | null;
   onProgress?: (session: UploadSession) => void;
   persistProgress?: (session: UploadSession) => Promise<void>;
-  orderId?: string;
 };
 
 export class UploadSourcesError extends Error {
@@ -88,7 +86,6 @@ export async function uploadSources(
     session: previous,
     onProgress,
     persistProgress,
-    orderId,
     signal: callerSignal,
   }: UploadSourcesOptions,
 ): Promise<UploadCompleteResponse> {
@@ -99,7 +96,6 @@ export async function uploadSources(
   if (
     previous &&
     (previous.kind !== kind ||
-      previous.orderId !== orderId ||
       previous.sources.length !== files.length ||
       previous.sources.some((source, index) => source.file !== files[index]))
   ) {
@@ -115,7 +111,6 @@ export async function uploadSources(
     : {
         clientRequestId: crypto.randomUUID(),
         kind,
-        ...(orderId ? { orderId } : {}),
         uploadId: null,
         receiptId: null,
         recipeId: null,
@@ -190,7 +185,6 @@ export async function uploadSources(
                 contentType: file.type,
                 byteSize: file.size,
               })),
-              ...(orderId ? { orderId } : {}),
             },
       });
 

@@ -209,7 +209,6 @@ export async function saveScan(
   files: readonly File[],
   kind: MediaKind,
   context: RequestOptions,
-  orderId?: string,
 ) {
   const error = validateUploadFiles(files);
   if (error) throw new Error(error);
@@ -253,26 +252,23 @@ export async function saveScan(
   try {
     await store.transaction(['documents', 'scans', 'blobs'], (tx) => {
       signal?.throwIfAborted();
-      // Attachments to an existing order do not create another order card.
-      if (kind !== 'order')
-        tx.objectStore('documents').put({
-          key,
-          scope: scope.key,
-          kind: documentKind,
-          id,
-          updatedAt: createdAt,
-          data,
-          deleted: false,
-          localOnly: true,
-          syncStatus: 'pending-push',
-        } satisfies LocalDocument);
+      tx.objectStore('documents').put({
+        key,
+        scope: scope.key,
+        kind: documentKind,
+        id,
+        updatedAt: createdAt,
+        data,
+        deleted: false,
+        localOnly: true,
+        syncStatus: 'pending-push',
+      } satisfies LocalDocument);
       tx.objectStore('scans').put({
         key: id,
         scope: scope.key,
         documentKey: key,
         id,
         kind,
-        orderId,
         filenames: files.map((file) => file.name),
         createdAt,
       } satisfies PendingScan);
@@ -287,11 +283,11 @@ export async function saveScan(
     await recordError(error, {
       scope,
       entity: kind,
-      documentId: orderId ?? null,
+      documentId: null,
       savedLocally: false,
       operation: 'upload',
       phase: 'local-persistence',
-      operationId: `local-scan:${kind}:${orderId ?? ''}`,
+      operationId: `local-scan:${kind}`,
       revision: 0,
     });
     throw new Error(
@@ -304,10 +300,10 @@ export async function saveScan(
   await supersedeLocalErrors({
     scope,
     entity: kind,
-    documentId: orderId ?? null,
+    documentId: null,
     operation: 'upload',
     phase: 'local-persistence',
-    operationId: `local-scan:${kind}:${orderId ?? ''}`,
+    operationId: `local-scan:${kind}`,
     revision: createdAt,
   });
   store.changed();

@@ -1,5 +1,3 @@
-import type { DocumentSource } from '@/features/uploads/types';
-
 export type OrderStatus = 'processing' | 'delivered' | 'cancelled';
 
 export type OrderPaymentSummary = {
@@ -60,7 +58,6 @@ export type Order = {
   appliedProfitMargin?: string | null;
   totalCost?: string;
   totalAmount: string;
-  documentUrl: string | null;
   status: OrderStatus;
   paymentSummary?: OrderPaymentSummary;
   netProfit?: number;
@@ -89,7 +86,6 @@ export type OrderDetailItem = {
 
 export type OrderDetail = Order & {
   items: OrderDetailItem[];
-  sources?: DocumentSource[];
   paymentHistory?: OrderPayment[];
   cancellationMadeItems?: boolean | null;
   cancelledAt?: string | null;

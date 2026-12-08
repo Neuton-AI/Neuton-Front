@@ -1,7 +1,8 @@
 import type React from "react";
 import { useState } from "react";
+import { Navigate } from "react-router-dom";
 import { ErrorState } from "@/components/feedback";
-import { useCapturePage } from "./CapturePage.module";
+import { useCapturePage, useIsRetiredCapture } from "./CapturePage.module";
 import { CaptureControls } from "./components/CaptureControls/CaptureControls";
 import { CaptureDropzone } from "./components/CaptureDropzone/CaptureDropzone";
 import { CaptureFileInputs } from "./components/CaptureFileInputs/CaptureFileInputs";
@@ -13,6 +14,13 @@ import { CaptureViewport } from "./components/CaptureViewport/CaptureViewport";
 import "./CapturePage.css";
 
 export const CapturePage: React.FC = () => {
+  if (useIsRetiredCapture()) {
+    return <Navigate to="/orders" replace />;
+  }
+  return <CaptureContent />;
+};
+
+function CaptureContent() {
   const model = useCapturePage();
   const [instant, setInstant] = useState(false);
   return (
@@ -58,4 +66,4 @@ export const CapturePage: React.FC = () => {
       {model.canCapture && <CaptureReview model={model} instant={instant} setInstant={setInstant} />}
     </main>
   );
-};
+}
