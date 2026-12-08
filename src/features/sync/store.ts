@@ -1,5 +1,5 @@
 import { currentOrderCacheAccess, orderCacheAccess, projectOrderCache, type OrderCacheAccess } from '@/features/orders/cacheProjection';
-import type { Kind, LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork } from './types';
+import type { Kind, LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork, StoredScan } from './types';
 
 const DATABASE = 'neuton-documents-v1';
 const STORES = [
@@ -119,7 +119,7 @@ export async function documents(scope: string) {
   return local.map((row) => row.kind === 'order' ? projectStoredOrder(row, access) : row);
 }
 export const writes = (scope: string) => rows<PendingWrite>('writes', scope);
-export const scans = (scope: string) => rows<PendingScan>('scans', scope);
+export const scans = (scope: string) => rows<StoredScan>('scans', scope);
 export const rejectedWork = (scope: string) => rows<RejectedSyncWork>('rejected', scope);
 
 export async function removeUnreadableDocuments(scope: string, kinds: Kind[], signal?: AbortSignal) {
@@ -175,7 +175,7 @@ export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSig
   changed();
 }
 
-export async function removeScan(scan: PendingScan, signal?: AbortSignal) {
+export async function removeScan(scan: StoredScan, signal?: AbortSignal) {
   signal?.throwIfAborted();
   await transaction(['scans', 'blobs'], (tx) => {
     signal?.throwIfAborted();

@@ -652,7 +652,6 @@ async function pushScan(
     const session: UploadSession = {
       clientRequestId: scan.id,
       kind: scan.kind,
-      orderId: scan.orderId,
       uploadId: scan.upload?.uploadId ?? null,
       receiptId: scan.upload?.receiptId ?? null,
       recipeId: scan.upload?.recipeId ?? null,
@@ -678,7 +677,6 @@ async function pushScan(
       context: { userId: context.userId ?? null, shopId: scope.shopId },
       signal: context.signal,
       session,
-      orderId: scan.orderId,
       persistProgress: async (progress) => {
         await store.transaction(['scans'], (tx) => {
           context.signal?.throwIfAborted();

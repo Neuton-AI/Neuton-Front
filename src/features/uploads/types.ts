@@ -27,7 +27,7 @@ export type GroupPresignResponse = {
   expiresIn: number;
 };
 
-export type MediaKind = 'receipt' | 'recipe' | 'product' | 'order';
+export type MediaKind = 'receipt' | 'recipe' | 'product';
 
 export type SourcePreview = {
   storagePath: string;
