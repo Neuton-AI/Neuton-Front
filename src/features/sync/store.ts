@@ -175,6 +175,16 @@ export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSig
   changed();
 }
 
+export async function removeScan(scan: PendingScan, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  await transaction(['scans', 'blobs'], (tx) => {
+    signal?.throwIfAborted();
+    tx.objectStore('scans').delete(scan.key);
+    tx.objectStore('blobs').delete(scan.key);
+  });
+  changed();
+}
+
 export async function rejectScan(scan: PendingScan, signal?: AbortSignal) {
   await transaction(['scans', 'rejected', 'documents'], async (tx) => {
     const queue = tx.objectStore('scans');

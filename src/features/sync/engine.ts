@@ -258,17 +258,23 @@ async function transfer(
   };
   try {
     for (const scan of await store.scans(scope.key)) {
+      const identity: ErrorContext = {
+        scope,
+        entity: scan.kind,
+        savedLocally: true,
+        documentId: scan.id,
+        operation: 'upload',
+        phase: 'completion',
+        operationId: scan.id,
+        revision: scan.createdAt,
+      };
+      if (scan.kind === 'order') {
+        await store.removeScan(scan, context.signal);
+        await resolveErrors(identity, 'superseded');
+        continue;
+      }
       await attempt(
-        {
-          scope,
-          entity: scan.kind,
-          savedLocally: true,
-          documentId: scan.id,
-          operation: 'upload',
-          phase: 'completion',
-          operationId: scan.id,
-          revision: scan.createdAt,
-        },
+        identity,
         () => pushScan(scope, context, scan),
         { rejectWork: (signal) => store.rejectScan(scan, signal) },
       );
@@ -692,11 +698,5 @@ async function pushScan(
       },
     });
   }
-  context.signal?.throwIfAborted();
-  await store.transaction(['scans', 'blobs'], (tx) => {
-    context.signal?.throwIfAborted();
-    tx.objectStore('scans').delete(scan.key);
-    tx.objectStore('blobs').delete(scan.key);
-  });
-  store.changed();
+  await store.removeScan(scan, context.signal);
 }
