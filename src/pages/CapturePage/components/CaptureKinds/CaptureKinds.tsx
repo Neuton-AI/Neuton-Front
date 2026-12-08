@@ -1,18 +1,16 @@
 import type React from "react";
-import type { MediaKind } from "@/features/uploads/types";
+import type { CaptureKind } from "../../CapturePage.module";
 
-const LABELS: Record<MediaKind, string> = {
+const LABELS: Record<CaptureKind, string> = {
   receipt: "Receipt",
   recipe: "Recipe",
-  product: "Recipe",
-  order: "Order",
 };
 
 interface ICaptureKinds {
-  kind: MediaKind;
-  availableKinds: readonly MediaKind[];
+  kind: CaptureKind;
+  availableKinds: readonly CaptureKind[];
   disabled: boolean;
-  onSelect: (kind: MediaKind) => void;
+  onSelect: (kind: CaptureKind) => void;
 }
 
 export const CaptureKinds: React.FC<ICaptureKinds> = ({

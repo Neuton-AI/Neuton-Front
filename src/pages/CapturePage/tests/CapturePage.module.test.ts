@@ -42,7 +42,7 @@ describe("capture collection", () => {
     act(() => result.current.setKind("recipe"));
     act(() => result.current.onPick([photo()]));
     await act(async () => result.current.submit());
-    expect(boundary.upload).toHaveBeenCalledWith([expect.any(File)], "receipt", expect.anything(), undefined);
+    expect(boundary.upload).toHaveBeenCalledWith([expect.any(File)], "receipt", expect.anything());
   });
   it("counts the current preview, adds it once, and retakes only the current capture", async () => {
     const { result } = renderHookWithProviders(() => useCapturePage());
@@ -260,11 +260,11 @@ describe("capture collection", () => {
     expect(result.current.current?.file.name).toBe("capture.jpg");
     expect(result.current.total).toBe(1);
   });
-  it.each(["receipt", "recipe", "product", "order"])(
+  it.each(["receipt", "recipe", "product"])(
     "sends %s sources in order exactly once including current",
     async (kind) => {
       const { result } = renderHookWithProviders(() => useCapturePage(), {
-        route: `/capture?kind=${kind}&orderId=00000000-0000-4000-8000-000000000001`,
+        route: `/capture?kind=${kind}`,
       });
       const files = [
         photo("1"),
@@ -281,7 +281,6 @@ describe("capture collection", () => {
         files,
         kind === "product" ? "recipe" : kind,
         { userId: "userId-1", shopId: "shop-1" },
-        kind === "order" ? "00000000-0000-4000-8000-000000000001" : undefined,
       );
       expect(boundary.navigate).toHaveBeenCalled();
     },
@@ -337,7 +336,6 @@ describe("capture collection", () => {
       [second, first],
       "receipt",
       expect.anything(),
-      undefined,
     );
   });
   it("native picker cancellation exits replacement mode", () => {
@@ -351,14 +349,5 @@ describe("capture collection", () => {
       "current",
     ]);
     expect(result.current.total).toBe(3);
-  });
-  it("rejects targetless order submission before creating any upload", async () => {
-    const { result } = renderHookWithProviders(() => useCapturePage(), {
-      route: "/capture?kind=order",
-    });
-    act(() => result.current.onPick([photo()]));
-    await act(async () => result.current.submit());
-    expect(result.current.error).toMatch(/from an order/);
-    expect(boundary.upload).not.toHaveBeenCalled();
   });
 });

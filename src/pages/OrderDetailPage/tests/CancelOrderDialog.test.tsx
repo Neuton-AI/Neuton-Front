@@ -7,7 +7,7 @@ import { CancelOrderDialog } from '../components/CancelOrderDialog/CancelOrderDi
 const order: OrderDetail = {
   id: 'order-1', shopId: 'shop-1', orderNumber: 1048, userId: null, customerName: 'Maya Cohen',
   orderDate: '2026-11-21', destinationAddress: null, deliveryDistanceKm: '0.00', deliveryFee: '0.00',
-  appliedProfitMargin: null, totalCost: '75.00', totalAmount: '200.00', documentUrl: null,
+  appliedProfitMargin: null, totalCost: '75.00', totalAmount: '200.00',
   status: 'processing', netProfit: 125, createdAt: '2026-11-21', paymentHistory: [],
   paymentSummary: { status: 'unpaid', totalReceived: '0.00', balanceDue: '200.00', refundDue: '0.00', depositAmount: '0.00', depositDate: null },
   items: [

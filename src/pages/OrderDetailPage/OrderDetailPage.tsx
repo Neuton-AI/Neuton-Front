@@ -1,6 +1,5 @@
 import type React from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog/ConfirmDialog";
-import { DocumentSources } from "@/components/DocumentSources/DocumentSources";
 import { Sheet, SheetSection } from "@/components/Sheet/Sheet";
 import { ErrorState, InlineNotice, Skeleton } from "@/components/feedback";
 import { formatMoney } from "@/lib/format";
@@ -59,25 +58,6 @@ export const OrderDetailPage: React.FC = () => {
                 </span>
               </div>
             </SheetSection>}
-            {order.sources?.length ? (
-              <SheetSection title="Original scans">
-                <DocumentSources
-                  userId={model.userId}
-                  shopId={model.activeShopId}
-                  sources={order.sources}
-                />
-              </SheetSection>
-            ) : null}
-            {order.documentUrl ? (
-              <a
-                href={order.documentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="pressable text-label font-medium text-ink underline"
-              >
-                View attached document
-              </a>
-            ) : null}
           </>
         ) : !error ? (
           <Skeleton className="shrink-0 h-22" />
