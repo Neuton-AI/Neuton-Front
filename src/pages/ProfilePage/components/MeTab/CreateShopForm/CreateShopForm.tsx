@@ -2,6 +2,7 @@ import type React from "react";
 import { FormFields } from "@/components/FormFields/FormFields";
 import { Button } from "@/components/ui";
 import type { CreateShopBody } from "@/features/shops/shopsApi";
+import { CountryPicker } from "./CountryPicker";
 import { useCreateShopForm } from "./CreateShopForm.module";
 
 interface ICreateShopForm {
@@ -13,7 +14,7 @@ export const CreateShopForm: React.FC<ICreateShopForm> = ({
   busy,
   onSubmit,
 }) => {
-  const { handleSubmit, fields, formValues, handleFieldChange, canSubmit } =
+  const { handleSubmit, fields, formValues, setName, canSubmit, countryCode, setCountryCode } =
     useCreateShopForm({
       busy,
       onSubmit,
@@ -29,8 +30,9 @@ export const CreateShopForm: React.FC<ICreateShopForm> = ({
       <FormFields
         fields={fields}
         values={formValues}
-        onChange={handleFieldChange}
+        onChange={(_field, value) => setName(value)}
       />
+      <CountryPicker countryCode={countryCode} disabled={busy} onChange={setCountryCode} />
       <Button
         type="submit"
         variant="primary"

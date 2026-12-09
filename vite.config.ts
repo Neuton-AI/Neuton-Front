@@ -92,6 +92,8 @@ export default defineConfig({
       includeAssets: ['icons/*.png'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff,woff2}'],
+        // Country flags load as needed by the shop picker.
+        globIgnores: ['**/node_modules/**/*', 'flags/*.svg'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/auth(?:\/|$)/],
         // Activate updates only after existing tabs close, keeping their chunks intact.

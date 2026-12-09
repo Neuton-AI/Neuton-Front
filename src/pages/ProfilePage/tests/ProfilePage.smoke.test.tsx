@@ -14,6 +14,35 @@ vi.mock(
 );
 beforeEach(resetAuth);
 
+it("sends the default and changed country to the shop API and keeps the selection after failure", async () => {
+  authState.hasMembership = false;
+  authState.activeShopId = null;
+  const payloads: unknown[] = [];
+  server.use(http.post(apiPath("/shops"), async ({ request }) => {
+    payloads.push(await request.json());
+    return HttpResponse.json({ error: { message: "Please try again" } }, { status: 422 });
+  }));
+  const user = userEvent.setup();
+  renderWithRouter(<ProfilePage />);
+  await user.type(screen.getByRole("textbox", { name: "Shop name" }), "Bakery");
+  const submit = screen.getByRole("button", { name: "Create shop" });
+  await user.click(submit);
+  await screen.findByText("Please try again");
+
+  const country = screen.getByRole("button", { name: "Country" });
+  await user.click(country);
+  await user.type(screen.getByRole("combobox"), "Spain");
+  await user.click(screen.getByRole("option", { name: "Spain" }));
+  await user.click(submit);
+  await waitFor(() => expect(payloads).toEqual([
+    { name: "Bakery", countryCode: "US" },
+    { name: "Bakery", countryCode: "ES" },
+  ]));
+  await screen.findByText("Please try again");
+  expect(country).toHaveTextContent("Spain");
+  expect(country).toBeEnabled();
+});
+
 it('requires confirmation of the Paddle quote and preserves usage until Team is activated', async () => {
   let state = 'idle';
   const preview = vi.fn(() => HttpResponse.json({

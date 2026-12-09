@@ -2,6 +2,7 @@ import type { FormField } from "@/components/FormFields/schema";
 import { validateFields } from "@/components/FormFields/schema";
 import type { CreateShopBody } from "@/features/shops/shopsApi";
 import { useState } from "react";
+import { countries } from "./countries";
 
 export function useCreateShopForm({
   busy,
@@ -11,9 +12,9 @@ export function useCreateShopForm({
   onSubmit: (body: CreateShopBody) => void;
 }) {
   const [name, setName] = useState("");
-  const [countryCode, setCountryCode] = useState("");
+  const [countryCode, setCountryCode] = useState("US");
 
-  const formValues = { name, countryCode };
+  const formValues = { name };
   const fields: readonly FormField<typeof formValues>[] = [
     {
       kind: "input",
@@ -26,31 +27,13 @@ export function useCreateShopForm({
       maxLength: 120,
       required: true,
     },
-    {
-      kind: "input",
-      name: "countryCode",
-      id: "new-shop-country",
-      label: "Shop country code",
-      hint: "Enter a two-letter country code, such as IL for Israel.",
-      dense: true,
-      autoComplete: "country",
-      maxLength: 2,
-      required: true,
-    },
   ];
-  const canSubmit = name.trim().length >= 2 && /^[A-Za-z]{2}$/.test(countryCode);
-  const handleFieldChange = (field: keyof typeof formValues, value: string) => {
-    if (field === "name") {
-      setName(value);
-    } else {
-      setCountryCode(value);
-    }
-  };
+  const canSubmit = name.trim().length >= 2 && countries.some((country) => country.code === countryCode);
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || !canSubmit || Object.keys(validateFields(fields, formValues)).length) return;
-    onSubmit({ name: name.trim(), countryCode: countryCode.toUpperCase() });
+    onSubmit({ name: name.trim(), countryCode });
   };
-  return { handleSubmit, fields, formValues, handleFieldChange, canSubmit };
+  return { handleSubmit, fields, formValues, setName, canSubmit, countryCode, setCountryCode };
 }
 export type CreateShopFormModel = ReturnType<typeof useCreateShopForm>;

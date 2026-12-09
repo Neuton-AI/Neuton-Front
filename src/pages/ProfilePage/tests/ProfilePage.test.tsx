@@ -1,5 +1,5 @@
 import { renderWithRouter } from "@/test/render";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { ProfilePage } from "../ProfilePage";
@@ -39,11 +39,33 @@ it("renders account status and forwards tab and sign-out actions", async () => {
   expect(screen.getByRole("link", { name: "My Invites" })).toHaveAttribute("href", "/profile/invites");
   expect(screen.getByRole("heading", { name: "Your shops" })).toBeVisible();
   const createShop = screen.getByRole("button", { name: "Create shop" });
-  await user.type(screen.getByRole("textbox", { name: "Shop name" }), "Bakery");
+  const country = screen.getByRole("button", { name: "Country" });
+  expect(country).toHaveTextContent("United States");
   expect(createShop).toBeDisabled();
-  await user.type(screen.getByRole("textbox", { name: "Shop country code" }), "es");
+  const shopName = screen.getByRole("textbox", { name: "Shop name" });
+  await user.type(shopName, "Bakery");
   await user.click(createShop);
-  expect(model.createShop).toHaveBeenCalledWith({ name: "Bakery", countryCode: "ES" });
+  expect(model.createShop).toHaveBeenLastCalledWith({ name: "Bakery", countryCode: "US" });
+
+  await user.click(country);
+  const search = screen.getByRole("combobox", { name: "Search countries" });
+  expect(search).toHaveFocus();
+  await user.type(search, "sPaIn");
+  expect(screen.getByRole("option", { name: "Spain" })).toBeVisible();
+  await user.click(shopName);
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(country).toHaveTextContent("United States");
+
+  await user.click(country);
+  expect(screen.getByRole("combobox")).toHaveValue("");
+  await user.type(screen.getByRole("combobox"), "eS");
+  const options = within(screen.getByRole("listbox")).getAllByRole("option");
+  expect(options[0]).toHaveAccessibleName("Spain");
+  await user.click(options[0]);
+  expect(country).toHaveTextContent("Spain");
+  expect(country).toHaveFocus();
+  await user.click(createShop);
+  expect(model.createShop).toHaveBeenLastCalledWith({ name: "Bakery", countryCode: "ES" });
   await user.click(screen.getByRole("tab", { name: "shop" }));
   expect(model.setTab).toHaveBeenCalledWith("shop");
   await user.click(screen.getByRole("button", { name: "Sign out" }));
