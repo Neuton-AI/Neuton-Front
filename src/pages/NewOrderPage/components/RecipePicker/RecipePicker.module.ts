@@ -1,4 +1,3 @@
-import { recipeOrderPricing } from '@/features/recipes/selectors';
 import type { Recipe } from '@/features/recipes/types';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
@@ -23,7 +22,7 @@ export function useRecipePicker(
   const listId = useId();
   const term = query.trim().toLowerCase();
   const matches = recipes.filter(recipe => recipe.name.toLowerCase().includes(term));
-  const selectable = matches.filter(recipe => recipeOrderPricing(recipe).orderPricing);
+  const selectable = matches.filter(recipe => recipe.orderPricing);
   const selectableIds = new Set(selectable.map(recipe => recipe.id));
   const activeIndex = selectable.findIndex(recipe => recipe.id === activeId);
   const optionId = (recipeId: string) => `${listId}-${recipeId}`;

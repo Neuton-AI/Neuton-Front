@@ -1,6 +1,5 @@
 import type { OrderReviewDetails } from '@/features/orders/types';
 import type { Recipe } from '@/features/recipes/types';
-import { recipeOrderPricing } from '@/features/recipes/selectors';
 import { eligibleRecipe, type Selection } from './orderDraft';
 
 type Correction = { recipe: Recipe | null; basedOnVersion?: number };
@@ -14,7 +13,7 @@ export function reviewOverlay(selections: readonly Selection[], details: OrderRe
     const correction = details.currentItems.find(item => item.recipeId === selection.recipeId);
     if (correction) {
       const previous = selection.lastKnownRecipe;
-      const unitCost = recipeOrderPricing(previous).orderPricing?.unitCost ?? '0.0000';
+      const unitCost = previous.orderPricing?.unitCost ?? '0.0000';
       overlay[selection.recipeId] = { basedOnVersion, recipe: {
         ...previous, name: correction.name, isActive: true, status: 'verified',
         orderPricingError: null,
@@ -48,7 +47,7 @@ export function reconcileOverlay(overlay: ReviewOverlay, catalog: readonly Recip
       if (!local || local.isActive !== correction.isActive || local.status !== correction.status) retained[id] = entry;
       continue;
     }
-    const localPrice = local && recipeOrderPricing(local).orderPricing;
+    const localPrice = local && local.orderPricing;
     const equivalent = local && eligibleRecipe(local) && localPrice &&
       local.name === correction.name && localPrice.unitPrice === correction.orderPricing?.unitPrice &&
       localPrice.costComplete === correction.orderPricing.costComplete;

@@ -57,14 +57,26 @@ function makeRecipe(status: RecipeStatus): Recipe {
 
 /** Answers GET /recipes/:id from a status the verify mock can move forward. */
 function mockApi() {
+  function unlinkedRecipe(status: RecipeStatus) {
+    const recipe = makeRecipe(status);
+    Object.assign(recipe.costing, {
+      costComplete: false, linkedCount: 0, unresolvedCount: 1,
+      unitCost: null, batchCost: null, retailPrice: null, inStock: false,
+    });
+    Object.assign(recipe.costing.ingredients[0]!, {
+      inventoryItemId: null, linked: false, averageUnitCost: null, lineCost: null,
+    });
+    recipe.orderPricing = { unitPrice: "0.50", unitCost: "0.5000", costComplete: false };
+    return recipe;
+  }
   const current = { status: "unverified" as RecipeStatus };
 
   api.apiFetch.mockImplementation(async (path: string) => {
     if (path.startsWith("/recipes/") && path.endsWith("/verify")) {
       current.status = "verified";
-      return { recipe: makeRecipe("verified") };
+      return { recipe: unlinkedRecipe("verified") };
     }
-    return { recipe: makeRecipe(current.status) };
+    return { recipe: unlinkedRecipe(current.status) };
   });
 
   return current;
@@ -151,7 +163,7 @@ describe("RecipeDetailPage verification", () => {
     }
   });
 
-  it("recognizes a supermarket price link when the server omits linked counters and flags", async () => {
+  it("displays the server link state for a supermarket price", async () => {
     const recipe = makeRecipe("unverified");
     recipe.costing.ingredients[0]!.inventoryItemId = null;
     recipe.costing.ingredients[0]!.generalPriceId = "price-1";
@@ -275,12 +287,12 @@ describe("RecipeDetailPage archive", () => {
     renderDetail();
     await user.click(await screen.findByRole("button", { name: "Archive Recipe" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/ingredients, scans, and order history will be kept/));
-    expect(api.apiFetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "DELETE" }));
+    expect(api.apiFetch).not.toHaveBeenCalledWith("/recipes/rp-1/archive", expect.anything());
     expect(screen.getByText("Tomato Soup")).toBeInTheDocument();
     confirm.mockRestore();
   });
 
-  it("calls DELETE /recipes/:id after confirmation", async () => {
+  it("posts to the recipe archive route after confirmation", async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const current = mockApi();
@@ -293,8 +305,8 @@ describe("RecipeDetailPage archive", () => {
 
     await waitFor(() =>
       expect(api.apiFetch).toHaveBeenCalledWith(
-        "/recipes/rp-1",
-        expect.objectContaining({ method: "DELETE", shopId: "shop-1" }),
+        "/recipes/rp-1/archive",
+        expect.objectContaining({ method: "POST", shopId: "shop-1" }),
       ),
     );
     expect(
@@ -307,9 +319,10 @@ describe("RecipeDetailPage archive", () => {
     const user = userEvent.setup();
     vi.spyOn(window, "confirm").mockReturnValue(true);
     api.apiFetch.mockImplementation(
-      async (_path: string, init?: { method?: string }) => {
-        if (init?.method === "DELETE")
+      async (path: string) => {
+        if (path === "/recipes/rp-1/archive") {
           throw new Error("Could not archive the recipe.");
+        }
         return { recipe: makeRecipe("verified") };
       },
     );
@@ -370,6 +383,9 @@ describe.each(["verified", "unverified"] as const)(
           },
         ];
         recipe.costing.costComplete = !hasUnlinked;
+        recipe.costing.linkedCount = hasUnlinked ? 1 : 2;
+        recipe.costing.totalCount = 2;
+        recipe.costing.unresolvedCount = hasUnlinked ? 1 : 0;
         api.apiFetch.mockResolvedValue({ recipe });
         renderDetail();
         expect(

@@ -28,11 +28,8 @@ const fill = (model: ReturnType<typeof useNewOrderPage>) => {
   model.handleFieldChange('destinationAddress', '  12 Main St  ');
 };
 describe('useNewOrderPage local integration', () => {
-  it('uses only the local catalog and prices partial zero selections immediately', async () => {
-    let forbidden = 0;
+  it('prices partial zero selections immediately from the local catalog', async () => {
     server.use(
-      http.get(apiPath('/recipes/orderable'), () => { forbidden++; return HttpResponse.json({ recipes: [] }); }),
-      http.post(apiPath('/orders/quote'), () => { forbidden++; return HttpResponse.json({}); }),
       http.get(apiPath('/recipes'), () => HttpResponse.json({ recipes: [{ ...recipe, orderPricing: { unitPrice: '0.00', unitCost: '0.0000', costComplete: false } }] })),
     );
     const { result } = renderHookWithProviders(() => useNewOrderPage());
@@ -40,7 +37,6 @@ describe('useNewOrderPage local integration', () => {
     act(() => result.current.changeQuantity(result.current.recipes[0]!, 2));
     expect(result.current.quantityOf(recipe.id)).toBe(2);
     expect(result.current.subtotal).toBe(0);
-    expect(forbidden).toBe(0);
   });
   it('sends final zero fee, separate delivery date and reviewed prices without distance/overrides', async () => {
     let body: unknown;
@@ -62,7 +58,10 @@ describe('useNewOrderPage local integration', () => {
   });
   it('retains the selected draft and form edits after a failed save and submits once', async () => {
     let writes = 0;
-    server.use(http.post(apiPath('/orders'), () => { writes++; return HttpResponse.json({ error: { message: 'Cannot save' } }, { status: 503 }); }));
+    server.use(http.post(apiPath('/orders'), () => {
+      writes++;
+      return HttpResponse.json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Cannot save' } }, { status: 503 });
+    }));
     const { result } = renderHookWithProviders(() => useNewOrderPage());
     await waitFor(() => expect(result.current.recipes).toHaveLength(1));
     act(() => { result.current.changeQuantity(result.current.recipes[0]!, 1); fill(result.current); });

@@ -1,4 +1,5 @@
 import { apiFetch, ApiError, requestScopeSignal, type RequestOptions } from '@/lib/api';
+import type { ReceiptDetail } from '@/features/receipts/types';
 import { type MediaKind } from '@/features/uploads/types';
 import { validateUploadFiles } from '@/features/uploads/uploadSources';
 import { syncDocuments } from './engine';
@@ -25,6 +26,11 @@ const kinds: Record<string, Kind> = {
   recipes: 'recipe',
   orders: 'order',
 };
+
+function hasReceiptDetails(data: DocumentData | ReceiptDetail | undefined): boolean {
+  return Array.isArray(data?.items) && Array.isArray(data?.sources);
+}
+
 export async function documentFetch<T>(
   path: string,
   context: RequestOptions,
@@ -32,19 +38,24 @@ export async function documentFetch<T>(
   const url = new URL(path, 'https://local');
   const [collection, id, action] = url.pathname.slice(1).split('/');
   const kind = kinds[collection];
-  // Pricing and inventory remain online domain operations.
-  if (
-    !kind ||
-    (!id && context.method === 'POST') ||
-    action === 'barcode-price' ||
-    action === 'manual-product'
-  )
+  if (!kind) {
     return apiFetch<T>(path, context);
+  }
+  const method = context.method ?? 'GET';
+  let operation: PendingWrite['operation'] | undefined;
+  if (id && method === 'PATCH' && !action && kind !== 'order') {
+    operation = 'edit';
+  } else if (id && method === 'POST' && action === 'verify') {
+    operation = 'verify';
+  } else if (id && method === 'POST' && action === 'archive' && kind === 'recipe') {
+    operation = 'archive';
+  }
+  if (method !== 'GET' && !operation) return apiFetch<T>(path, context);
   const scope = scopeFor(context.userId, context.shopId);
   const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   signal?.throwIfAborted();
-  if (context.method && context.method !== 'GET')
-    return mutate<T>(path, kind, id, action, scope, { ...context, signal });
+  if (operation && (method === 'PATCH' || method === 'POST'))
+    return mutate<T>(path, kind, id, operation, scope, { ...context, method, signal });
   const local = await store.documents(scope.key);
   if (!local.length && !(await store.get('settings', scope.key))) {
     try {
@@ -64,6 +75,12 @@ export async function documentFetch<T>(
   if (id) {
     const record = records.find((row) => row.id === id);
     if (!record) throw new Error('Document unavailable');
+    if (kind === 'receipt' && !hasReceiptDetails(record.data)) {
+      if (!navigator.onLine) throw new Error('Receipt details are unavailable offline');
+      const response = await apiFetch<{ receipt: ReceiptDetail }>(path, { ...context, signal });
+      if (!hasReceiptDetails(response.receipt)) throw new Error('Receipt details are unavailable');
+      return response as T;
+    }
     return { [kind]: record.data } as T;
   }
   const status = url.searchParams.get('status');
@@ -81,7 +98,12 @@ export async function documentFetch<T>(
         };
       }
       if (kind === 'receipt') {
-        return { ...row.data, localUpload: row.localOnly === true };
+        const { items, sources: _sources, ...summary } = row.data;
+        return {
+          ...summary,
+          itemCount: Array.isArray(items) ? items.length : undefined,
+          localUpload: row.localOnly === true,
+        };
       }
       return row.data;
     });
@@ -94,19 +116,12 @@ export async function documentFetch<T>(
 async function mutate<T>(
   path: string,
   kind: Kind,
-  id: string | undefined,
-  action: string | undefined,
+  id: string,
+  operation: PendingWrite['operation'],
   scope: ReturnType<typeof scopeFor>,
-  context: RequestOptions,
+  context: RequestOptions & { method: PendingWrite['method'] },
 ): Promise<T> {
-  if (!id) throw new Error('Connection required');
   const key = documentKey(scope, kind, id);
-  const operation =
-    action === 'verify'
-      ? 'verify'
-      : context.method === 'DELETE'
-        ? 'delete'
-        : 'edit';
   const identity: ErrorContext = {
     savedLocally: false,
     scope,
@@ -118,50 +133,48 @@ async function mutate<T>(
     revision: 0,
   };
   let response: unknown;
-  const removing = context.method === 'DELETE';
-  const archivingRecipe = removing && kind === 'recipe';
   try {
     await store.transaction(['documents', 'writes'], async (tx) => {
       const docs = tx.objectStore('documents');
       const old = (await store.result(docs.get(key))) as
         LocalDocument | undefined;
       context.signal?.throwIfAborted();
-      if (!old || old.deleted || old.localOnly)
+      if (!old || old.deleted || old.localOnly || old.serverVersion === undefined)
         throw new ApiError('Sync required', 422, 'SYNC_REQUIRED');
-      if (archivingRecipe && old.data.isActive === false) {
-        response = { ok: true, mode: 'soft' };
+      if (operation === 'archive' && old.data.isActive === false) {
+        response = { ok: true };
         return;
       }
-      const updatedAt = Math.max(Date.now(), old.updatedAt + 1);
+      const writes = tx.objectStore('writes');
+      const pending = await store.result<PendingWrite[]>(writes.index('scope').getAll(scope.key));
+      context.signal?.throwIfAborted();
+      const baseVersion = pending.reduce((latest, write) =>
+        write.documentKey === key ? Math.max(latest, write.updatedAt) : latest, old.serverVersion);
+      const updatedAt = Math.max(Date.now(), old.updatedAt + 1, baseVersion + 1);
       const body = context.body as Record<string, unknown> | undefined;
-      const deleted = removing && !archivingRecipe;
-      if (deleted && kind === 'receipt' && old.data.status === 'verified')
-        throw new ApiError('Deletion unavailable', 422, 'VERIFIED_RECEIPT');
       const data: DocumentData = {
         ...(kind === 'recipe' && context.method === 'PATCH' && body
           ? optimisticRecipe(old.data, body)
           : old.data),
-        ...(action ? {} : body),
-        ...(archivingRecipe ? { isActive: false } : {}),
+        ...(operation === 'edit' ? body : {}),
+        ...(operation === 'archive' ? { isActive: false } : {}),
         id,
-        ...(action === 'verify'
+        ...(operation === 'verify'
           ? { status: kind === 'order' ? 'delivered' : 'verified' }
           : {}),
         updatedAt: new Date(updatedAt).toISOString(),
       };
       const draft: LocalDocument = {
         ...old,
-        serverVersion: old.serverVersion ?? old.updatedAt,
         serverData: old.serverData ?? old.data,
         data,
-        deleted,
         updatedAt,
         syncStatus: 'pending-push',
       };
       const cached = kind === 'order' ? store.projectStoredOrder(draft) : draft;
       docs.put(cached);
       const mutationId = crypto.randomUUID();
-      tx.objectStore('writes').put({
+      writes.put({
         key: mutationId,
         scope: scope.key,
         documentKey: key,
@@ -171,31 +184,27 @@ async function mutate<T>(
         method: context.method,
         operation,
         body: context.body,
-        baseVersion: old.updatedAt,
+        baseVersion,
       } satisfies PendingWrite);
-      response = removing
-        ? { ok: true, mode: 'soft' }
-        : kind === 'receipt' && action === 'verify'
-          ? {
-              receiptId: id,
-              status: 'verified',
-              accepted: ((body?.items as { accepted: boolean }[]) ?? []).filter(
-                (item) => item.accepted,
-              ).length,
-              rejected: ((body?.items as { accepted: boolean }[]) ?? []).filter(
-                (item) => !item.accepted,
-              ).length,
-            }
-          : { [kind]: cached.data };
+      if (operation === 'archive') {
+        response = { ok: true };
+      } else if (kind === 'receipt' && operation === 'verify') {
+        const items = (body?.items as { accepted: boolean }[]) ?? [];
+        response = {
+          receiptId: id,
+          status: 'verified',
+          accepted: items.filter((item) => item.accepted).length,
+          rejected: items.filter((item) => !item.accepted).length,
+        };
+      } else {
+        response = { [kind]: cached.data };
+      }
     });
   } catch (error) {
     context.signal?.throwIfAborted();
     await recordError(error, identity);
     throw new Error(
-      (error instanceof Error || error instanceof DOMException) &&
-        error.name === 'QuotaExceededError'
-        ? 'Storage full'
-        : 'Save failed',
+      error instanceof ApiError ? error.message : localSaveFailure(error),
     );
   }
   await supersedeLocalErrors({ ...identity, revision: Date.now() });
@@ -203,6 +212,12 @@ async function mutate<T>(
   store.changed();
   void syncDocuments(scope, context).catch(() => undefined);
   return response as T;
+}
+
+function localSaveFailure(error: unknown): string {
+  return (error instanceof Error || error instanceof DOMException) && error.name === 'QuotaExceededError'
+    ? 'Storage full'
+    : 'Save failed';
 }
 
 export async function saveScan(
@@ -215,27 +230,30 @@ export async function saveScan(
   const scope = scopeFor(context.userId, context.shopId);
   const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   const id = crypto.randomUUID();
-  const documentKind: Kind = kind === 'product' ? 'recipe' : kind;
-  const key = documentKey(scope, documentKind, id);
+  const key = documentKey(scope, kind, id);
   const createdAt = Date.now();
   const data = {
     id,
     shopId: scope.shopId,
     name: files[0].name,
-    originalFilename: files[0].name,
     status: 'pending',
     createdAt: new Date(createdAt).toISOString(),
     updatedAt: new Date(createdAt).toISOString(),
     items: [],
+    sources: [],
     steps: [],
     allergens: [],
     yieldQuantity: '1',
     yieldUnit: 'portion',
     prepTimeMinutes: 0,
-    storagePath: null,
     receiptDate: null,
     totalAmount: null,
     errorMessage: null,
+    orderPricing: null,
+    orderPricingError: {
+      code: 'ORDER_PRICING_UNAVAILABLE',
+      message: 'Recipe pricing requires a synced costing snapshot',
+    },
     costing: {
       ingredients: [],
       ingredientsCost: 0,
@@ -244,9 +262,12 @@ export async function saveScan(
       unitCost: null,
       yieldQuantity: 1,
       retailPrice: null,
-      appliedProfitMargin: 0,
+      appliedMarginPercent: 0,
       inStock: false,
       costComplete: false,
+      unresolvedCount: 0,
+      linkedCount: 0,
+      totalCount: 0,
     },
   };
   try {
@@ -255,7 +276,7 @@ export async function saveScan(
       tx.objectStore('documents').put({
         key,
         scope: scope.key,
-        kind: documentKind,
+        kind,
         id,
         updatedAt: createdAt,
         data,
@@ -290,12 +311,7 @@ export async function saveScan(
       operationId: `local-scan:${kind}`,
       revision: 0,
     });
-    throw new Error(
-      (error instanceof Error || error instanceof DOMException) &&
-        error.name === 'QuotaExceededError'
-        ? 'Storage full'
-        : 'Save failed',
-    );
+    throw new Error(localSaveFailure(error));
   }
   await supersedeLocalErrors({
     scope,

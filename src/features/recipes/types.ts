@@ -23,17 +23,16 @@ export type RecipeIngredient = {
   name: string;
   quantity: number;
   rawSrcUnit: string;
-  rawMaterialName?: string;
+  rawMaterialName: string;
   baseUnit?: string | null;
   baseUnitAmount?: string | null;
   averageUnitCost: number | null;
   lineCost: number | null;
   currentQuantity: number;
-  /** Inventory or supermarket price ID determines linking; never infer it from cost. */
-  inventoryItemId?: string | null;
-  generalPriceId?: string | null;
-  rawName?: string;
-  linked?: boolean;
+  inventoryItemId: string | null;
+  generalPriceId: string | null;
+  rawName: string;
+  linked: boolean;
 };
 
 export type RecipeUpdate = {
@@ -91,30 +90,25 @@ export type BarcodePrice = {
 };
 
 export type RecipeCosting = {
-  costComplete?: boolean;
-  unresolvedCount?: number;
+  costComplete: boolean;
+  unresolvedCount: number;
   ingredientsCost: number;
   laborCost: number;
   batchCost: number | null;
   unitCost: number | null;
   yieldQuantity: number;
   retailPrice: number | null;
-  /** Backend field is `appliedMarginPercent`. */
-  appliedProfitMargin: number;
+  appliedMarginPercent: number | '0.00';
   /** False when any ingredient is short for a single batch. */
   inStock: boolean;
   ingredients: RecipeIngredient[];
-  /** Trusted incomplete-cost signal from costRecipe — never infer from a $0 cost. */
-  linkedCount?: number;
-  totalCount?: number;
+  linkedCount: number;
+  totalCount: number;
 };
 
-export type Recipe = {
+export type Recipe = RecipeOrderPricingResult & {
   /** Version of the server snapshot read from the local document store. */
   localServerVersion?: number;
-  /** Optional while initialized local documents migrate to the new projection. */
-  orderPricing?: RecipeOrderPricing | null;
-  orderPricingError?: RecipeOrderPricingError | null;
   /** Presentation metadata from the local document envelope, never sent to the API. */
   localUpload?: boolean;
   sources?: DocumentSource[];

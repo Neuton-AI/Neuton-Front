@@ -4,6 +4,7 @@ import { receiptsKeys } from '@/features/receipts/keys';
 import {
   type Receipt,
   type ReceiptDetail,
+  type ReceiptSummary,
   type VerifyReceiptBody,
   type VerifyReceiptOutcome,
 } from '@/features/receipts/types';
@@ -22,11 +23,11 @@ export function useReceipts(
   userId: UserId,
   shopId: ShopId,
   active = true,
-): UseQueryResult<{ receipts: Receipt[] }> {
+): UseQueryResult<{ receipts: ReceiptSummary[] }> {
   return useQuery({
     queryKey: receiptsKeys.receipts(shopId),
     queryFn: ({ signal }) =>
-      apiFetch<{ receipts: Receipt[] }>('/receipts?limit=50', { userId, shopId, signal }),
+      apiFetch<{ receipts: ReceiptSummary[] }>('/receipts?limit=50', { userId, shopId, signal }),
     enabled: enabled(userId, shopId) && active,
   });
 }
@@ -45,6 +46,7 @@ export function useReceipt(
         signal,
       }),
     enabled: enabled(userId, shopId) && Boolean(id),
+    networkMode: 'always',
     // The shop event stream refreshes processing and review states alike.
   });
 }

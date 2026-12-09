@@ -2,7 +2,6 @@ import type React from "react";
 import { DocumentSources } from "@/components/DocumentSources/DocumentSources";
 import { SheetSection } from "@/components/Sheet/Sheet";
 import { IconReceipt } from "@/components/icons";
-import type { DocumentSource } from "@/features/uploads/types";
 import type { ReceiptDetailPageModel } from "../../ReceiptDetailPage.module";
 
 type Receipt = NonNullable<ReceiptDetailPageModel["receipt"]>;
@@ -18,18 +17,7 @@ export const ReceiptScan: React.FC<IReceiptScan> = ({
   userId,
   shopId,
 }) => {
-  const sources: DocumentSource[] = receipt.sources?.length
-    ? receipt.sources
-    : receipt.storagePath
-      ? [
-          {
-            sourceId: receipt.id,
-            storagePath: receipt.storagePath,
-            contentType: receipt.contentType ?? "image/jpeg",
-            originalFilename: receipt.originalFilename,
-          },
-        ]
-      : [];
+  const { sources } = receipt;
   return (
     <div className="shrink-0">
       <SheetSection title="Original scan">

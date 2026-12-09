@@ -508,7 +508,7 @@ it("keeps failed scans open for retry and preserves draft edits on cancel", asyn
   server.use(
     http.post(apiPath("/recipes/rp-1/barcode-price"), () =>
       HttpResponse.json(
-        { error: { message: "Product not found" } },
+        { error: { code: "NOT_FOUND", message: "Product not found" } },
         { status: 404 },
       ),
     ),
@@ -532,7 +532,7 @@ it("keeps failed scans open for retry and preserves draft edits on cancel", asyn
 it("keeps an unsuccessful save in the editor and validates missing ingredients", async () => {
   const user = userEvent.setup();
   const save = vi.fn(() =>
-    HttpResponse.json({ error: { message: "Save failed" } }, { status: 500 }),
+    HttpResponse.json({ error: { code: "INTERNAL_ERROR", message: "Save failed" } }, { status: 500 }),
   );
   server.use(http.patch(apiPath("/recipes/rp-1"), save));
   renderEditor();
@@ -579,12 +579,12 @@ it("waits for membership loading before showing permissions or missing recipe me
   expect(screen.queryByText("Recipe not found.")).toBeNull();
 });
 
-it("deletes through the existing delete endpoint after confirmation", async () => {
+it("archives the recipe after confirmation and returns to the catalog", async () => {
   const user = userEvent.setup();
   vi.spyOn(window, "confirm").mockReturnValue(true);
   server.use(
-    http.delete(apiPath("/recipes/rp-1"), () =>
-      HttpResponse.json({ ok: true, mode: "hard" }),
+    http.post(apiPath("/recipes/rp-1/archive"), () =>
+      HttpResponse.json({ ok: true }),
     ),
   );
   renderEditor();

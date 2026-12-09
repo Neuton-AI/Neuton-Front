@@ -81,7 +81,7 @@ describe("useShopTab", () => {
     server.use(
       http.get(apiPath("/shop"), () =>
         HttpResponse.json(
-          { error: { message: "Settings unavailable" } },
+          { error: { code: "INTERNAL_ERROR", message: "Settings unavailable" } },
           { status: 500 },
         ),
       ),
@@ -98,7 +98,7 @@ describe("useShopTab", () => {
     server.use(
       http.patch(apiPath("/shop"), () =>
         HttpResponse.json(
-          { error: { message: "Save rejected" } },
+          { error: { code: "FORBIDDEN", message: "Save rejected" } },
           { status: 403 },
         ),
       ),

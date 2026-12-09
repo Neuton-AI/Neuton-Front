@@ -109,40 +109,19 @@ type RequestOptions = {
   sync?: { id: string; updatedAt: number; baseVersion?: number };
 };
 
-/**
- * The backend wraps every failure as `{ error: { code, message } }`. Flat
- * `{ message }` and bare-string `error` bodies are tolerated so a proxy or a
- * future endpoint change degrades to a real message instead of the string
- * `[object Object]`.
- */
 function readError(
   payload: unknown,
   status: number,
 ): { message: string; code?: string; details?: unknown } {
-  const fallback = `Request failed (${status})`;
-  if (typeof payload !== 'object' || payload === null)
-    return { message: fallback };
-
-  const top = payload as { message?: unknown; error?: unknown; code?: unknown; details?: unknown };
-  const topCode = typeof top.code === 'string' ? top.code : undefined;
-
-  if (typeof top.message === 'string' && top.message.length > 0) {
-    return { message: top.message, code: topCode, details: boundedErrorDetails(top.details) };
-  }
-  if (typeof top.error === 'string' && top.error.length > 0) {
-    return { message: top.error, code: topCode };
-  }
-  if (typeof top.error === 'object' && top.error !== null) {
-    const nested = top.error as { message?: unknown; code?: unknown; details?: unknown };
-    if (typeof nested.message === 'string' && nested.message.length > 0) {
-      return {
-        message: nested.message,
-        code: typeof nested.code === 'string' ? nested.code : topCode,
-        details: boundedErrorDetails(nested.details),
-      };
+  if (typeof payload === 'object' && payload !== null && 'error' in payload) {
+    const error = payload.error;
+    if (typeof error === 'object' && error !== null && 'message' in error && 'code' in error &&
+      typeof error.message === 'string' && error.message.trim() && typeof error.code === 'string' && error.code.trim()) {
+      const details = 'details' in error ? boundedErrorDetails(error.details) : undefined;
+      return { message: error.message, code: error.code, details };
     }
   }
-  return { message: fallback };
+  return { message: `Request failed (${status})` };
 }
 
 export async function apiFetch<T>(

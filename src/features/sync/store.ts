@@ -1,7 +1,7 @@
 import { currentOrderCacheAccess, orderCacheAccess, projectOrderCache, type OrderCacheAccess } from '@/features/orders/cacheProjection';
-import type { Kind, LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork, StoredScan } from './types';
+import type { Kind, LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork } from './types';
 
-const DATABASE = 'neuton-documents-v1';
+const DATABASE = 'neuton-documents-v2';
 const STORES = [
   'documents',
   'writes',
@@ -32,10 +32,9 @@ export function changed() {
 }
 export function database() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 4);
+    const request = indexedDB.open(DATABASE, 1);
     request.onupgradeneeded = () => {
       for (const name of STORES) {
-        if (request.result.objectStoreNames.contains(name)) continue;
         const store = request.result.createObjectStore(name, {
           keyPath: 'key',
         });
@@ -119,7 +118,7 @@ export async function documents(scope: string) {
   return local.map((row) => row.kind === 'order' ? projectStoredOrder(row, access) : row);
 }
 export const writes = (scope: string) => rows<PendingWrite>('writes', scope);
-export const scans = (scope: string) => rows<StoredScan>('scans', scope);
+export const scans = (scope: string) => rows<PendingScan>('scans', scope);
 export const rejectedWork = (scope: string) => rows<RejectedSyncWork>('rejected', scope);
 
 export async function removeUnreadableDocuments(scope: string, kinds: Kind[], signal?: AbortSignal) {
@@ -153,7 +152,7 @@ export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSig
       queue.delete(row.key);
     }
     if (!current || current.scope !== write.scope) return;
-    const version = current.serverVersion ?? write.baseVersion;
+    const version = current.serverVersion;
     if (current.serverData && version !== undefined) {
       const restored: LocalDocument = {
         ...current,
@@ -167,15 +166,17 @@ export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSig
     const pulls = tx.objectStore('pulls');
     const existing = await result<PendingPull | undefined>(pulls.get(current.key));
     signal?.throwIfAborted();
-    if (!existing) pulls.put({
-      key: current.key, scope: current.scope, kind: current.kind, id: current.id,
-      updatedAt: version ?? current.updatedAt,
-    } satisfies PendingPull);
+    if (!existing && version !== undefined) {
+      pulls.put({
+        key: current.key, scope: current.scope, kind: current.kind, id: current.id,
+        updatedAt: version,
+      } satisfies PendingPull);
+    }
   });
   changed();
 }
 
-export async function removeScan(scan: StoredScan, signal?: AbortSignal) {
+export async function removeScan(scan: PendingScan, signal?: AbortSignal) {
   signal?.throwIfAborted();
   await transaction(['scans', 'blobs'], (tx) => {
     signal?.throwIfAborted();
@@ -219,9 +220,11 @@ export async function reconcileOrderCache(scopes: ReadonlyMap<string, OrderCache
         if (prior?.profit === access.profit && prior.payments === access.payments &&
           row.data === projected.data && row.serverData === projected.serverData) continue;
         const needsRefresh = prior && ((!prior.profit && access.profit) || (!prior.payments && access.payments));
-        if (needsRefresh && !row.deleted && !row.localOnly) {
+        if (needsRefresh && !row.deleted && row.serverVersion !== undefined) {
           const pull = await result<PendingPull | undefined>(pulls.get(row.key));
-          if (!pull) pulls.put({ key: row.key, scope, kind: 'order', id: row.id, updatedAt: row.serverVersion ?? row.updatedAt } satisfies PendingPull);
+          if (!pull) {
+            pulls.put({ key: row.key, scope, kind: 'order', id: row.id, updatedAt: row.serverVersion } satisfies PendingPull);
+          }
         }
         docs.put(projected);
         updated = true;

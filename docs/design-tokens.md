@@ -4,6 +4,8 @@ Every colour in Neuton-Front resolves from one place: the CSS custom properties 
 
 Do not write a hex value in a component. Use a Tailwind utility (`bg-surface-dark`, `text-ink-muted`, `border-semantic-error/30`), a `var(--color-…)` in hand-written CSS, or a component-local variable when the shade belongs to one surface. Do not write a static size either: use `text-body`, `rounded-card`, `shadow-dialog`, `h-18`, and so on. `npm run verify` enforces both.
 
+Token tests check the current stylesheet declarations, Tailwind mappings, and PWA colors. The migration tables below record earlier color assignments for reference.
+
 ## How colour works here
 
 Colours are stored as **space-separated RGB channels**, not hex:
@@ -227,13 +229,12 @@ Everything static belongs in `tailwind.config.js`. If a one-off is genuinely new
 
 ## Where hex is still allowed
 
-A handful of locations need a literal colour because they are read before or outside CSS, or record the pre-migration baseline:
+These locations use literal colours for declarations or for consumers that read them before or outside CSS.
 
 | Location | Why |
 |---|---|
 | The `:root` block in `src/index.css` | This is the definition itself. |
-| `src/design/palette.ts` | `<meta name="theme-color">` needs a literal value at runtime. A parity test keeps it in sync with `:root`. |
-| `src/design/legacyPalette.ts` | Test fixture that records every original hex for the parity test; never imported by app code. |
+| `src/design/palette.ts` | Provides literal values for the runtime theme color and app background. The token test checks both against `:root`. |
 | `index.html` | Static `theme-color` meta, rendered before any stylesheet. |
 | `vite.config.ts` | PWA manifest `background_color` / `theme_color`, resolved at build time. |
 
@@ -242,5 +243,5 @@ Everything else is checked by `scripts/check-design-tokens.mjs`.
 ## Changing a token
 
 1. Edit the channel triplet in `src/index.css`.
-2. Edit the matching `LEGACY_PALETTE` entry in `src/design/legacyPalette.ts` (it records the original hex).
-3. Run `npm test -- src/design/tokens.test.ts`; the parity test fails until both agree.
+2. Update the token table above and any literal copies of the changed colour. The canvas token also supplies the static theme meta tag and both manifest colours.
+3. Run `npm test -- src/design/tokens.test.ts` and `npm run check:tokens`.

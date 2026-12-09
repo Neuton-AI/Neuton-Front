@@ -260,7 +260,7 @@ describe("capture collection", () => {
     expect(result.current.current?.file.name).toBe("capture.jpg");
     expect(result.current.total).toBe(1);
   });
-  it.each(["receipt", "recipe", "product"])(
+  it.each(["receipt", "recipe"])(
     "sends %s sources in order exactly once including current",
     async (kind) => {
       const { result } = renderHookWithProviders(() => useCapturePage(), {
@@ -279,7 +279,7 @@ describe("capture collection", () => {
       expect(boundary.upload).toHaveBeenCalledOnce();
       expect(boundary.upload).toHaveBeenCalledWith(
         files,
-        kind === "product" ? "recipe" : kind,
+        kind,
         { userId: "userId-1", shopId: "shop-1" },
       );
       expect(boundary.navigate).toHaveBeenCalled();

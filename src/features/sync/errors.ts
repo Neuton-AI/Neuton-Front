@@ -7,13 +7,14 @@ export type Operation =
   | 'create'
   | 'edit'
   | 'verify'
+  | 'archive'
   | 'delete'
   | 'upload'
   | 'pull'
   | 'metadata-check';
 export type ErrorContext = {
   scope: Scope;
-  entity: Kind | 'product' | 'sync';
+  entity: Kind | 'sync';
   documentId: string | null;
   operation: Operation;
   phase:
@@ -122,7 +123,6 @@ const policy: Record<
 };
 const approvedCodes: Record<string, string> = {
   SYNC_REQUIRED: 'Sync required',
-  VERIFIED_RECEIPT: 'Deletion unavailable',
   INVALID_ADDRESS: 'Invalid address',
   ADDRESS_OUT_OF_RANGE: 'Address unsupported',
   RECEIPT_ALREADY_VERIFIED: 'Already verified',
@@ -338,7 +338,7 @@ export async function supersedeLocalErrors(context: ErrorContext) {
   }
 }
 export function writeContext(scope: Scope, write: PendingWrite): ErrorContext {
-  const [collection, id, action] = write.path.slice(1).split('/');
+  const [collection, id] = write.path.slice(1).split('/');
   return {
     scope,
     entity:
@@ -348,15 +348,7 @@ export function writeContext(scope: Scope, write: PendingWrite): ErrorContext {
           ? 'order'
           : 'recipe',
     documentId: id ?? null,
-    operation:
-      write.operation ??
-      (action === 'verify'
-        ? 'verify'
-        : write.method === 'DELETE'
-          ? 'delete'
-          : write.method === 'POST' && !action
-            ? 'create'
-            : 'edit'),
+    operation: write.operation,
     phase: 'push',
     savedLocally: true,
     operationId: write.id,

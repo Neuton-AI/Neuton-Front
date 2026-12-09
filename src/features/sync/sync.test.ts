@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { File as NativeFile } from 'node:buffer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api';
+import { ApiError, type RequestOptions } from '@/lib/api';
 import { documentFetch, saveScan } from './documentsApi';
 import { syncDocuments, syncActivity } from './engine';
 import { errorsFor, recordError, writeContext } from './errors';
@@ -12,7 +12,7 @@ import { renderHookWithProviders } from '@/test/render';
 import { act, waitFor } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { buildRecipe } from '@/test/factories/recipes.factory';
-import { recipeOrderPricing } from '@/features/recipes/selectors';
+import { buildReceiptDetail } from '@/test/factories/receipts.factory';
 import type { Recipe } from '@/features/recipes/types';
 
 vi.unmock('./documentsApi');
@@ -26,13 +26,16 @@ const context = { userId, shopId: 'shop-one' };
 const scope = scopeFor(userId, context.shopId);
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const key = documentKey(scope, 'recipe', id);
+const originalData = { id, name: 'Original', createdAt: '2026-01-01' };
 const original: LocalDocument = {
   key,
   scope: scope.key,
   kind: 'recipe',
   id,
   updatedAt: 100,
-  data: { id, name: 'Original', createdAt: '2026-01-01' },
+  data: originalData,
+  serverVersion: 100,
+  serverData: originalData,
   deleted: false,
   syncStatus: 'synced',
 };
@@ -77,6 +80,53 @@ beforeEach(async () => {
 const accessKey = 'test-access';
 const changePage = (documents: unknown[], cursor = '42') => ({
   status: 'changes', kinds: ['recipe', 'receipt', 'order'], accessKey, cursor, page: null, documents,
+});
+
+it('requires a downloaded server revision before saving an edit', async () => {
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put({
+      ...original, serverVersion: undefined, serverData: undefined,
+    } satisfies LocalDocument);
+  });
+  await expect(documentFetch(`/recipes/${id}`, {
+    ...context, method: 'PATCH', body: { name: 'No server revision' },
+  })).rejects.toThrow('Sync required');
+  expect(await store.writes(scope.key)).toEqual([]);
+  expect(await store.get('documents', key)).toMatchObject({ data: originalData });
+});
+
+it('loads receipt details online when the cache only has a summary', async () => {
+  const detail = buildReceiptDetail();
+  const { items, sources, ...summary } = detail;
+  const path = `/receipts/${detail.id}`;
+  const receipt: LocalDocument = {
+    ...original, id: detail.id, key: documentKey(scope, 'receipt', detail.id),
+    kind: 'receipt', data: summary,
+  };
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put(receipt);
+  });
+
+  await expect(documentFetch('/receipts', context)).resolves.toEqual({
+    receipts: [{ ...summary, itemCount: undefined, localUpload: false }],
+  });
+  await expect(documentFetch(path, context)).rejects.toThrow('Receipt details are unavailable offline');
+  expect(api.fetch).not.toHaveBeenCalled();
+
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+  api.fetch.mockResolvedValueOnce({ receipt: summary }).mockResolvedValueOnce({ receipt: detail });
+  await expect(documentFetch(path, context)).rejects.toThrow('Receipt details are unavailable');
+  await expect(documentFetch(path, context)).resolves.toEqual({ receipt: detail });
+
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put({ ...receipt, data: { ...summary, items, sources } });
+  });
+  Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  await expect(documentFetch(path, context)).resolves.toEqual({ receipt: detail });
+  await expect(documentFetch('/receipts', context)).resolves.toEqual({
+    receipts: [{ ...summary, itemCount: items.length, localUpload: false }],
+  });
+  expect(api.fetch).toHaveBeenCalledTimes(2);
 });
 
 it('uses a cursor after paging through the initial download and transfers no documents on an unchanged check', async () => {
@@ -145,23 +195,92 @@ it('keeps the saved cursor until all downloads succeed and then applies a permis
   expect(await store.get<LocalDocument>('documents', key)).toMatchObject({ data: { name: 'New permission projection' } });
 });
 
-it('archives a recipe offline while keeping the detail and queueing one legacy request', async () => {
-  const recipe = { ...buildRecipe(), id, storagePath: 'shop-one/recipes/scan.jpg' };
+it('archives a recipe offline and replays the same mutation after losing its response', async () => {
+  const recipe = {
+    ...buildRecipe(),
+    id,
+    sources: [{
+      sourceId: 'scan', storagePath: 'shop-one/recipes/scan.jpg',
+      originalFilename: 'scan.jpg', contentType: 'image/jpeg', byteSize: 100,
+    }],
+  };
   await store.transaction(['documents'], (tx) => {
     tx.objectStore('documents').put({ ...original, data: recipe });
   });
-  const path = `/recipes/${id}`;
-  await documentFetch(path, { ...context, method: 'DELETE' });
-  await documentFetch(path, { ...context, method: 'DELETE' });
+  const detailPath = `/recipes/${id}`;
+  const archivePath = `${detailPath}/archive`;
+  await documentFetch(archivePath, { ...context, method: 'POST' });
+  await documentFetch(archivePath, { ...context, method: 'POST' });
 
-  expect(await documentFetch(path, context)).toMatchObject({
-    recipe: { id, isActive: false, storagePath: recipe.storagePath, costing: recipe.costing },
+  expect(await documentFetch(detailPath, context)).toMatchObject({
+    recipe: { id, isActive: false, costing: recipe.costing, sources: recipe.sources },
   });
   expect(await store.get<LocalDocument>('documents', key)).toMatchObject({ deleted: false });
-  expect(await store.writes(scope.key)).toMatchObject([{ path, method: 'DELETE' }]);
+  const writes = await store.writes(scope.key);
+  expect(writes).toMatchObject([{ path: archivePath, method: 'POST', operation: 'archive', baseVersion: 100 }]);
+  const archive = writes[0]!;
+  let committed = false;
+  const replay = vi.fn(async (_options: RequestOptions) => {
+    if (!committed) {
+      committed = true;
+      throw new ApiError('Response lost', 503);
+    }
+    return { ok: true };
+  });
+  api.fetch.mockImplementation(async (path: string, options) => {
+    if (path === '/sync/changes') {
+      const updatedAt = committed ? archive.updatedAt : 100;
+      return changePage([{ kind: 'recipe', id, updatedAt }]);
+    }
+    if (path === archivePath) return replay(options);
+    if (path === detailPath) return { recipe: { ...recipe, isActive: false } };
+    throw new Error(path);
+  });
+
+  online();
+  await expect(syncDocuments(scope, context)).rejects.toThrow('Response lost');
+  expect(await store.writes(scope.key)).toEqual(writes);
+  const [failure] = await errorsFor(scope.key);
+  expect(failure?.nextRetryAt).toBeGreaterThan(Date.now());
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(failure.nextRetryAt! + 1);
+  try {
+    await syncDocuments(scope, context);
+  } finally {
+    clock.mockRestore();
+  }
+
+  expect(replay).toHaveBeenCalledTimes(2);
+  for (const [options] of replay.mock.calls) {
+    expect(options).toMatchObject({
+      method: 'POST',
+      sync: { id: archive.id, updatedAt: archive.updatedAt, baseVersion: 100 },
+    });
+  }
+  expect(await store.writes(scope.key)).toEqual([]);
+  expect(await documentFetch(detailPath, context)).toMatchObject({ recipe: { id, isActive: false } });
 });
 
-it('keeps initialized legacy pricing usable without an extra download or pricing request', async () => {
+it('leaves a receipt in the cache when an unsupported delete returns 404', async () => {
+  const receiptKey = documentKey(scope, 'receipt', id);
+  const receipt: LocalDocument = {
+    ...original,
+    key: receiptKey,
+    kind: 'receipt',
+    data: { ...original.data, status: 'unverified' },
+  };
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put(receipt);
+  });
+  api.fetch.mockRejectedValue(new ApiError('Route not found', 404));
+
+  await expect(documentFetch(`/receipts/${id}`, { ...context, method: 'DELETE' }))
+    .rejects.toMatchObject({ status: 404 });
+
+  expect(await store.get('documents', receiptKey)).toEqual(receipt);
+  expect(await store.writes(scope.key)).toEqual([]);
+});
+
+it('reads cached pricing without an extra download or pricing request', async () => {
   const recipe = { ...buildRecipe(), id };
   await store.transaction(['documents', 'settings'], (tx) => {
     tx.objectStore('documents').put({ ...original, data: recipe });
@@ -171,12 +290,11 @@ it('keeps initialized legacy pricing usable without an extra download or pricing
   api.fetch.mockResolvedValue(changePage([]));
   await syncDocuments(scope, context);
   const local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-  expect(recipeOrderPricing(local.recipe).orderPricing?.unitPrice).toBe('10.50');
-  expect(local.recipe).not.toHaveProperty('orderPricing');
+  expect(local.recipe.orderPricing?.unitPrice).toBe('10.50');
   expect(api.fetch.mock.calls.every(([path]) => path === '/sync/changes')).toBe(true);
 });
 
-it('replaces an initialized legacy snapshot with the rolled-out pricing through normal sync', async () => {
+it('refreshes cached pricing through normal sync', async () => {
   const recipe = { ...buildRecipe(), id };
   await store.transaction(['documents', 'settings'], (tx) => {
     tx.objectStore('documents').put({ ...original, data: recipe });
@@ -196,13 +314,15 @@ it('replaces an initialized legacy snapshot with the rolled-out pricing through 
   expect(saved?.updatedAt).toBe(201);
   expect(saved?.data.orderPricing).toEqual(pricing);
   const local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-  expect(recipeOrderPricing(local.recipe).orderPricing).toEqual(pricing);
+  expect(local.recipe.orderPricing).toEqual(pricing);
   expect(api.fetch.mock.calls.filter(([path]) => path === `/recipes/${id}`)).toHaveLength(1);
 });
 
-it('keeps legacy partial prices readable when a rollout download fails', async () => {
-  const recipe = { ...buildRecipe({ yieldQuantity: '3' }), id };
-  Object.assign(recipe.costing, { costComplete: false, unitCost: null, retailPrice: null, ingredientsCost: 1, laborCost: 9 });
+it('keeps cached partial prices readable when a download fails', async () => {
+  const recipe = { ...buildRecipe({
+    yieldQuantity: '3',
+    orderPricing: { unitPrice: '3.33', unitCost: '3.3333', costComplete: false },
+  }), id };
   await store.transaction(['documents'], (tx) => tx.objectStore('documents').put({ ...original, data: recipe }));
   api.fetch.mockImplementation(async (path: string) => {
     if (path === '/sync/changes') return changePage([{ kind: 'recipe', id, updatedAt: 200 }]);
@@ -211,7 +331,7 @@ it('keeps legacy partial prices readable when a rollout download fails', async (
   online();
   await expect(syncDocuments(scope, context)).rejects.toThrow('Download failed');
   const local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-  expect(recipeOrderPricing(local.recipe).orderPricing?.unitPrice).toBe('3.33');
+  expect(local.recipe.orderPricing?.unitPrice).toBe('3.33');
   expect((await store.get<LocalDocument>('documents', key))?.deleted).toBe(false);
 });
 
@@ -221,30 +341,33 @@ it.each([{ yieldQuantity: 2 }, { prepTimeMinutes: 30 }, { targetMarginPct: 35 },
     await store.transaction(['documents'], (tx) => tx.objectStore('documents').put({ ...original, data: recipe }));
     await documentFetch(`/recipes/${id}`, { ...context, method: 'PATCH', body: { name: 'Renamed' } });
     let local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-    expect(recipeOrderPricing(local.recipe).orderPricing?.unitPrice).toBe('10.50');
+    expect(local.recipe.orderPricing?.unitPrice).toBe('10.50');
     await documentFetch(`/recipes/${id}`, { ...context, method: 'PATCH', body: costEdit });
     local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-    expect(recipeOrderPricing(local.recipe).orderPricing).toBeNull();
-    expect(recipeOrderPricing(local.recipe).orderPricingError?.code).toBe('ORDER_PRICING_UNAVAILABLE');
+    expect(local.recipe.orderPricing).toBeNull();
+    expect(local.recipe.orderPricingError?.code).toBe('ORDER_PRICING_UNAVAILABLE');
   },
 );
 
 it('projects local upload state without changing stored statuses or receipt item arrays', async () => {
   const receiptId = 'receipt-count';
+  const receiptKey = documentKey(scope, 'receipt', receiptId);
   await store.transaction(['documents'], (tx) => {
     tx.objectStore('documents').put({
-    ...original,
-    kind: 'receipt',
-    id: receiptId,
-    key: documentKey(scope, 'receipt', receiptId),
-    data: { id: receiptId, status: 'unverified', items: [{ id: 'line-1' }] },
+      ...original,
+      kind: 'receipt',
+      id: receiptId,
+      key: receiptKey,
+      data: { id: receiptId, status: 'unverified', items: [{ id: 'line-1' }] },
     });
     tx.objectStore('documents').put({ ...original, localOnly: true });
   });
   const recipes = await documentFetch<{ recipes: { localUpload: boolean }[] }>('/recipes', context);
   expect(recipes.recipes[0].localUpload).toBe(true);
-  const receipts = await documentFetch<{ receipts: { localUpload: boolean; items: { id: string }[] }[] }>('/receipts', context);
-  expect(receipts.receipts[0]).toMatchObject({ localUpload: false, items: [{ id: 'line-1' }] });
+  const receipts = await documentFetch<{ receipts: { localUpload: boolean; itemCount?: number }[] }>('/receipts', context);
+  expect(receipts.receipts[0]).toMatchObject({ localUpload: false, itemCount: 1 });
+  expect(receipts.receipts[0]).not.toHaveProperty('items');
+  expect((await store.get<LocalDocument>('documents', receiptKey))?.data.items).toEqual([{ id: 'line-1' }]);
   expect((await store.get<LocalDocument>('documents', key))?.data).not.toHaveProperty('localUpload');
 });
 
@@ -308,7 +431,7 @@ describe('classified queue recovery', () => {
     'refreshes calculated recipe costs after an acknowledged edit (already pushed: %s)',
     async (alreadyPushed) => {
       await documentFetch(`/recipes/${id}`, { ...context, method: 'PATCH', body: {
-      ingredients: [{ rawName: 'Manual butter', quantity: 150, rawSrcUnit: 'g', generalPriceId: 'manual-price' }],
+      ingredients: [{ rawName: 'Manual butter', rawMaterialName: 'Butter', quantity: 150, rawSrcUnit: 'g', inventoryItemId: null, generalPriceId: 'manual-price' }],
     } });
       const [write] = await store.writes(scope.key);
       let pushed = alreadyPushed;
@@ -601,14 +724,12 @@ describe('local-first persistence and synchronization', () => {
     );
     expect(await store.writes(scope.key)).toHaveLength(1);
     expect(api.fetch).not.toHaveBeenCalled();
-    const db = await new Promise<IDBDatabase>((resolve) => {
-      const request = indexedDB.open('neuton-documents-v1');
-      request.onsuccess = () => resolve(request.result);
-    });
+    const { name } = await store.database();
+    const db = await store.result(indexedDB.open(name));
     const persisted = await store.result(
       db.transaction('writes').objectStore('writes').getAll(),
     );
-    expect(persisted).toHaveLength(1);
+    expect(persisted).toEqual([expect.objectContaining({ operation: 'edit', baseVersion: 100 })]);
     db.close();
   });
 
@@ -653,9 +774,10 @@ describe('local-first persistence and synchronization', () => {
     });
   });
 
-  it('discards a retired order scan while replaying current scans and a manual order edit', async () => {
+  it('leaves retired scan work in the old cache while replaying current scans and a delivery mutation', async () => {
     const orderId = 'manual-order';
     const orderKey = documentKey(scope, 'order', orderId);
+    const order = { id: orderId, customerName: 'Manual order', status: 'processing' };
     const retiredScan = {
       key: 'retired-scan',
       id: 'retired-scan',
@@ -666,25 +788,25 @@ describe('local-first persistence and synchronization', () => {
       filenames: ['retired.jpg'],
       createdAt: 50,
     };
-    await store.transaction(['documents', 'scans', 'blobs'], (tx) => {
+    const oldCacheRequest = indexedDB.open('neuton-documents-v1');
+    oldCacheRequest.onupgradeneeded = () => {
+      oldCacheRequest.result.createObjectStore('scans', { keyPath: 'key' });
+    };
+    const oldCache = await store.result(oldCacheRequest);
+    await store.result(oldCache.transaction('scans', 'readwrite').objectStore('scans').put(retiredScan));
+    oldCache.close();
+    await store.transaction(['documents'], (tx) => {
       tx.objectStore('documents').put({
         ...original, key: orderKey, kind: 'order', id: orderId,
-        data: { id: orderId, customerName: 'Before' }, serverVersion: 100,
+        data: order, serverData: order,
       } satisfies LocalDocument);
-      tx.objectStore('scans').put(retiredScan);
-      tx.objectStore('blobs').put({
-        key: retiredScan.key, scope: scope.key,
-        files: [new File(['retired'], 'retired.jpg', { type: 'image/jpeg' }).slice()],
-      });
     });
-    await documentFetch(`/orders/${orderId}`, {
-      ...context, method: 'PATCH', body: { customerName: 'Edited offline' },
-    });
+    await documentFetch(`/orders/${orderId}/verify`, { ...context, method: 'POST' });
     const photo = new File(['scan'], 'current.jpg', { type: 'image/jpeg' });
     await saveScan([photo], 'recipe', context);
     await saveScan([photo], 'receipt', context);
-    const activeScans = (await store.scans(scope.key))
-      .filter((scan) => scan.id !== retiredScan.id);
+    const activeScans = await store.scans(scope.key);
+    expect(activeScans.map((scan) => scan.kind).sort()).toEqual(['receipt', 'recipe']);
     const completed: string[] = [];
     api.fetch.mockImplementation(async (path: string, options) => {
       if (path === '/uploads/complete') {
@@ -693,10 +815,10 @@ describe('local-first persistence and synchronization', () => {
         return { queued: true };
       }
       if (path === '/sync/changes') return changePage([]);
-      if (path === `/orders/${orderId}`) {
-        expect(options.method).toBe('PATCH');
-        expect(options.body).toMatchObject({ customerName: 'Edited offline' });
-        return { order: { id: orderId, customerName: 'Edited offline' } };
+      if (path === `/orders/${orderId}/verify`) {
+        expect(options.method).toBe('POST');
+        expect(options.sync).toMatchObject({ baseVersion: 100 });
+        return { order: { ...order, status: 'delivered' } };
       }
       throw new Error(path);
     });
@@ -704,10 +826,13 @@ describe('local-first persistence and synchronization', () => {
     await syncDocuments(scope, context);
     expect(completed.sort()).toEqual(activeScans.map((scan) => scan.id).sort());
     expect(await store.scans(scope.key)).toEqual([]);
-    expect(await store.get('blobs', retiredScan.key)).toBeUndefined();
+    const reopened = await store.result(indexedDB.open('neuton-documents-v1'));
+    expect(await store.result(reopened.transaction('scans').objectStore('scans').get(retiredScan.key)))
+      .toEqual(retiredScan);
+    reopened.close();
     expect(await store.writes(scope.key)).toEqual([]);
     expect(await store.get('documents', orderKey)).toMatchObject({
-      data: { customerName: 'Edited offline' },
+      data: { status: 'delivered' },
     });
     api.fetch.mockClear();
     await syncDocuments(scope, context);
@@ -1009,7 +1134,7 @@ describe('local-first persistence and synchronization', () => {
 });
 
 describe('upload document continuity', () => {
-  async function queueScan(kind: 'receipt' | 'recipe' | 'product') {
+  async function queueScan(kind: 'receipt' | 'recipe') {
     await saveScan(
       [new File(['scan'], 'scan.jpg', { type: 'image/jpeg' })],
       kind,
@@ -1073,15 +1198,11 @@ describe('upload document continuity', () => {
     },
   );
 
-  const documentKind = (kind: 'receipt' | 'recipe' | 'product') =>
-    kind === 'product' ? 'recipe' : kind;
-
-  it.each(['receipt', 'recipe', 'product'] as const)(
+  it.each(['receipt', 'recipe'] as const)(
     'keeps the local %s card until extracted server data replaces it in place',
     async (kind) => {
       const scan = await queueScan(kind);
-      const storedKind = documentKind(kind);
-      const collection = storedKind === 'receipt' ? 'receipts' : 'recipes';
+      const collection = kind === 'receipt' ? 'receipts' : 'recipes';
       let seenDuringCheck = false;
       api.fetch.mockImplementation(async (path: string) => {
         if (path === '/uploads/complete') return { queued: true };
@@ -1094,11 +1215,11 @@ describe('upload document continuity', () => {
           expect(during?.id).toBe(scan.id);
           expect(during?.data.name).toBe('scan.jpg');
           seenDuringCheck = true;
-          return changePage([{ kind: storedKind, id: scan.id, updatedAt: 50 }]);
+          return changePage([{ kind, id: scan.id, updatedAt: 50 }]);
         }
         if (path === `/${collection}/${scan.id}`) {
           return {
-            [storedKind]: {
+            [kind]: {
               id: scan.id,
               name: 'Extracted',
               status: 'unverified',
@@ -1117,7 +1238,7 @@ describe('upload document continuity', () => {
       expect(seenDuringCheck).toBe(true);
       expect(saved).toMatchObject({
         id: scan.id,
-        kind: storedKind,
+        kind,
         deleted: false,
         data: { id: scan.id, name: 'Extracted', status: 'unverified' },
       });
@@ -1244,7 +1365,7 @@ describe('upload document continuity', () => {
   });
 
   it('keeps the last saved card when replacing it in IndexedDB fails', async () => {
-    const scan = await queueScan('product');
+    const scan = await queueScan('recipe');
     api.fetch.mockImplementation(async (path: string) => {
       if (path === '/uploads/complete') return { queued: true };
       if (path === '/sync/changes')
@@ -1311,12 +1432,14 @@ describe('upload document continuity', () => {
     ).toBe(false);
   });
 
-  it('still refuses to overwrite a newer local edit with an older server snapshot', async () => {
+  it('preserves a downloaded document when an older server snapshot arrives', async () => {
     await store.transaction(['documents'], (tx) => {
       tx.objectStore('documents').put({
         ...original,
         updatedAt: 500,
-        data: { ...original.data, name: 'Edited locally' },
+        serverVersion: 500,
+        serverData: { ...original.data, name: 'Latest snapshot' },
+        data: { ...original.data, name: 'Latest snapshot' },
       });
     });
     online();
@@ -1327,7 +1450,7 @@ describe('upload document continuity', () => {
     );
     await syncDocuments(scope, context);
     expect((await store.get<LocalDocument>('documents', key))?.data.name).toBe(
-      'Edited locally',
+      'Latest snapshot',
     );
   });
 
@@ -1343,5 +1466,46 @@ describe('upload document continuity', () => {
     expect(
       await store.get<LocalDocument>('documents', scan.documentKey),
     ).toMatchObject({ deleted: false, data: { name: 'scan.jpg' } });
+  });
+
+  it('initializes the v2 cache schema, coordinates changes across two tabs, and closes on version upgrades', async () => {
+    const db = await store.database();
+    expect(db.name).toBe('neuton-documents-v2');
+    expect(db.version).toBe(1);
+    const expectedStores = ['blobs', 'documents', 'pulls', 'rejected', 'scans', 'settings', 'syncErrors', 'writes'];
+    expect([...db.objectStoreNames].sort()).toEqual(expectedStores);
+    const tx = db.transaction(expectedStores, 'readonly');
+    for (const storeName of expectedStores) {
+      expect([...tx.objectStore(storeName).indexNames]).toContain('scope');
+    }
+
+    const secondTab = new BroadcastChannel('neuton-documents-v2');
+    try {
+      const receivedInSecondTab = new Promise<unknown>((resolve) => {
+        secondTab.addEventListener('message', (event) => resolve(event.data), { once: true });
+      });
+      store.changed();
+      await expect(receivedInSecondTab).resolves.toBe('change');
+
+      let notifiedFirstTab = 0;
+      const unsubscribe = store.subscribe(() => {
+        notifiedFirstTab++;
+      });
+      try {
+        secondTab.postMessage('change');
+        await waitFor(() => expect(notifiedFirstTab).toBe(1));
+      } finally {
+        unsubscribe();
+      }
+    } finally {
+      secondTab.close();
+    }
+
+    const upgraded = await store.result(indexedDB.open('neuton-documents-v2', 2));
+    expect(upgraded.version).toBe(2);
+    upgraded.close();
+    await store.result(indexedDB.deleteDatabase('neuton-documents-v2'));
+    const reopened = await store.database();
+    expect(reopened.version).toBe(1);
   });
 });

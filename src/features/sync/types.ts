@@ -23,16 +23,16 @@ export type LocalDocument = {
   remoteDeleted?: boolean;
 };
 export type PendingWrite = {
-  operation?: import('./errors').Operation;
+  operation: 'edit' | 'verify' | 'archive';
   key: string;
   scope: string;
   documentKey: string;
   id: string;
   updatedAt: number;
   path: string;
-  method: RequestOptions['method'];
+  method: Extract<RequestOptions['method'], 'PATCH' | 'POST'>;
   body?: unknown;
-  baseVersion?: number;
+  baseVersion: number;
 };
 export type PendingScan = {
   upload?: {
@@ -49,7 +49,6 @@ export type PendingScan = {
   filenames: string[];
   createdAt: number;
 };
-export type StoredScan = PendingScan | (Omit<PendingScan, 'kind'> & { kind: 'order' });
 export type PendingPull = {
   key: string;
   scope: string;

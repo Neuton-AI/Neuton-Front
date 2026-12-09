@@ -1,14 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * `apiFetch` is the single seam every page talks through, and its error
- * contract is the one the whole Front reads. N-3 (the Back's misplaced
- * `setErrorHandler`) means the API currently emits two different shapes —
- * `{error:{code,message}}` and Fastify's `{statusCode,error,message}`. These
- * tests pin the *client's* tolerance for both so that fixing N-3 on the Back
- * cannot silently break the Front.
- */
-
 function mockFetch(...responses: Response[]) {
   const fn = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
   for (const response of responses) fn.mockResolvedValueOnce(response);
@@ -39,7 +30,7 @@ describe('base URL', () => {
     mockFetch(new Response(JSON.stringify({ error: { code: 'LIMITED', message: 'Rate limited' } }), {
       status: 429, headers: { 'Retry-After': retryAfter, 'x-trace-id': 'trace-123' },
     }));
-    await expect(apiFetch('/sync/check')).rejects.toMatchObject({ status: 429, code: 'LIMITED', retryAfterMs: 90_000, traceId: 'trace-123' });
+    await expect(apiFetch('/receipts')).rejects.toMatchObject({ status: 429, code: 'LIMITED', retryAfterMs: 90_000, traceId: 'trace-123' });
     clock.mockRestore();
   });
   it('prefixes the versioned API root onto the requested path', async () => {
@@ -86,7 +77,7 @@ describe('apiFetch', () => {
     const { apiFetch } = await loadApi();
     mockFetch(new Response(null, { status: 204 }));
 
-    await expect(apiFetch('/receipts/r1', { method: 'DELETE' })).resolves.toBeUndefined();
+    await expect(apiFetch('/auth/sessions/session-1', { method: 'DELETE' })).resolves.toBeUndefined();
   });
 
   it('returns the parsed payload on success', async () => {
@@ -113,37 +104,37 @@ describe('apiFetch', () => {
       });
     });
 
-    it('also reads the default Fastify shape {statusCode,error,message}', async () => {
-      // This is what the API emits today because of N-3. Once N-3 lands this
-      // test should still pass: the client tolerates both, it just prefers the
-      // app shape when it is present.
+    it.each([
+      { code: 'FORBIDDEN', message: 'Flat diagnostic', details: { source: 'flat' } },
+      { code: 'FORBIDDEN', error: 'String diagnostic' },
+      { code: 'FORBIDDEN', error: { message: 'Missing nested code' } },
+      { error: { code: 'FORBIDDEN', message: '' } },
+    ])('uses a generic error for a noncanonical envelope', async (payload) => {
       const { apiFetch } = await loadApi();
-      mockFetch(
-        json(
-          {
-            statusCode: 401,
-            code: 'UNAUTHORIZED',
-            error: 'Unauthorized',
-            message: 'Missing session cookie',
-          },
-          401,
-        ),
-      );
+      mockFetch(json(payload, 403));
 
       await expect(apiFetch('/receipts')).rejects.toMatchObject({
-        status: 401,
-        code: 'UNAUTHORIZED',
-        message: 'Missing session cookie',
+        status: 403,
+        code: undefined,
+        details: undefined,
+        message: 'Request failed (403)',
       });
     });
 
-    it('falls back to a string `error` field when there is no message', async () => {
+    it('uses the canonical nested error fields in an envelope with unrelated fields', async () => {
       const { apiFetch } = await loadApi();
-      mockFetch(json({ error: 'Forbidden' }, 403));
+      mockFetch(json({
+        code: 'IGNORED',
+        message: 'Ignored',
+        details: { source: 'flat' },
+        error: { code: 'CONFLICT', message: 'Order changed', details: { source: 'nested' } },
+      }, 409));
 
-      await expect(apiFetch('/inventory')).rejects.toMatchObject({
-        status: 403,
-        message: 'Forbidden',
+      await expect(apiFetch('/orders/order-id')).rejects.toMatchObject({
+        status: 409,
+        code: 'CONFLICT',
+        message: 'Order changed',
+        details: { source: 'nested' },
       });
     });
 

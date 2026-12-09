@@ -50,7 +50,7 @@ describe("useProfilePage", () => {
     server.use(
       http.post(apiPath("/shops"), () =>
         HttpResponse.json(
-          { error: { message: "Cannot create" } },
+          { error: { code: "INTERNAL_ERROR", message: "Cannot create" } },
           { status: 500 },
         ),
       ),

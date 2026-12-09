@@ -6,13 +6,14 @@ import { CancelOrderDialog } from '../components/CancelOrderDialog/CancelOrderDi
 
 const order: OrderDetail = {
   id: 'order-1', shopId: 'shop-1', orderNumber: 1048, userId: null, customerName: 'Maya Cohen',
-  orderDate: '2026-11-21', destinationAddress: null, deliveryDistanceKm: '0.00', deliveryFee: '0.00',
+  orderDate: '2026-11-21', destinationAddress: null, deliveryFee: '0.00',
   appliedProfitMargin: null, totalCost: '75.00', totalAmount: '200.00',
+  cancellationMadeItems: null, cancelledAt: null, cancelledByUserId: null, stockAdded: [],
   status: 'processing', netProfit: 125, createdAt: '2026-11-21', paymentHistory: [],
   paymentSummary: { status: 'unpaid', totalReceived: '0.00', balanceDue: '200.00', refundDue: '0.00', depositAmount: '0.00', depositDate: null },
   items: [
-    { id: 'cake-line', recipeId: 'cake', name: 'Honey Cake', quantity: '2.750', unitCost: '4.00', unitPrice: '6.00' },
-    { id: 'cookie-line', recipeId: 'cookie', name: 'Cookie', quantity: '0.750', unitCost: '2.00', unitPrice: '3.00' },
+    { id: 'cake-line', recipeId: 'cake', name: 'Honey Cake', quantity: '2.750', costComplete: true, unitCost: '4.00', unitPrice: '6.00' },
+    { id: 'cookie-line', recipeId: 'cookie', name: 'Cookie', quantity: '0.750', costComplete: true, unitCost: '2.00', unitPrice: '3.00' },
   ],
 };
 

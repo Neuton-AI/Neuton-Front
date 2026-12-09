@@ -9,7 +9,6 @@ it.each([null, undefined, "", "   "])(
   (merchantName) => {
     const receipt = buildReceiptDetail({
       merchantName: merchantName as string | null,
-      originalFilename: "builder.png",
       receiptDate: null,
       totalAmount: null,
     });
@@ -17,7 +16,6 @@ it.each([null, undefined, "", "   "])(
     expect(
       screen.getByRole("heading", { name: "Unknown merchant" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("builder.png")).toBeNull();
     expect(screen.queryByText("$0.00")).toBeNull();
   },
 );

@@ -34,7 +34,7 @@ export type FinishedStock = {
   quantityAdded: number;
   quantityRemaining: number;
   unitCost?: string;
-  costComplete: boolean | null;
+  costComplete: boolean;
   createdAt: string;
 };
 
@@ -50,10 +50,9 @@ export type Order = {
   userId: string | null;
   customerName: string | null;
   orderDate: string;
-  /** Missing/null on legacy local snapshots means historically unknown. */
+  /** Requested calendar delivery date (YYYY-MM-DD), or null if cleared on edit. */
   deliveryDate?: string | null;
   destinationAddress: string | null;
-  deliveryDistanceKm: string;
   deliveryFee: string;
   appliedProfitMargin?: string | null;
   totalCost?: string;
@@ -69,7 +68,7 @@ export type OrderItem = {
   orderId: string;
   recipeId: string;
   quantity: string;
-  costComplete?: boolean | null;
+  costComplete: boolean;
   unitCost: string;
   unitPrice: string;
 };
@@ -79,7 +78,7 @@ export type OrderDetailItem = {
   recipeId: string;
   name: string;
   quantity: string;
-  costComplete?: boolean | null;
+  costComplete: boolean;
   unitCost?: string;
   unitPrice: string;
 };
@@ -87,10 +86,10 @@ export type OrderDetailItem = {
 export type OrderDetail = Order & {
   items: OrderDetailItem[];
   paymentHistory?: OrderPayment[];
-  cancellationMadeItems?: boolean | null;
-  cancelledAt?: string | null;
-  cancelledByUserId?: string | null;
-  stockAdded?: FinishedStock[];
+  cancellationMadeItems: boolean | null;
+  cancelledAt: string | null;
+  cancelledByUserId: string | null;
+  stockAdded: FinishedStock[];
 };
 
 export type CancelOrderResult =
@@ -112,7 +111,6 @@ export type ReviewedCreateOrderBody = {
   deliveryDate: string;
   destinationAddress: string;
   deliveryFee: string | number;
-  deliveryDistanceKm?: never;
   items: { recipeId: string; quantity: number; expectedUnitPrice: string; unitPrice?: never }[];
   confirmedUnavailableRecipeIds?: string[];
 };

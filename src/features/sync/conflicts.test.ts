@@ -28,6 +28,7 @@ beforeEach(async () => {
       scope: document.scope,
       documentKey: document.key,
       updatedAt: 100,
+      operation: 'edit',
       method: 'PATCH',
       path: '/receipts/receipt',
       body: { merchantName: 'Mine' },

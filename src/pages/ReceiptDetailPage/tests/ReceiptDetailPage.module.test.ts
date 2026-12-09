@@ -24,7 +24,7 @@ it("submits all accepted line IDs and exposes rejected verification", async () =
     http.post(apiPath("/receipts/rc-1/verify"), async ({ request }) => {
       body = await request.json();
       return HttpResponse.json(
-        { error: { message: "Review rejected" } },
+        { error: { code: "CONFLICT", message: "Review rejected" } },
         { status: 409 },
       );
     }),

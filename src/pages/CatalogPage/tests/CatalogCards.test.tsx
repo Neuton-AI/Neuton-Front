@@ -112,27 +112,24 @@ it.each(["recipe", "receipt"] as const)(
 );
 
 it.each([0, 1, 3])(
-  "uses the receipt item array for an actual count of %s",
+  "shows the receipt summary's actual count of %s",
   (count) => {
-    const base = buildReceiptDetail();
-    const items = Array.from({ length: count }, () => base.items[0]);
     renderWithRouter(
-      <ReceiptRow receipt={{ ...base, items }} currency="USD" />,
+      <ReceiptRow receipt={{ ...buildReceiptDetail(), itemCount: count }} currency="USD" />,
     );
     expect(screen.getByText(`Items: ${count}`)).toBeInTheDocument();
   },
 );
 
-it("shows an unavailable count for records without an item array", () => {
-  const { items: _items, ...receipt } = buildReceiptDetail();
-  renderWithRouter(<ReceiptRow receipt={receipt} currency="USD" />);
+it("shows an unavailable count when the summary has no item count", () => {
+  renderWithRouter(<ReceiptRow receipt={buildReceiptDetail()} currency="USD" />);
   expect(screen.getByText("Items: —")).toBeInTheDocument();
 });
 
 it("does not treat an unprocessed local scan as a receipt with zero items", () => {
   renderWithRouter(
     <ReceiptRow
-      receipt={buildReceiptDetail({ localUpload: true, items: [] })}
+      receipt={{ ...buildReceiptDetail(), localUpload: true, itemCount: 0 }}
       currency="USD"
     />,
   );

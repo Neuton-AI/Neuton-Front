@@ -27,7 +27,7 @@ import {
   type Scope,
 } from './types';
 
-type Comparison = { toPull: Meta[]; remote: Map<string, Meta>; checkpoint: SyncCheckpoint };
+type PullBatch = { toPull: Meta[]; checkpoint: SyncCheckpoint };
 const plural = { receipt: 'receipts', recipe: 'recipes', order: 'orders' };
 const running = new Map<string, Promise<void>>();
 const queued = new Map<string, Promise<void>>();
@@ -268,11 +268,6 @@ async function transfer(
         operationId: scan.id,
         revision: scan.createdAt,
       };
-      if (scan.kind === 'order') {
-        await store.removeScan(scan, context.signal);
-        await resolveErrors(identity, 'superseded');
-        continue;
-      }
       await attempt(
         identity,
         () => pushScan(scope, context, scan),
@@ -281,75 +276,60 @@ async function transfer(
     }
     const settings = await store.get<{ checkpoint?: SyncCheckpoint }>('settings', scope.key);
     const checkpoint = settings?.checkpoint;
-    const compare = async (): Promise<Comparison> => {
+    const findPulls = async (): Promise<PullBatch> => {
       const result = await readChanges(scope, context, checkpoint);
       const toPull: Meta[] = [];
-      const remote = new Map<string, Meta>();
       for (const meta of result.documents) {
         const key = documentKey(scope, meta.kind, meta.id);
-        remote.set(key, meta);
         const local = await store.get<LocalDocument>('documents', key);
         if (!local || local.localOnly || result.refreshAll ||
             Boolean(meta.deleted) !== local.deleted ||
-            meta.updatedAt !== (local.serverVersion ?? local.updatedAt)) {
+            meta.updatedAt !== local.serverVersion) {
           toPull.push(meta);
         }
       }
-      return { toPull, remote, checkpoint: result.checkpoint };
+      return { toPull, checkpoint: result.checkpoint };
     };
-    let comparison: Comparison | undefined;
-    await attempt(metadata, async () => { comparison = await compare(); }, { notify: false });
-    if (!comparison) {
+    let pulls: PullBatch | undefined;
+    await attempt(metadata, async () => { pulls = await findPulls(); }, { notify: false });
+    if (!pulls) {
       if (failures.length) throw failures[0];
       return;
     }
-    const pullKeys = new Set(comparison.toPull.map((meta) => documentKey(scope, meta.kind, meta.id)));
     const pending = (await store.writes(scope.key)).sort((a, b) => a.updatedAt - b.updatedAt);
     let attemptedWrite = false;
     let acknowledged = false;
     const failedDocuments = new Set<string>();
+    const unconfirmedArchives = new Map<string, number>();
     for (const write of pending) {
       const document = await store.get<LocalDocument>(
         'documents',
         write.documentKey,
       );
-      if (document?.conflicts?.length || document?.remoteDeleted) continue;
-      if (
-        (pullKeys.has(write.documentKey) && write.baseVersion === undefined) ||
-        failedDocuments.has(write.documentKey) ||
-        (!document && write.baseVersion === undefined)
-      ) {
-        continue;
-      }
+      if (document?.conflicts?.length || document?.remoteDeleted || failedDocuments.has(write.documentKey)) continue;
       const identity = writeContext(scope, write);
       // Replay versioned mutations by ID to recover a lost acknowledgement.
-      if (comparison.remote.get(write.documentKey)?.updatedAt !== write.updatedAt || write.baseVersion !== undefined) {
-        let conflicted = false;
-        const pushed = await attempt(identity, async () => {
-          attemptedWrite = true;
-          const response = await apiFetch<
-            { syncConflict?: boolean } | undefined
-          >(write.path, {
-            ...context,
-            method: write.method,
-            body: write.body,
-            sync: {
-              id: write.id,
-              updatedAt: write.updatedAt,
-              baseVersion: write.baseVersion,
-            },
-          });
-          // The server's version negotiation is a successful protocol response, not a rejected edit.
-          if (response?.syncConflict) conflicted = true;
-        }, { rejectWork: (signal) => store.rejectDocumentWrite(write, signal) });
-        if (conflicted) {
-          failedDocuments.add(write.documentKey);
-          continue;
+      let conflicted = false;
+      const pushed = await attempt(identity, async () => {
+        attemptedWrite = true;
+        const response = await apiFetch<{ syncConflict?: boolean }>(write.path, {
+          ...context,
+          method: write.method,
+          body: write.body,
+          sync: {
+            id: write.id,
+            updatedAt: write.updatedAt,
+            baseVersion: write.baseVersion,
+          },
+        });
+        conflicted = response.syncConflict === true;
+      }, { rejectWork: (signal) => store.rejectDocumentWrite(write, signal) });
+      if (conflicted || !pushed) {
+        failedDocuments.add(write.documentKey);
+        if (!pushed && write.operation === 'archive') {
+          unconfirmedArchives.set(write.documentKey, write.updatedAt);
         }
-        if (!pushed) {
-          failedDocuments.add(write.documentKey);
-          continue;
-        }
+        continue;
       }
       // Only this revision is acknowledged; newer edits and their durable queue remain untouched.
       const saved = await attempt(
@@ -393,9 +373,9 @@ async function transfer(
       }
       acknowledged = true;
     }
-    let final = comparison;
+    let final = pulls;
     if (attemptedWrite) {
-      const checked = await attempt(metadata, async () => { final = await compare(); }, { notify: false });
+      const checked = await attempt(metadata, async () => { final = await findPulls(); }, { notify: false });
       if (!checked) {
         if (failures.length) throw failures[0];
         return;
@@ -409,7 +389,8 @@ async function transfer(
           tx.objectStore('pulls').put({ ...meta, key, scope: scope.key } satisfies PendingPull);
           const current = await store.result<LocalDocument | undefined>(tx.objectStore('documents').get(key));
           context.signal?.throwIfAborted();
-          if (current && current.updatedAt <= meta.updatedAt) {
+          if (current && current.syncStatus !== 'pending-push' && current.serverVersion !== undefined &&
+            current.serverVersion <= meta.updatedAt) {
             tx.objectStore('documents').put({ ...current, syncStatus: 'pending-pull' });
           }
         }
@@ -417,6 +398,12 @@ async function transfer(
     }
     let pullsComplete = true;
     for (const meta of await store.rows<PendingPull>('pulls', scope.key)) {
+      // An archive at this revision may be our own write with a lost response.
+      // Replay its mutation ID before treating the snapshot as a conflicting edit.
+      if (!meta.deleted && unconfirmedArchives.get(meta.key) === meta.updatedAt) {
+        pullsComplete = false;
+        continue;
+      }
       const applied = await attempt(
         {
           scope,
@@ -498,14 +485,9 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         ]);
         if (deleted) conflicts.add('$deleted');
         // Complex domain commands must be reviewed rather than replayed against a changed document.
-        if (
-          pending.some(
-            (write) =>
-              write.method !== 'PATCH' ||
-              /\/(verify|deliver)$/.test(write.path),
-          )
-        )
+        if (pending.some((write) => write.operation !== 'edit')) {
           conflicts.add('$document');
+        }
         // A changed server document is rebased atomically with the durable queue.
         let rebasedVersion = current.updatedAt;
         if (!conflicts.size && current.serverVersion !== meta.updatedAt) {
@@ -550,11 +532,12 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
       }
       if (
         current &&
-        !placeholder &&
+        current.serverVersion !== undefined &&
         !deleted &&
-        current.updatedAt > meta.updatedAt
-      )
+        current.serverVersion > meta.updatedAt
+      ) {
         return;
+      }
       if (
         placeholder &&
         current &&

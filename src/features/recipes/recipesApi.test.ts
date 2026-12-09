@@ -170,9 +170,9 @@ describe('recipes API contracts', () => {
   });
   it('keeps archived detail and invalidates recipes and money', async () => {
     server.use(
-      http.delete(
-        apiPath('/recipes/rp-1'),
-        ({ request }) => requireContext(request) ?? HttpResponse.json({ ok: true, mode: 'soft' }),
+      http.post(
+        apiPath('/recipes/rp-1/archive'),
+        ({ request }) => requireContext(request) ?? HttpResponse.json({ ok: true }),
       ),
     );
     const client = createTestQueryClient();
@@ -196,7 +196,7 @@ describe('recipes API contracts', () => {
   it('propagates rejected reads as typed API errors', async () => {
     server.use(
       http.get(apiPath('/recipes/rp-1'), () =>
-        HttpResponse.json({ error: { message: 'Forbidden' } }, { status: 403 }),
+        HttpResponse.json({ error: { code: 'FORBIDDEN', message: 'Forbidden' } }, { status: 403 }),
       ),
     );
     const { result } = renderHookWithProviders(() => useRecipe('userId-1', 'shop-1', 'rp-1'));

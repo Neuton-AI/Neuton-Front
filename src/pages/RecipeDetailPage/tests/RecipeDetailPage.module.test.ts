@@ -16,20 +16,19 @@ vi.mock("react-router-dom", async (original) => ({
   useParams: () => ({ id: "rp-1" }),
 }));
 beforeEach(resetAuth);
-it("derives preparation steps and linked ingredients outside the view", async () => {
+it("derives the preparation steps and exposes the saved link state", async () => {
   const recipe = buildRecipe({
     steps: [
       { stepNumber: 1, instruction: "Mix" },
       { stepNumber: 2, instruction: "Bake" },
     ],
   });
-  recipe.costing.ingredients[0]!.generalPriceId = "price-1";
   server.use(
     http.get(apiPath("/recipes/rp-1"), () => HttpResponse.json({ recipe })),
   );
   const { result } = renderHookWithProviders(() => useRecipeDetailPage());
   await waitFor(() => expect(result.current.steps).toEqual(["Mix", "Bake"]));
-  expect(result.current.recipe?.costing.ingredients[0]?.isLinked).toBe(true);
+  expect(result.current.recipe?.costing.ingredients[0]?.linked).toBe(true);
   expect(result.current.incomplete).toBe(false);
 });
 it("rejects member actions through the public hook as well as the UI", async () => {

@@ -23,7 +23,6 @@ const ALLOWED_FILES = new Set([
   'index.html',
   'vite.config.ts',
   'src/design/palette.ts',
-  'src/design/legacyPalette.ts',
 ]);
 
 /** Folders and test files that never ship a colour. */
