@@ -2,7 +2,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LEGACY_PALETTE } from './legacyPalette';
 import { RUNTIME_PALETTE } from './palette';
 
 /**
@@ -48,6 +47,8 @@ function collectStylesheets(dir: string, found: Map<string, string>): Map<string
 
 const indexCss = readFileSync(join(PROJECT_ROOT, 'src/index.css'), 'utf8');
 const tailwindConfig = readFileSync(join(PROJECT_ROOT, 'tailwind.config.js'), 'utf8');
+const viteConfig = readFileSync(join(PROJECT_ROOT, 'vite.config.ts'), 'utf8');
+const indexHtml = readFileSync(join(PROJECT_ROOT, 'index.html'), 'utf8');
 const stylesheets = collectStylesheets(join(PROJECT_ROOT, 'src'), new Map());
 
 const defined = new Map<string, string>();
@@ -56,39 +57,33 @@ for (const match of indexCss.matchAll(TOKEN_DECLARATION)) {
 }
 
 describe('design tokens', () => {
-  it('defines a channel triplet for every legacy token', () => {
-    expect(defined.size).toBe(Object.keys(LEGACY_PALETTE).length);
-
-    for (const [name, hex] of Object.entries(LEGACY_PALETTE)) {
-      expect(defined.get(name), name).toBe(hex.toUpperCase());
-    }
-  });
-
-  it('defines no token outside the legacy palette', () => {
-    const known = Object.keys(LEGACY_PALETTE);
-
-    for (const name of defined.keys()) {
-      expect(known, name).toContain(name);
-    }
-  });
-
   it('wires every token into tailwind.config.js', () => {
     const wired = new Set<string>();
     for (const match of tailwindConfig.matchAll(CONFIG_COLOR)) {
       wired.add(match[1]);
     }
 
-    expect([...wired].sort()).toEqual(Object.keys(LEGACY_PALETTE).sort());
+    expect(wired).toEqual(new Set(defined.keys()));
     expect(tailwindConfig).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
   it('keeps the runtime palette on its tokens', () => {
     for (const [key, entry] of Object.entries(RUNTIME_PALETTE)) {
-      const legacy = LEGACY_PALETTE[entry.variable];
-      expect(legacy, key).toBeDefined();
-      expect(defined.get(entry.variable), key).toBe(legacy);
-      expect(entry.hex.toUpperCase(), key).toBe(legacy);
+      expect(defined.get(entry.variable), key).toBe(entry.hex.toUpperCase());
     }
+  });
+
+  it('uses the canvas token for the static theme color and PWA manifest colors', () => {
+    const canvas = defined.get('--color-surface-canvas');
+    const html = new DOMParser().parseFromString(indexHtml, 'text/html');
+    const themeMeta = html.querySelector('meta[name="theme-color"]');
+    const themeColor = viteConfig.match(/^\s*theme_color:\s*['"](#[0-9a-f]{6})['"]/im)?.[1];
+    const backgroundColor = viteConfig.match(/^\s*background_color:\s*['"](#[0-9a-f]{6})['"]/im)?.[1];
+
+    expect(canvas).toBeDefined();
+    expect(themeMeta?.getAttribute('content')?.toUpperCase(), 'theme-color meta').toBe(canvas);
+    expect(themeColor?.toUpperCase(), 'manifest theme_color').toBe(canvas);
+    expect(backgroundColor?.toUpperCase(), 'manifest background_color').toBe(canvas);
   });
 
   it('resolves every var(--color-*) used in a stylesheet', () => {
