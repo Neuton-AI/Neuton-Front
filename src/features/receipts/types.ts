@@ -2,16 +2,9 @@ import type { DocumentSource } from '@/features/uploads/types';
 
 export type ReceiptStatus = 'pending' | 'processing' | 'unverified' | 'verified' | 'failed';
 export type Receipt = {
-  /** Present on cached detail snapshots; absent on legacy/list-only data. */
-  items?: ReceiptItem[];
-  /** Presentation metadata from the local document envelope, never sent to the API. */
-  localUpload?: boolean;
   id: string;
   shopId: string;
   uploadedBy: string | null;
-  storagePath: string | null;
-  contentType: string | null;
-  originalFilename: string | null;
   merchantName: string | null;
   /** YYYY-MM-DD */
   receiptDate: string | null;
@@ -23,6 +16,12 @@ export type Receipt = {
   processedAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ReceiptSummary = Receipt & {
+  /** List presentation metadata derived from the local document snapshot. */
+  itemCount?: number;
+  localUpload?: boolean;
 };
 
 export type ReceiptItem = {
@@ -47,7 +46,7 @@ export type ReceiptItem = {
 
 export type ReceiptDetail = Receipt & {
   items: ReceiptItem[];
-  sources?: DocumentSource[];
+  sources: DocumentSource[];
 };
 
 export type VerifyReceiptBody = {

@@ -89,7 +89,7 @@ it("saves a merchant correction during review and retains the filename in detail
   let detail = buildReceiptDetail({
     status: "unverified",
     merchantName: " ",
-    originalFilename: "builder.png",
+    sources: [{ ...buildReceiptDetail().sources[0], originalFilename: "builder.png" }],
   });
   api.apiFetch.mockImplementation(
     async (
@@ -271,7 +271,7 @@ describe("ReceiptDetailPage correction controls", () => {
 
   it("disables verification when there are no extracted lines", async () => {
     api.apiFetch.mockResolvedValue({
-      receipt: buildReceiptDetail({ items: [], storagePath: null }),
+      receipt: buildReceiptDetail({ items: [], sources: [] }),
     });
     renderDetail();
     expect(
@@ -280,6 +280,7 @@ describe("ReceiptDetailPage correction controls", () => {
     expect(
       screen.getByText("No line items were extracted."),
     ).toBeInTheDocument();
+    expect(screen.getByText("No original scan is available.")).toBeInTheDocument();
   });
 });
 

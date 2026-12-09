@@ -12,6 +12,7 @@ import { renderHookWithProviders } from '@/test/render';
 import { act, waitFor } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { buildRecipe } from '@/test/factories/recipes.factory';
+import { buildReceiptDetail } from '@/test/factories/receipts.factory';
 import type { Recipe } from '@/features/recipes/types';
 
 vi.unmock('./documentsApi');
@@ -76,6 +77,40 @@ beforeEach(async () => {
 const accessKey = 'test-access';
 const changePage = (documents: unknown[], cursor = '42') => ({
   status: 'changes', kinds: ['recipe', 'receipt', 'order'], accessKey, cursor, page: null, documents,
+});
+
+it('loads receipt details online when the cache only has a summary', async () => {
+  const detail = buildReceiptDetail();
+  const { items, sources, ...summary } = detail;
+  const path = `/receipts/${detail.id}`;
+  const receipt: LocalDocument = {
+    ...original, id: detail.id, key: documentKey(scope, 'receipt', detail.id),
+    kind: 'receipt', data: summary,
+  };
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put(receipt);
+  });
+
+  await expect(documentFetch('/receipts', context)).resolves.toEqual({
+    receipts: [{ ...summary, itemCount: undefined, localUpload: false }],
+  });
+  await expect(documentFetch(path, context)).rejects.toThrow('Receipt details are unavailable offline');
+  expect(api.fetch).not.toHaveBeenCalled();
+
+  Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+  api.fetch.mockResolvedValueOnce({ receipt: summary }).mockResolvedValueOnce({ receipt: detail });
+  await expect(documentFetch(path, context)).rejects.toThrow('Receipt details are unavailable');
+  await expect(documentFetch(path, context)).resolves.toEqual({ receipt: detail });
+
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put({ ...receipt, data: { ...summary, items, sources } });
+  });
+  Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+  await expect(documentFetch(path, context)).resolves.toEqual({ receipt: detail });
+  await expect(documentFetch('/receipts', context)).resolves.toEqual({
+    receipts: [{ ...summary, itemCount: items.length, localUpload: false }],
+  });
+  expect(api.fetch).toHaveBeenCalledTimes(2);
 });
 
 it('uses a cursor after paging through the initial download and transfers no documents on an unchanged check', async () => {
@@ -145,7 +180,14 @@ it('keeps the saved cursor until all downloads succeed and then applies a permis
 });
 
 it('archives a recipe offline and replays the same mutation after losing its response', async () => {
-  const recipe = { ...buildRecipe(), id, storagePath: 'shop-one/recipes/scan.jpg' };
+  const recipe = {
+    ...buildRecipe(),
+    id,
+    sources: [{
+      sourceId: 'scan', storagePath: 'shop-one/recipes/scan.jpg',
+      originalFilename: 'scan.jpg', contentType: 'image/jpeg', byteSize: 100,
+    }],
+  };
   await store.transaction(['documents'], (tx) => {
     tx.objectStore('documents').put({ ...original, data: recipe });
   });
@@ -155,7 +197,7 @@ it('archives a recipe offline and replays the same mutation after losing its res
   await documentFetch(archivePath, { ...context, method: 'POST' });
 
   expect(await documentFetch(detailPath, context)).toMatchObject({
-    recipe: { id, isActive: false, storagePath: recipe.storagePath, costing: recipe.costing },
+    recipe: { id, isActive: false, costing: recipe.costing, sources: recipe.sources },
   });
   expect(await store.get<LocalDocument>('documents', key)).toMatchObject({ deleted: false });
   const writes = await store.writes(scope.key);
@@ -293,20 +335,23 @@ it.each([{ yieldQuantity: 2 }, { prepTimeMinutes: 30 }, { targetMarginPct: 35 },
 
 it('projects local upload state without changing stored statuses or receipt item arrays', async () => {
   const receiptId = 'receipt-count';
+  const receiptKey = documentKey(scope, 'receipt', receiptId);
   await store.transaction(['documents'], (tx) => {
     tx.objectStore('documents').put({
-    ...original,
-    kind: 'receipt',
-    id: receiptId,
-    key: documentKey(scope, 'receipt', receiptId),
-    data: { id: receiptId, status: 'unverified', items: [{ id: 'line-1' }] },
+      ...original,
+      kind: 'receipt',
+      id: receiptId,
+      key: receiptKey,
+      data: { id: receiptId, status: 'unverified', items: [{ id: 'line-1' }] },
     });
     tx.objectStore('documents').put({ ...original, localOnly: true });
   });
   const recipes = await documentFetch<{ recipes: { localUpload: boolean }[] }>('/recipes', context);
   expect(recipes.recipes[0].localUpload).toBe(true);
-  const receipts = await documentFetch<{ receipts: { localUpload: boolean; items: { id: string }[] }[] }>('/receipts', context);
-  expect(receipts.receipts[0]).toMatchObject({ localUpload: false, items: [{ id: 'line-1' }] });
+  const receipts = await documentFetch<{ receipts: { localUpload: boolean; itemCount?: number }[] }>('/receipts', context);
+  expect(receipts.receipts[0]).toMatchObject({ localUpload: false, itemCount: 1 });
+  expect(receipts.receipts[0]).not.toHaveProperty('items');
+  expect((await store.get<LocalDocument>('documents', receiptKey))?.data.items).toEqual([{ id: 'line-1' }]);
   expect((await store.get<LocalDocument>('documents', key))?.data).not.toHaveProperty('localUpload');
 });
 

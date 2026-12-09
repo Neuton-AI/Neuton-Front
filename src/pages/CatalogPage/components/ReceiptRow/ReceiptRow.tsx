@@ -1,6 +1,6 @@
 import type React from "react";
 import { InlineNotice } from "@/components/feedback";
-import type { Receipt } from "@/features/receipts/types";
+import type { ReceiptSummary } from "@/features/receipts/types";
 import { formatDate, formatMoney } from "@/lib/format";
 import { Link } from "react-router-dom";
 import { ReceiptStatusPill } from "./ReceiptStatusPill/ReceiptStatusPill";
@@ -8,13 +8,13 @@ import { CatalogThumbnail } from "../CatalogThumbnail/CatalogThumbnail";
 import "../CatalogCard.css";
 
 interface IReceiptRow {
-  receipt: Receipt;
+  receipt: ReceiptSummary;
   currency: string;
 }
 
 export const ReceiptRow: React.FC<IReceiptRow> = ({ receipt, currency }) => {
   const merchant = receipt.merchantName?.trim() || "Unknown merchant";
-  const count = receipt.localUpload ? undefined : receipt.items?.length;
+  const count = receipt.localUpload ? undefined : receipt.itemCount;
   return (
     <article className="catalog-card catalog-card--receipt">
       <Link

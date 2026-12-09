@@ -4,9 +4,10 @@ function makeReceiptDetail(status: ReceiptStatus): ReceiptDetail {
     id: 'rc-1',
     shopId: 'shop-1',
     uploadedBy: 'u1',
-    storagePath: 'receipts/rc-1.png',
-    contentType: 'image/png',
-    originalFilename: 'rc-1.png',
+    sources: [{
+      sourceId: 'source-1', storagePath: 'shop-1/receipts/rc-1.png', contentType: 'image/png',
+      originalFilename: 'rc-1.png', byteSize: 24,
+    }],
     merchantName: 'Corner Market',
     receiptDate: '2026-02-10',
     totalAmount: '42.50',

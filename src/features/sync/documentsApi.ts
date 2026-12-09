@@ -1,4 +1,5 @@
 import { apiFetch, ApiError, requestScopeSignal, type RequestOptions } from '@/lib/api';
+import type { ReceiptDetail } from '@/features/receipts/types';
 import { type MediaKind } from '@/features/uploads/types';
 import { validateUploadFiles } from '@/features/uploads/uploadSources';
 import { syncDocuments } from './engine';
@@ -25,6 +26,11 @@ const kinds: Record<string, Kind> = {
   recipes: 'recipe',
   orders: 'order',
 };
+
+function hasReceiptDetails(data: DocumentData | ReceiptDetail | undefined): boolean {
+  return Array.isArray(data?.items) && Array.isArray(data?.sources);
+}
+
 export async function documentFetch<T>(
   path: string,
   context: RequestOptions,
@@ -66,6 +72,12 @@ export async function documentFetch<T>(
   if (id) {
     const record = records.find((row) => row.id === id);
     if (!record) throw new Error('Document unavailable');
+    if (kind === 'receipt' && !hasReceiptDetails(record.data)) {
+      if (!navigator.onLine) throw new Error('Receipt details are unavailable offline');
+      const response = await apiFetch<{ receipt: ReceiptDetail }>(path, { ...context, signal });
+      if (!hasReceiptDetails(response.receipt)) throw new Error('Receipt details are unavailable');
+      return response as T;
+    }
     return { [kind]: record.data } as T;
   }
   const status = url.searchParams.get('status');
@@ -83,7 +95,12 @@ export async function documentFetch<T>(
         };
       }
       if (kind === 'receipt') {
-        return { ...row.data, localUpload: row.localOnly === true };
+        const { items, sources: _sources, ...summary } = row.data;
+        return {
+          ...summary,
+          itemCount: Array.isArray(items) ? items.length : undefined,
+          localUpload: row.localOnly === true,
+        };
       }
       return row.data;
     });
@@ -213,17 +230,16 @@ export async function saveScan(
     id,
     shopId: scope.shopId,
     name: files[0].name,
-    originalFilename: files[0].name,
     status: 'pending',
     createdAt: new Date(createdAt).toISOString(),
     updatedAt: new Date(createdAt).toISOString(),
     items: [],
+    sources: [],
     steps: [],
     allergens: [],
     yieldQuantity: '1',
     yieldUnit: 'portion',
     prepTimeMinutes: 0,
-    storagePath: null,
     receiptDate: null,
     totalAmount: null,
     errorMessage: null,

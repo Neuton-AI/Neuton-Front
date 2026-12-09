@@ -62,9 +62,6 @@ function makeReceipt(
     id: `rc-${status}`,
     shopId: "shop-1",
     uploadedBy: "u1",
-    storagePath: `receipts/${status}.png`,
-    contentType: "image/png",
-    originalFilename: `${status}.png`,
     merchantName: `Merchant ${status}`,
     receiptDate: "2026-02-10",
     totalAmount: "42.50",
@@ -259,7 +256,6 @@ describe("CatalogPage receipts tab", () => {
     renderCatalog([
       makeReceipt("pending", {
         merchantName: null,
-        originalFilename: null,
         totalAmount: null,
       }),
     ]);

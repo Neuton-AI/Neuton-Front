@@ -54,26 +54,34 @@ it("loads only the WebP preview, and signs the original only after a click", asy
   expect(target.opener).toBeNull();
 });
 
-it("automatically uses the original image for legacy sources", async () => {
+it("displays the original image when the source has no preview", async () => {
+  const image = {
+    sourceId: "image",
+    storagePath: "shop/original.png",
+    contentType: "image/png",
+    originalFilename: "invoice.png",
+    byteSize: 1000,
+  };
   renderWithRouter(
     <DocumentSources
       userId="userId"
       shopId="shop"
-      sources={[{ ...source, preview: undefined, contentType: "image/png" }]}
+      sources={[image]}
     />,
   );
-  expect(await screen.findByAltText("invoice.pdf")).toHaveAttribute(
+  expect(await screen.findByAltText("invoice.png")).toHaveAttribute(
     "src",
-    "https://storage.test/shop/original.pdf",
+    "https://storage.test/shop/original.png",
   );
 });
 
-it("retains the existing Open PDF link for legacy PDF sources", async () => {
+it("opens the original PDF when the source has no preview", async () => {
+  const { preview: _preview, ...pdf } = source;
   renderWithRouter(
     <DocumentSources
       userId="userId"
       shopId="shop"
-      sources={[{ ...source, preview: undefined }]}
+      sources={[pdf]}
     />,
   );
   expect(
