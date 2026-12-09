@@ -5,6 +5,7 @@ export const buildShop = (overrides: Partial<Shop> = {}): Shop => ({
     name: 'testShop',
     slug: 'test-shop',
     currency: 'USD',
+    countryCode: 'US',
     timezone: 'UTC',
     storeAddress: null,
     targetProfitMargin: '30',

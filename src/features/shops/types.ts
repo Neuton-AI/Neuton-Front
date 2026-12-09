@@ -47,6 +47,7 @@ export type Shop = {
   slug: string;
   currency: string;
   timezone: string;
+  countryCode: string;
   storeAddress: string | null;
   targetProfitMargin: string;
   hourlyLaborCost: string;
