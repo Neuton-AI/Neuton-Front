@@ -12,7 +12,7 @@ function CountryLabel({ country, lazy = false }: { country: Country; lazy?: bool
         height={15}
         alt=""
         loading={lazy ? "lazy" : undefined}
-        className="h-3.75 w-5 shrink-0 rounded-sm object-cover"
+        className="w-5 shrink-0 rounded-sm object-cover"
       />
       <span>{country.name}</span>
     </>
@@ -24,10 +24,16 @@ export function CountryPicker(props: CountryPickerProps) {
   const triggerId = `${picker.id}-trigger`;
   const valueId = `${picker.id}-value`;
   const panelId = `${picker.id}-panel`;
-  const listId = `${picker.id}-list`;
+  const countryCount = picker.matches.length;
+  let status = "No countries found";
+  if (countryCount === 1) {
+    status = "1 country found";
+  } else if (countryCount > 1) {
+    status = `${countryCount} countries found`;
+  }
 
   return (
-    <div ref={picker.root}>
+    <div ref={picker.root} onBlur={picker.handleBlur}>
       <Field label="Country" htmlFor={triggerId}>
         <button
           ref={picker.trigger}
@@ -36,8 +42,10 @@ export function CountryPicker(props: CountryPickerProps) {
           aria-describedby={valueId}
           aria-expanded={picker.isOpen}
           aria-controls={picker.isOpen ? panelId : undefined}
+          tabIndex={picker.isOpen ? -1 : undefined}
           disabled={props.disabled}
           onClick={picker.toggle}
+          onKeyDown={picker.handleTriggerKey}
           className="flex min-h-10 w-full items-center justify-between gap-2 rounded-input border border-hairline bg-surface-canvas px-3 py-1.5 text-left text-body text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active disabled:opacity-50"
         >
           <span id={valueId} className="flex min-w-0 items-center gap-2">
@@ -48,39 +56,45 @@ export function CountryPicker(props: CountryPickerProps) {
           />
         </button>
         {picker.isOpen && (
-          <div id={panelId} className="rounded-control border border-hairline bg-surface-canvas p-1.5 shadow-lg">
+          <div ref={picker.panel} id={panelId} className="scroll-mb-nav rounded-control border border-hairline bg-surface-canvas p-1.5 shadow-lg">
             <input
               ref={picker.search}
               type="text"
               role="combobox"
               aria-label="Search countries"
               aria-expanded="true"
-              aria-controls={listId}
+              aria-controls={picker.listId}
               aria-autocomplete="list"
+              aria-activedescendant={picker.activeOptionId}
               autoComplete="off"
               placeholder="Search countries"
               value={picker.query}
-              onChange={(event) => picker.setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") event.preventDefault();
-              }}
+              onChange={(event) => picker.changeQuery(event.target.value)}
+              onKeyDown={picker.handleSearchKey}
               className="h-10 w-full rounded-input border border-hairline bg-surface-canvas px-3 text-base text-ink placeholder:text-ink-muted-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
             />
             <ul
-              id={listId}
+              ref={picker.list}
+              id={picker.listId}
               role="listbox"
               aria-label="Countries"
-              className="mt-1 max-h-56 overflow-y-auto overscroll-contain"
+              tabIndex={-1}
+              className="relative mt-1 max-h-56 overflow-y-auto overscroll-contain"
             >
               {picker.matches.map((country) => {
                 const selected = country.code === props.countryCode;
+                const id = picker.optionId(country.code);
+                const active = id === picker.activeOptionId;
+                const background = active ? "bg-surface-cream-strong" : "hover:bg-surface-soft";
                 return (
                   <li
                     key={country.code}
+                    id={id}
                     role="option"
                     aria-selected={selected}
+                    onMouseDown={(event) => event.preventDefault()}
                     onClick={() => picker.choose(country)}
-                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-3 py-1.5 text-body text-ink hover:bg-surface-soft aria-selected:font-semibold aria-selected:text-brand-primary-active"
+                    className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-3 py-1.5 text-body text-ink aria-selected:font-semibold aria-selected:text-brand-primary-active ${background}`}
                   >
                     <CountryLabel country={country} lazy />
                     {selected && <span aria-hidden="true" className="ml-auto">✓</span>}
@@ -88,9 +102,9 @@ export function CountryPicker(props: CountryPickerProps) {
                 );
               })}
             </ul>
-            {picker.matches.length === 0 && (
-              <p role="status" className="px-3 py-2 text-body text-ink-muted">No countries found</p>
-            )}
+            <p role="status" className={countryCount === 0 ? "px-3 py-2 text-body text-ink-muted" : "sr-only"}>
+              {status}
+            </p>
           </div>
         )}
       </Field>
