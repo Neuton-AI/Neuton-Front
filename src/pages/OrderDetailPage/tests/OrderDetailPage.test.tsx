@@ -54,7 +54,6 @@ function makeOrderDetail(status: OrderStatus): OrderDetail {
     customerName: "Maya C.",
     orderDate: "2026-09-28T10:00:00.000Z",
     destinationAddress: "123 Main St",
-    deliveryDistanceKm: "5.00",
     deliveryFee: "10.00",
     appliedProfitMargin: "30.00",
     totalCost: "40.00",

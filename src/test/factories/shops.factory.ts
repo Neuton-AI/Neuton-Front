@@ -10,7 +10,6 @@ export const buildShop = (overrides: Partial<Shop> = {}): Shop => ({
     targetProfitMargin: '30',
     hourlyLaborCost: '0',
     deliveryBaseFee: '0',
-    deliveryRatePerKm: '0',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   },

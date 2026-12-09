@@ -15,7 +15,7 @@ vi.mock('@/features/sync/documentsApi', async () => ({ documentFetch: (await imp
 beforeEach(resetAuth);
 const snapshot = (deliveryDate: string | null | undefined, costComplete = true) => ({
   ...buildOrder({ id: 'saved', shopId: 'shop-1', deliveryFee: '0.00', totalAmount: '20.00', totalCost: '4.00', netProfit: 0 }),
-  deliveryDistanceKm: '50.00', deliveryDate,
+  deliveryDate,
   items: [{ id: 'line', recipeId: 'deleted-recipe', name: 'Original recipe name', quantity: '1', unitPrice: '20.00', unitCost: '4.00', costComplete }],
 });
 function mount() {
@@ -28,7 +28,6 @@ function mount() {
 
 it.each([null, undefined, '2028-02-29'])('uses the stored zero fee and only shows a known delivery date: %s', async deliveryDate => {
   authState.shop.deliveryBaseFee = '999.00';
-  authState.shop.deliveryRatePerKm = '25.00';
   server.use(http.get(apiPath('/orders/saved'), () => HttpResponse.json({ order: snapshot(deliveryDate) })));
   mount();
   const delivery = (await screen.findByRole('heading', { name: 'Delivery' })).closest('section')!;
@@ -54,7 +53,7 @@ it('keeps saved names, selling amounts, fee and server profit when current shop/
   expect(screen.getByText('Known production cost')).toBeInTheDocument();
   expect(within(screen.getByText('Profit').parentElement!).getByText('$0.00')).toBeInTheDocument();
   expect(screen.getByText(/These items contribute no profit/)).toBeInTheDocument();
-  authState.shop = { ...authState.shop, deliveryBaseFee: '999.00', deliveryRatePerKm: '99.00' };
+  authState.shop = { ...authState.shop, deliveryBaseFee: '999.00' };
   await act(() => queryClient.invalidateQueries({ queryKey: ordersKeys.order('shop-1', 'saved') }));
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(screen.getByText('Original recipe name')).toBeInTheDocument();

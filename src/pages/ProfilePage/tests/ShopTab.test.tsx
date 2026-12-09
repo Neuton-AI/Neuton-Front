@@ -12,8 +12,8 @@ const props = { userId: "userId-1", shopId: "shop-1", role: "owner" as const,
   canEdit: true, onSaved: vi.fn(), onNotice: vi.fn() };
 
 describe("shop default delivery fee", () => {
-  it("lets an Owner save zero and reload it without changing the legacy rate", async () => {
-    let shop = buildShop({ deliveryBaseFee: "5.75", deliveryRatePerKm: "99" });
+  it("lets an Owner save zero and reload it", async () => {
+    let shop = buildShop({ deliveryBaseFee: "5.75" });
     let payload: unknown;
     server.use(
       http.get(apiPath("/shop"), () => HttpResponse.json({ shop })),
@@ -33,7 +33,6 @@ describe("shop default delivery fee", () => {
     await user.type(fee, "0");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(payload).toEqual({ storeAddress: null, targetProfitMargin: 30, hourlyLaborCost: 0, deliveryBaseFee: 0 });
-    expect(shop.deliveryRatePerKm).toBe("99");
     view.unmount();
     renderWithRouter(<ShopTab {...props} />);
     expect(await screen.findByRole("spinbutton", { name: "Default delivery fee" })).toHaveValue(0);

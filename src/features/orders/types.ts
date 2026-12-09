@@ -53,7 +53,6 @@ export type Order = {
   /** Missing/null on legacy local snapshots means historically unknown. */
   deliveryDate?: string | null;
   destinationAddress: string | null;
-  deliveryDistanceKm: string;
   deliveryFee: string;
   appliedProfitMargin?: string | null;
   totalCost?: string;
@@ -112,7 +111,6 @@ export type ReviewedCreateOrderBody = {
   deliveryDate: string;
   destinationAddress: string;
   deliveryFee: string | number;
-  deliveryDistanceKm?: never;
   items: { recipeId: string; quantity: number; expectedUnitPrice: string; unitPrice?: never }[];
   confirmedUnavailableRecipeIds?: string[];
 };

@@ -7,7 +7,6 @@ const sampleOrder: Order = {
   customerName: 'Maya C.',
   orderDate: '2026-09-28T10:00:00.000Z',
   destinationAddress: '123 Market St',
-  deliveryDistanceKm: '0.00',
   deliveryFee: '0.00',
   appliedProfitMargin: null,
   totalCost: '40.00',
