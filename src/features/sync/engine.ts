@@ -27,7 +27,7 @@ import {
   type Scope,
 } from './types';
 
-type Comparison = { toPull: Meta[]; remote: Map<string, Meta>; checkpoint: SyncCheckpoint };
+type PullBatch = { toPull: Meta[]; checkpoint: SyncCheckpoint };
 const plural = { receipt: 'receipts', recipe: 'recipes', order: 'orders' };
 const running = new Map<string, Promise<void>>();
 const queued = new Map<string, Promise<void>>();
@@ -281,29 +281,26 @@ async function transfer(
     }
     const settings = await store.get<{ checkpoint?: SyncCheckpoint }>('settings', scope.key);
     const checkpoint = settings?.checkpoint;
-    const compare = async (): Promise<Comparison> => {
+    const findPulls = async (): Promise<PullBatch> => {
       const result = await readChanges(scope, context, checkpoint);
       const toPull: Meta[] = [];
-      const remote = new Map<string, Meta>();
       for (const meta of result.documents) {
         const key = documentKey(scope, meta.kind, meta.id);
-        remote.set(key, meta);
         const local = await store.get<LocalDocument>('documents', key);
         if (!local || local.localOnly || result.refreshAll ||
             Boolean(meta.deleted) !== local.deleted ||
-            meta.updatedAt !== (local.serverVersion ?? local.updatedAt)) {
+            meta.updatedAt !== local.serverVersion) {
           toPull.push(meta);
         }
       }
-      return { toPull, remote, checkpoint: result.checkpoint };
+      return { toPull, checkpoint: result.checkpoint };
     };
-    let comparison: Comparison | undefined;
-    await attempt(metadata, async () => { comparison = await compare(); }, { notify: false });
-    if (!comparison) {
+    let pulls: PullBatch | undefined;
+    await attempt(metadata, async () => { pulls = await findPulls(); }, { notify: false });
+    if (!pulls) {
       if (failures.length) throw failures[0];
       return;
     }
-    const pullKeys = new Set(comparison.toPull.map((meta) => documentKey(scope, meta.kind, meta.id)));
     const pending = (await store.writes(scope.key)).sort((a, b) => a.updatedAt - b.updatedAt);
     let attemptedWrite = false;
     let acknowledged = false;
@@ -314,46 +311,30 @@ async function transfer(
         'documents',
         write.documentKey,
       );
-      if (document?.conflicts?.length || document?.remoteDeleted) continue;
-      if (
-        (pullKeys.has(write.documentKey) && write.baseVersion === undefined) ||
-        failedDocuments.has(write.documentKey) ||
-        (!document && write.baseVersion === undefined)
-      ) {
-        continue;
-      }
+      if (document?.conflicts?.length || document?.remoteDeleted || failedDocuments.has(write.documentKey)) continue;
       const identity = writeContext(scope, write);
       // Replay versioned mutations by ID to recover a lost acknowledgement.
-      if (comparison.remote.get(write.documentKey)?.updatedAt !== write.updatedAt || write.baseVersion !== undefined) {
-        let conflicted = false;
-        const pushed = await attempt(identity, async () => {
-          attemptedWrite = true;
-          const response = await apiFetch<
-            { syncConflict?: boolean } | undefined
-          >(write.path, {
-            ...context,
-            method: write.method,
-            body: write.body,
-            sync: {
-              id: write.id,
-              updatedAt: write.updatedAt,
-              baseVersion: write.baseVersion,
-            },
-          });
-          // The server's version negotiation is a successful protocol response, not a rejected edit.
-          if (response?.syncConflict) conflicted = true;
-        }, { rejectWork: (signal) => store.rejectDocumentWrite(write, signal) });
-        if (conflicted) {
-          failedDocuments.add(write.documentKey);
-          continue;
+      let conflicted = false;
+      const pushed = await attempt(identity, async () => {
+        attemptedWrite = true;
+        const response = await apiFetch<{ syncConflict?: boolean }>(write.path, {
+          ...context,
+          method: write.method,
+          body: write.body,
+          sync: {
+            id: write.id,
+            updatedAt: write.updatedAt,
+            baseVersion: write.baseVersion,
+          },
+        });
+        conflicted = response.syncConflict === true;
+      }, { rejectWork: (signal) => store.rejectDocumentWrite(write, signal) });
+      if (conflicted || !pushed) {
+        failedDocuments.add(write.documentKey);
+        if (!pushed && write.operation === 'archive') {
+          unconfirmedArchives.set(write.documentKey, write.updatedAt);
         }
-        if (!pushed) {
-          failedDocuments.add(write.documentKey);
-          if (write.operation === 'archive') {
-            unconfirmedArchives.set(write.documentKey, write.updatedAt);
-          }
-          continue;
-        }
+        continue;
       }
       // Only this revision is acknowledged; newer edits and their durable queue remain untouched.
       const saved = await attempt(
@@ -397,9 +378,9 @@ async function transfer(
       }
       acknowledged = true;
     }
-    let final = comparison;
+    let final = pulls;
     if (attemptedWrite) {
-      const checked = await attempt(metadata, async () => { final = await compare(); }, { notify: false });
+      const checked = await attempt(metadata, async () => { final = await findPulls(); }, { notify: false });
       if (!checked) {
         if (failures.length) throw failures[0];
         return;

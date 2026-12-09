@@ -38,21 +38,24 @@ export async function documentFetch<T>(
   const url = new URL(path, 'https://local');
   const [collection, id, action] = url.pathname.slice(1).split('/');
   const kind = kinds[collection];
-  // Pricing and inventory remain online domain operations.
-  if (
-    !kind ||
-    (!id && context.method === 'POST') ||
-    context.method === 'DELETE' ||
-    action === 'barcode-price' ||
-    action === 'manual-product'
-  ) {
+  if (!kind) {
     return apiFetch<T>(path, context);
   }
+  const method = context.method ?? 'GET';
+  let operation: PendingWrite['operation'] | undefined;
+  if (id && method === 'PATCH' && !action && kind !== 'order') {
+    operation = 'edit';
+  } else if (id && method === 'POST' && action === 'verify') {
+    operation = 'verify';
+  } else if (id && method === 'POST' && action === 'archive' && kind === 'recipe') {
+    operation = 'archive';
+  }
+  if (method !== 'GET' && !operation) return apiFetch<T>(path, context);
   const scope = scopeFor(context.userId, context.shopId);
   const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   signal?.throwIfAborted();
-  if (context.method && context.method !== 'GET')
-    return mutate<T>(path, kind, id, action, scope, { ...context, signal });
+  if (operation && (method === 'PATCH' || method === 'POST'))
+    return mutate<T>(path, kind, id, operation, scope, { ...context, method, signal });
   const local = await store.documents(scope.key);
   if (!local.length && !(await store.get('settings', scope.key))) {
     try {
@@ -113,16 +116,12 @@ export async function documentFetch<T>(
 async function mutate<T>(
   path: string,
   kind: Kind,
-  id: string | undefined,
-  action: string | undefined,
+  id: string,
+  operation: PendingWrite['operation'],
   scope: ReturnType<typeof scopeFor>,
-  context: RequestOptions,
+  context: RequestOptions & { method: PendingWrite['method'] },
 ): Promise<T> {
-  if (!id) throw new Error('Connection required');
   const key = documentKey(scope, kind, id);
-  const archivingRecipe = kind === 'recipe' && action === 'archive' && context.method === 'POST';
-  const editingOperation = archivingRecipe ? 'archive' : 'edit';
-  const operation = action === 'verify' ? 'verify' : editingOperation;
   const identity: ErrorContext = {
     savedLocally: false,
     scope,
@@ -140,29 +139,33 @@ async function mutate<T>(
       const old = (await store.result(docs.get(key))) as
         LocalDocument | undefined;
       context.signal?.throwIfAborted();
-      if (!old || old.deleted || old.localOnly)
+      if (!old || old.deleted || old.localOnly || old.serverVersion === undefined)
         throw new ApiError('Sync required', 422, 'SYNC_REQUIRED');
-      if (archivingRecipe && old.data.isActive === false) {
+      if (operation === 'archive' && old.data.isActive === false) {
         response = { ok: true };
         return;
       }
-      const updatedAt = Math.max(Date.now(), old.updatedAt + 1);
+      const writes = tx.objectStore('writes');
+      const pending = await store.result<PendingWrite[]>(writes.index('scope').getAll(scope.key));
+      context.signal?.throwIfAborted();
+      const baseVersion = pending.reduce((latest, write) =>
+        write.documentKey === key ? Math.max(latest, write.updatedAt) : latest, old.serverVersion);
+      const updatedAt = Math.max(Date.now(), old.updatedAt + 1, baseVersion + 1);
       const body = context.body as Record<string, unknown> | undefined;
       const data: DocumentData = {
         ...(kind === 'recipe' && context.method === 'PATCH' && body
           ? optimisticRecipe(old.data, body)
           : old.data),
-        ...(action ? {} : body),
-        ...(archivingRecipe ? { isActive: false } : {}),
+        ...(operation === 'edit' ? body : {}),
+        ...(operation === 'archive' ? { isActive: false } : {}),
         id,
-        ...(action === 'verify'
+        ...(operation === 'verify'
           ? { status: kind === 'order' ? 'delivered' : 'verified' }
           : {}),
         updatedAt: new Date(updatedAt).toISOString(),
       };
       const draft: LocalDocument = {
         ...old,
-        serverVersion: old.serverVersion ?? old.updatedAt,
         serverData: old.serverData ?? old.data,
         data,
         updatedAt,
@@ -171,7 +174,7 @@ async function mutate<T>(
       const cached = kind === 'order' ? store.projectStoredOrder(draft) : draft;
       docs.put(cached);
       const mutationId = crypto.randomUUID();
-      tx.objectStore('writes').put({
+      writes.put({
         key: mutationId,
         scope: scope.key,
         documentKey: key,
@@ -181,11 +184,11 @@ async function mutate<T>(
         method: context.method,
         operation,
         body: context.body,
-        baseVersion: old.updatedAt,
+        baseVersion,
       } satisfies PendingWrite);
-      if (archivingRecipe) {
+      if (operation === 'archive') {
         response = { ok: true };
-      } else if (kind === 'receipt' && action === 'verify') {
+      } else if (kind === 'receipt' && operation === 'verify') {
         const items = (body?.items as { accepted: boolean }[]) ?? [];
         response = {
           receiptId: id,
@@ -201,10 +204,7 @@ async function mutate<T>(
     context.signal?.throwIfAborted();
     await recordError(error, identity);
     throw new Error(
-      (error instanceof Error || error instanceof DOMException) &&
-        error.name === 'QuotaExceededError'
-        ? 'Storage full'
-        : 'Save failed',
+      error instanceof ApiError ? error.message : localSaveFailure(error),
     );
   }
   await supersedeLocalErrors({ ...identity, revision: Date.now() });
@@ -212,6 +212,12 @@ async function mutate<T>(
   store.changed();
   void syncDocuments(scope, context).catch(() => undefined);
   return response as T;
+}
+
+function localSaveFailure(error: unknown): string {
+  return (error instanceof Error || error instanceof DOMException) && error.name === 'QuotaExceededError'
+    ? 'Storage full'
+    : 'Save failed';
 }
 
 export async function saveScan(
@@ -305,12 +311,7 @@ export async function saveScan(
       operationId: `local-scan:${kind}`,
       revision: 0,
     });
-    throw new Error(
-      (error instanceof Error || error instanceof DOMException) &&
-        error.name === 'QuotaExceededError'
-        ? 'Storage full'
-        : 'Save failed',
-    );
+    throw new Error(localSaveFailure(error));
   }
   await supersedeLocalErrors({
     scope,

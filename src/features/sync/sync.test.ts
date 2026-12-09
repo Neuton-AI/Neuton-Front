@@ -26,13 +26,16 @@ const context = { userId, shopId: 'shop-one' };
 const scope = scopeFor(userId, context.shopId);
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const key = documentKey(scope, 'recipe', id);
+const originalData = { id, name: 'Original', createdAt: '2026-01-01' };
 const original: LocalDocument = {
   key,
   scope: scope.key,
   kind: 'recipe',
   id,
   updatedAt: 100,
-  data: { id, name: 'Original', createdAt: '2026-01-01' },
+  data: originalData,
+  serverVersion: 100,
+  serverData: originalData,
   deleted: false,
   syncStatus: 'synced',
 };
@@ -77,6 +80,19 @@ beforeEach(async () => {
 const accessKey = 'test-access';
 const changePage = (documents: unknown[], cursor = '42') => ({
   status: 'changes', kinds: ['recipe', 'receipt', 'order'], accessKey, cursor, page: null, documents,
+});
+
+it('requires a downloaded server revision before saving an edit', async () => {
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put({
+      ...original, serverVersion: undefined, serverData: undefined,
+    } satisfies LocalDocument);
+  });
+  await expect(documentFetch(`/recipes/${id}`, {
+    ...context, method: 'PATCH', body: { name: 'No server revision' },
+  })).rejects.toThrow('Sync required');
+  expect(await store.writes(scope.key)).toEqual([]);
+  expect(await store.get('documents', key)).toMatchObject({ data: originalData });
 });
 
 it('loads receipt details online when the cache only has a summary', async () => {
@@ -760,9 +776,10 @@ describe('local-first persistence and synchronization', () => {
     });
   });
 
-  it('discards a retired order scan while replaying current scans and a manual order edit', async () => {
+  it('discards a retired order scan while replaying current scans and a delivery mutation', async () => {
     const orderId = 'manual-order';
     const orderKey = documentKey(scope, 'order', orderId);
+    const order = { id: orderId, customerName: 'Manual order', status: 'processing' };
     const retiredScan = {
       key: 'retired-scan',
       id: 'retired-scan',
@@ -776,7 +793,7 @@ describe('local-first persistence and synchronization', () => {
     await store.transaction(['documents', 'scans', 'blobs'], (tx) => {
       tx.objectStore('documents').put({
         ...original, key: orderKey, kind: 'order', id: orderId,
-        data: { id: orderId, customerName: 'Before' }, serverVersion: 100,
+        data: order, serverData: order,
       } satisfies LocalDocument);
       tx.objectStore('scans').put(retiredScan);
       tx.objectStore('blobs').put({
@@ -784,9 +801,7 @@ describe('local-first persistence and synchronization', () => {
         files: [new File(['retired'], 'retired.jpg', { type: 'image/jpeg' }).slice()],
       });
     });
-    await documentFetch(`/orders/${orderId}`, {
-      ...context, method: 'PATCH', body: { customerName: 'Edited offline' },
-    });
+    await documentFetch(`/orders/${orderId}/verify`, { ...context, method: 'POST' });
     const photo = new File(['scan'], 'current.jpg', { type: 'image/jpeg' });
     await saveScan([photo], 'recipe', context);
     await saveScan([photo], 'receipt', context);
@@ -800,10 +815,10 @@ describe('local-first persistence and synchronization', () => {
         return { queued: true };
       }
       if (path === '/sync/changes') return changePage([]);
-      if (path === `/orders/${orderId}`) {
-        expect(options.method).toBe('PATCH');
-        expect(options.body).toMatchObject({ customerName: 'Edited offline' });
-        return { order: { id: orderId, customerName: 'Edited offline' } };
+      if (path === `/orders/${orderId}/verify`) {
+        expect(options.method).toBe('POST');
+        expect(options.sync).toMatchObject({ baseVersion: 100 });
+        return { order: { ...order, status: 'delivered' } };
       }
       throw new Error(path);
     });
@@ -814,7 +829,7 @@ describe('local-first persistence and synchronization', () => {
     expect(await store.get('blobs', retiredScan.key)).toBeUndefined();
     expect(await store.writes(scope.key)).toEqual([]);
     expect(await store.get('documents', orderKey)).toMatchObject({
-      data: { customerName: 'Edited offline' },
+      data: { status: 'delivered' },
     });
     api.fetch.mockClear();
     await syncDocuments(scope, context);
