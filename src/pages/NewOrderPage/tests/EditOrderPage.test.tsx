@@ -24,7 +24,7 @@ const order = {
   ...buildOrder({ id: 'saved', shopId: 'shop-1', customerName: 'Maya', destinationAddress: '12 Main St', deliveryFee: '0.00', status: 'processing' }),
   orderDate: '2026-09-28T12:00:00.000Z',
   deliveryDate: null,
-  items: [{ id: 'saved-line', recipeId: 'old-recipe', name: 'Original recipe', quantity: '2', unitPrice: '4.00' }],
+  items: [{ id: 'saved-line', recipeId: 'old-recipe', name: 'Original recipe', quantity: '2', costComplete: false, unitPrice: '4.00' }],
 };
 
 function mount(path = '/orders/saved/edit') {

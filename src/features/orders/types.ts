@@ -34,7 +34,7 @@ export type FinishedStock = {
   quantityAdded: number;
   quantityRemaining: number;
   unitCost?: string;
-  costComplete: boolean | null;
+  costComplete: boolean;
   createdAt: string;
 };
 
@@ -69,7 +69,7 @@ export type OrderItem = {
   orderId: string;
   recipeId: string;
   quantity: string;
-  costComplete?: boolean | null;
+  costComplete: boolean;
   unitCost: string;
   unitPrice: string;
 };
@@ -79,7 +79,7 @@ export type OrderDetailItem = {
   recipeId: string;
   name: string;
   quantity: string;
-  costComplete?: boolean | null;
+  costComplete: boolean;
   unitCost?: string;
   unitPrice: string;
 };

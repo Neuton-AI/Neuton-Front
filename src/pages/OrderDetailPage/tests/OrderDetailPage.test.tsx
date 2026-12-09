@@ -68,6 +68,7 @@ function makeOrderDetail(status: OrderStatus): OrderDetail {
         recipeId: "r-1",
         name: "Focaccia",
         quantity: "2.000",
+        costComplete: true,
         unitCost: "20.00",
         unitPrice: "31.06",
       },

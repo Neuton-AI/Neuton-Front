@@ -71,7 +71,7 @@ export function projectDraft(selections: readonly Selection[], catalog: readonly
       return {
         lineId: savedLine.id, recipeId: selection.recipeId, quantity: selection.quantity,
         name: savedLine.name, imageUrl: current?.imageUrl ?? null, unitPrice: savedLine.unitPrice,
-        unitCost: savedLine.unitCost, costComplete: savedLine.costComplete !== false,
+        unitCost: savedLine.unitCost, costComplete: savedLine.costComplete,
         available: true, pricingPending: false, reason: null,
       };
     }

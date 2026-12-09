@@ -11,8 +11,8 @@ const order: OrderDetail = {
   status: 'processing', netProfit: 125, createdAt: '2026-11-21', paymentHistory: [],
   paymentSummary: { status: 'unpaid', totalReceived: '0.00', balanceDue: '200.00', refundDue: '0.00', depositAmount: '0.00', depositDate: null },
   items: [
-    { id: 'cake-line', recipeId: 'cake', name: 'Honey Cake', quantity: '2.750', unitCost: '4.00', unitPrice: '6.00' },
-    { id: 'cookie-line', recipeId: 'cookie', name: 'Cookie', quantity: '0.750', unitCost: '2.00', unitPrice: '3.00' },
+    { id: 'cake-line', recipeId: 'cake', name: 'Honey Cake', quantity: '2.750', costComplete: true, unitCost: '4.00', unitPrice: '6.00' },
+    { id: 'cookie-line', recipeId: 'cookie', name: 'Cookie', quantity: '0.750', costComplete: true, unitCost: '2.00', unitPrice: '3.00' },
   ],
 };
 
