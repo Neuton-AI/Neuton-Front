@@ -31,7 +31,7 @@ afterEach(() => {
 it('keeps the current session and request scope when sync encounters a session-store outage', async () => {
   server.use(
     http.get(apiPath('/session'), authorized),
-    http.get(apiPath('/sync/check'), () => HttpResponse.json({
+    http.get(apiPath('/receipts'), () => HttpResponse.json({
       error: { code: 'SERVICE_UNAVAILABLE', message: 'Session store unavailable' },
     }, { status: 503 })),
   );
@@ -41,7 +41,7 @@ it('keeps the current session and request scope when sync encounters a session-s
   const signal = requestScopeSignal(user.id, shop.id);
   const { result } = renderHookWithProviders(auth.useAuth);
   await act(async () => {
-    await expect(apiFetch('/sync/check', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 503 });
+    await expect(apiFetch('/receipts', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 503 });
   });
   expect(result.current.sessionId).toBe(session.id);
   expect(signal?.aborted).toBe(false);
@@ -51,7 +51,7 @@ it('silently rechecks the session and retries a request rejected with 401', asyn
   let checks = 0;
   server.use(
     http.get(apiPath('/session'), authorized),
-    http.get(apiPath('/sync/check'), () => {
+    http.get(apiPath('/receipts'), () => {
       checks++;
       if (checks === 1) return new HttpResponse(null, { status: 401 });
       return HttpResponse.json({ ok: true });
@@ -60,7 +60,7 @@ it('silently rechecks the session and retries a request rejected with 401', asyn
   const auth = await import('./auth');
   await auth.restoreSession();
   const { apiFetch } = await import('@/lib/api');
-  await expect(apiFetch('/sync/check', { userId: user.id, shopId: shop.id })).resolves.toEqual({ ok: true });
+  await expect(apiFetch('/receipts', { userId: user.id, shopId: shop.id })).resolves.toEqual({ ok: true });
   const { result } = renderHookWithProviders(auth.useAuth);
   expect(result.current.sessionId).toBe(session.id);
   expect(checks).toBe(2);
@@ -287,11 +287,11 @@ it('clears the session only after the server confirms it can no longer be restor
   const { result } = renderHookWithProviders(auth.useAuth);
   server.use(
     http.get(apiPath('/session'), () => new HttpResponse(null, { status: 401 })),
-    http.get(apiPath('/sync/check'), () => new HttpResponse(null, { status: 401 })),
+    http.get(apiPath('/receipts'), () => new HttpResponse(null, { status: 401 })),
   );
   const { apiFetch } = await import('@/lib/api');
   await act(async () => {
-    await expect(apiFetch('/sync/check', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 401 });
+    await expect(apiFetch('/receipts', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 401 });
   });
   expect(result.current.user).toBeNull();
 });
@@ -307,7 +307,7 @@ it('shares concurrent silent recovery and limits each failed request to one retr
       if (sessionReads > 1) await pending;
       return authorized();
     }),
-    http.get(apiPath('/sync/check'), () => {
+    http.get(apiPath('/receipts'), () => {
       checks++;
       return new HttpResponse(null, { status: 401 });
     }),
@@ -315,8 +315,8 @@ it('shares concurrent silent recovery and limits each failed request to one retr
   const auth = await import('./auth');
   await auth.restoreSession();
   const { apiFetch } = await import('@/lib/api');
-  const first = expect(apiFetch('/sync/check', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 401 });
-  const second = expect(apiFetch('/sync/check', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 401 });
+  const first = expect(apiFetch('/receipts', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 401 });
+  const second = expect(apiFetch('/receipts', { userId: user.id, shopId: shop.id })).rejects.toMatchObject({ status: 401 });
   await waitFor(() => expect(checks).toBe(2));
   await waitFor(() => expect(sessionReads).toBe(2));
   release();

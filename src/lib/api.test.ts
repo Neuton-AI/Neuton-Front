@@ -39,7 +39,7 @@ describe('base URL', () => {
     mockFetch(new Response(JSON.stringify({ error: { code: 'LIMITED', message: 'Rate limited' } }), {
       status: 429, headers: { 'Retry-After': retryAfter, 'x-trace-id': 'trace-123' },
     }));
-    await expect(apiFetch('/sync/check')).rejects.toMatchObject({ status: 429, code: 'LIMITED', retryAfterMs: 90_000, traceId: 'trace-123' });
+    await expect(apiFetch('/receipts')).rejects.toMatchObject({ status: 429, code: 'LIMITED', retryAfterMs: 90_000, traceId: 'trace-123' });
     clock.mockRestore();
   });
   it('prefixes the versioned API root onto the requested path', async () => {
