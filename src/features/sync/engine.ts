@@ -308,6 +308,7 @@ async function transfer(
     let attemptedWrite = false;
     let acknowledged = false;
     const failedDocuments = new Set<string>();
+    const unconfirmedArchives = new Map<string, number>();
     for (const write of pending) {
       const document = await store.get<LocalDocument>(
         'documents',
@@ -348,6 +349,9 @@ async function transfer(
         }
         if (!pushed) {
           failedDocuments.add(write.documentKey);
+          if (write.operation === 'archive') {
+            unconfirmedArchives.set(write.documentKey, write.updatedAt);
+          }
           continue;
         }
       }
@@ -417,6 +421,12 @@ async function transfer(
     }
     let pullsComplete = true;
     for (const meta of await store.rows<PendingPull>('pulls', scope.key)) {
+      // An archive at this revision may be our own write with a lost response.
+      // Replay its mutation ID before treating the snapshot as a conflicting edit.
+      if (!meta.deleted && unconfirmedArchives.get(meta.key) === meta.updatedAt) {
+        pullsComplete = false;
+        continue;
+      }
       const applied = await attempt(
         {
           scope,

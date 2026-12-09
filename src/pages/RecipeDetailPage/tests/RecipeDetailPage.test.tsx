@@ -275,12 +275,12 @@ describe("RecipeDetailPage archive", () => {
     renderDetail();
     await user.click(await screen.findByRole("button", { name: "Archive Recipe" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/ingredients, scans, and order history will be kept/));
-    expect(api.apiFetch).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "DELETE" }));
+    expect(api.apiFetch).not.toHaveBeenCalledWith("/recipes/rp-1/archive", expect.anything());
     expect(screen.getByText("Tomato Soup")).toBeInTheDocument();
     confirm.mockRestore();
   });
 
-  it("calls DELETE /recipes/:id after confirmation", async () => {
+  it("posts to the recipe archive route after confirmation", async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const current = mockApi();
@@ -293,8 +293,8 @@ describe("RecipeDetailPage archive", () => {
 
     await waitFor(() =>
       expect(api.apiFetch).toHaveBeenCalledWith(
-        "/recipes/rp-1",
-        expect.objectContaining({ method: "DELETE", shopId: "shop-1" }),
+        "/recipes/rp-1/archive",
+        expect.objectContaining({ method: "POST", shopId: "shop-1" }),
       ),
     );
     expect(
@@ -307,9 +307,10 @@ describe("RecipeDetailPage archive", () => {
     const user = userEvent.setup();
     vi.spyOn(window, "confirm").mockReturnValue(true);
     api.apiFetch.mockImplementation(
-      async (_path: string, init?: { method?: string }) => {
-        if (init?.method === "DELETE")
+      async (path: string) => {
+        if (path === "/recipes/rp-1/archive") {
           throw new Error("Could not archive the recipe.");
+        }
         return { recipe: makeRecipe("verified") };
       },
     );

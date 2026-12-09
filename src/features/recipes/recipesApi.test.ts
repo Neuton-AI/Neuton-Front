@@ -170,9 +170,9 @@ describe('recipes API contracts', () => {
   });
   it('keeps archived detail and invalidates recipes and money', async () => {
     server.use(
-      http.delete(
-        apiPath('/recipes/rp-1'),
-        ({ request }) => requireContext(request) ?? HttpResponse.json({ ok: true, mode: 'soft' }),
+      http.post(
+        apiPath('/recipes/rp-1/archive'),
+        ({ request }) => requireContext(request) ?? HttpResponse.json({ ok: true }),
       ),
     );
     const client = createTestQueryClient();

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { File as NativeFile } from 'node:buffer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api';
+import { ApiError, type RequestOptions } from '@/lib/api';
 import { documentFetch, saveScan } from './documentsApi';
 import { syncDocuments, syncActivity } from './engine';
 import { errorsFor, recordError, writeContext } from './errors';
@@ -145,20 +145,62 @@ it('keeps the saved cursor until all downloads succeed and then applies a permis
   expect(await store.get<LocalDocument>('documents', key)).toMatchObject({ data: { name: 'New permission projection' } });
 });
 
-it('archives a recipe offline while keeping the detail and queueing one legacy request', async () => {
+it('archives a recipe offline and replays the same mutation after losing its response', async () => {
   const recipe = { ...buildRecipe(), id, storagePath: 'shop-one/recipes/scan.jpg' };
   await store.transaction(['documents'], (tx) => {
     tx.objectStore('documents').put({ ...original, data: recipe });
   });
-  const path = `/recipes/${id}`;
-  await documentFetch(path, { ...context, method: 'DELETE' });
-  await documentFetch(path, { ...context, method: 'DELETE' });
+  const detailPath = `/recipes/${id}`;
+  const archivePath = `${detailPath}/archive`;
+  await documentFetch(archivePath, { ...context, method: 'POST' });
+  await documentFetch(archivePath, { ...context, method: 'POST' });
 
-  expect(await documentFetch(path, context)).toMatchObject({
+  expect(await documentFetch(detailPath, context)).toMatchObject({
     recipe: { id, isActive: false, storagePath: recipe.storagePath, costing: recipe.costing },
   });
   expect(await store.get<LocalDocument>('documents', key)).toMatchObject({ deleted: false });
-  expect(await store.writes(scope.key)).toMatchObject([{ path, method: 'DELETE' }]);
+  const writes = await store.writes(scope.key);
+  expect(writes).toMatchObject([{ path: archivePath, method: 'POST', operation: 'archive', baseVersion: 100 }]);
+  const archive = writes[0]!;
+  let committed = false;
+  const replay = vi.fn(async (_options: RequestOptions) => {
+    if (!committed) {
+      committed = true;
+      throw new ApiError('Response lost', 503);
+    }
+    return { ok: true };
+  });
+  api.fetch.mockImplementation(async (path: string, options) => {
+    if (path === '/sync/changes') {
+      const updatedAt = committed ? archive.updatedAt : 100;
+      return changePage([{ kind: 'recipe', id, updatedAt }]);
+    }
+    if (path === archivePath) return replay(options);
+    if (path === detailPath) return { recipe: { ...recipe, isActive: false } };
+    throw new Error(path);
+  });
+
+  online();
+  await expect(syncDocuments(scope, context)).rejects.toThrow('Response lost');
+  expect(await store.writes(scope.key)).toEqual(writes);
+  const [failure] = await errorsFor(scope.key);
+  expect(failure?.nextRetryAt).toBeGreaterThan(Date.now());
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(failure.nextRetryAt! + 1);
+  try {
+    await syncDocuments(scope, context);
+  } finally {
+    clock.mockRestore();
+  }
+
+  expect(replay).toHaveBeenCalledTimes(2);
+  for (const [options] of replay.mock.calls) {
+    expect(options).toMatchObject({
+      method: 'POST',
+      sync: { id: archive.id, updatedAt: archive.updatedAt, baseVersion: 100 },
+    });
+  }
+  expect(await store.writes(scope.key)).toEqual([]);
+  expect(await documentFetch(detailPath, context)).toMatchObject({ recipe: { id, isActive: false } });
 });
 
 it('leaves a receipt in the cache when an unsupported delete returns 404', async () => {

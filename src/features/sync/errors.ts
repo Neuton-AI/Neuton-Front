@@ -7,6 +7,7 @@ export type Operation =
   | 'create'
   | 'edit'
   | 'verify'
+  | 'archive'
   | 'delete'
   | 'upload'
   | 'pull'

@@ -36,7 +36,7 @@ export async function documentFetch<T>(
   if (
     !kind ||
     (!id && context.method === 'POST') ||
-    (context.method === 'DELETE' && kind !== 'recipe') ||
+    context.method === 'DELETE' ||
     action === 'barcode-price' ||
     action === 'manual-product'
   ) {
@@ -103,8 +103,8 @@ async function mutate<T>(
 ): Promise<T> {
   if (!id) throw new Error('Connection required');
   const key = documentKey(scope, kind, id);
-  const archivingRecipe = context.method === 'DELETE';
-  const editingOperation = archivingRecipe ? 'delete' : 'edit';
+  const archivingRecipe = kind === 'recipe' && action === 'archive' && context.method === 'POST';
+  const editingOperation = archivingRecipe ? 'archive' : 'edit';
   const operation = action === 'verify' ? 'verify' : editingOperation;
   const identity: ErrorContext = {
     savedLocally: false,
@@ -126,7 +126,7 @@ async function mutate<T>(
       if (!old || old.deleted || old.localOnly)
         throw new ApiError('Sync required', 422, 'SYNC_REQUIRED');
       if (archivingRecipe && old.data.isActive === false) {
-        response = { ok: true, mode: 'soft' };
+        response = { ok: true };
         return;
       }
       const updatedAt = Math.max(Date.now(), old.updatedAt + 1);
@@ -167,7 +167,7 @@ async function mutate<T>(
         baseVersion: old.updatedAt,
       } satisfies PendingWrite);
       if (archivingRecipe) {
-        response = { ok: true, mode: 'soft' };
+        response = { ok: true };
       } else if (kind === 'receipt' && action === 'verify') {
         const items = (body?.items as { accepted: boolean }[]) ?? [];
         response = {

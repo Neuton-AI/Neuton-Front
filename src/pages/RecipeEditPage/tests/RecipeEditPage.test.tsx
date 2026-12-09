@@ -579,12 +579,12 @@ it("waits for membership loading before showing permissions or missing recipe me
   expect(screen.queryByText("Recipe not found.")).toBeNull();
 });
 
-it("deletes through the existing delete endpoint after confirmation", async () => {
+it("archives the recipe after confirmation and returns to the catalog", async () => {
   const user = userEvent.setup();
   vi.spyOn(window, "confirm").mockReturnValue(true);
   server.use(
-    http.delete(apiPath("/recipes/rp-1"), () =>
-      HttpResponse.json({ ok: true, mode: "hard" }),
+    http.post(apiPath("/recipes/rp-1/archive"), () =>
+      HttpResponse.json({ ok: true }),
     ),
   );
   renderEditor();

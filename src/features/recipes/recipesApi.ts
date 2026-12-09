@@ -90,13 +90,13 @@ export function useVerifyRecipe(
 export function useArchiveRecipe(
   userId: UserId,
   shopId: ShopId,
-): UseMutationResult<{ ok: true; mode: 'soft' }, Error, { id: string }> {
+): UseMutationResult<{ ok: true }, Error, { id: string }> {
   const queryClient = useQueryClient();
   return useMutation({
     networkMode: 'always',
     mutationFn: ({ id }) =>
-      apiFetch<{ ok: true; mode: 'soft' }>(`/recipes/${id}`, {
-        method: 'DELETE',
+      apiFetch<{ ok: true }>(`/recipes/${id}/archive`, {
+        method: 'POST',
         userId,
         shopId,
       }),
