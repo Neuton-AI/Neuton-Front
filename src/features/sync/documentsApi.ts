@@ -228,6 +228,11 @@ export async function saveScan(
     receiptDate: null,
     totalAmount: null,
     errorMessage: null,
+    orderPricing: null,
+    orderPricingError: {
+      code: 'ORDER_PRICING_UNAVAILABLE',
+      message: 'Recipe pricing requires a synced costing snapshot',
+    },
     costing: {
       ingredients: [],
       ingredientsCost: 0,
@@ -236,9 +241,12 @@ export async function saveScan(
       unitCost: null,
       yieldQuantity: 1,
       retailPrice: null,
-      appliedProfitMargin: 0,
+      appliedMarginPercent: 0,
       inStock: false,
       costComplete: false,
+      unresolvedCount: 0,
+      linkedCount: 0,
+      totalCount: 0,
     },
   };
   try {

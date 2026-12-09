@@ -57,14 +57,26 @@ function makeRecipe(status: RecipeStatus): Recipe {
 
 /** Answers GET /recipes/:id from a status the verify mock can move forward. */
 function mockApi() {
+  function unlinkedRecipe(status: RecipeStatus) {
+    const recipe = makeRecipe(status);
+    Object.assign(recipe.costing, {
+      costComplete: false, linkedCount: 0, unresolvedCount: 1,
+      unitCost: null, batchCost: null, retailPrice: null, inStock: false,
+    });
+    Object.assign(recipe.costing.ingredients[0]!, {
+      inventoryItemId: null, linked: false, averageUnitCost: null, lineCost: null,
+    });
+    recipe.orderPricing = { unitPrice: "0.50", unitCost: "0.5000", costComplete: false };
+    return recipe;
+  }
   const current = { status: "unverified" as RecipeStatus };
 
   api.apiFetch.mockImplementation(async (path: string) => {
     if (path.startsWith("/recipes/") && path.endsWith("/verify")) {
       current.status = "verified";
-      return { recipe: makeRecipe("verified") };
+      return { recipe: unlinkedRecipe("verified") };
     }
-    return { recipe: makeRecipe(current.status) };
+    return { recipe: unlinkedRecipe(current.status) };
   });
 
   return current;
@@ -151,7 +163,7 @@ describe("RecipeDetailPage verification", () => {
     }
   });
 
-  it("recognizes a supermarket price link when the server omits linked counters and flags", async () => {
+  it("displays the server link state for a supermarket price", async () => {
     const recipe = makeRecipe("unverified");
     recipe.costing.ingredients[0]!.inventoryItemId = null;
     recipe.costing.ingredients[0]!.generalPriceId = "price-1";
@@ -371,6 +383,9 @@ describe.each(["verified", "unverified"] as const)(
           },
         ];
         recipe.costing.costComplete = !hasUnlinked;
+        recipe.costing.linkedCount = hasUnlinked ? 1 : 2;
+        recipe.costing.totalCount = 2;
+        recipe.costing.unresolvedCount = hasUnlinked ? 1 : 0;
         api.apiFetch.mockResolvedValue({ recipe });
         renderDetail();
         expect(

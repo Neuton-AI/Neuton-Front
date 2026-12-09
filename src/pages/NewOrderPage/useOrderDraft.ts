@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useRecipes } from '@/features/recipes/recipesApi';
-import { recipeOrderPricing } from '@/features/recipes/selectors';
 import type { Recipe } from '@/features/recipes/types';
 import type { OrderDetail, OrderReviewDetails } from '@/features/orders/types';
 import type { ShopId, UserId } from '@/lib/queryTypes';
@@ -37,7 +36,7 @@ export function useOrderDraft(userId: UserId, shopId: ShopId, order?: OrderDetai
         if ('savedLine' in selection) return selection;
         const recipe = effective.find(item => item.id === selection.recipeId);
         if (!recipe) return selection;
-        if (!recipeOrderPricing(recipe).orderPricing) {
+        if (!recipe.orderPricing) {
           return { ...selection, lastKnownRecipe: { ...selection.lastKnownRecipe, name: recipe.name, imageUrl: recipe.imageUrl } };
         }
         return { ...selection, lastKnownRecipe: recipe };

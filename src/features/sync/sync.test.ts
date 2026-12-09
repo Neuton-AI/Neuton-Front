@@ -12,7 +12,6 @@ import { renderHookWithProviders } from '@/test/render';
 import { act, waitFor } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { buildRecipe } from '@/test/factories/recipes.factory';
-import { recipeOrderPricing } from '@/features/recipes/selectors';
 import type { Recipe } from '@/features/recipes/types';
 
 vi.unmock('./documentsApi');
@@ -223,7 +222,7 @@ it('leaves a receipt in the cache when an unsupported delete returns 404', async
   expect(await store.writes(scope.key)).toEqual([]);
 });
 
-it('keeps initialized legacy pricing usable without an extra download or pricing request', async () => {
+it('reads cached pricing without an extra download or pricing request', async () => {
   const recipe = { ...buildRecipe(), id };
   await store.transaction(['documents', 'settings'], (tx) => {
     tx.objectStore('documents').put({ ...original, data: recipe });
@@ -233,12 +232,11 @@ it('keeps initialized legacy pricing usable without an extra download or pricing
   api.fetch.mockResolvedValue(changePage([]));
   await syncDocuments(scope, context);
   const local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-  expect(recipeOrderPricing(local.recipe).orderPricing?.unitPrice).toBe('10.50');
-  expect(local.recipe).not.toHaveProperty('orderPricing');
+  expect(local.recipe.orderPricing?.unitPrice).toBe('10.50');
   expect(api.fetch.mock.calls.every(([path]) => path === '/sync/changes')).toBe(true);
 });
 
-it('replaces an initialized legacy snapshot with the rolled-out pricing through normal sync', async () => {
+it('refreshes cached pricing through normal sync', async () => {
   const recipe = { ...buildRecipe(), id };
   await store.transaction(['documents', 'settings'], (tx) => {
     tx.objectStore('documents').put({ ...original, data: recipe });
@@ -258,13 +256,15 @@ it('replaces an initialized legacy snapshot with the rolled-out pricing through 
   expect(saved?.updatedAt).toBe(201);
   expect(saved?.data.orderPricing).toEqual(pricing);
   const local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-  expect(recipeOrderPricing(local.recipe).orderPricing).toEqual(pricing);
+  expect(local.recipe.orderPricing).toEqual(pricing);
   expect(api.fetch.mock.calls.filter(([path]) => path === `/recipes/${id}`)).toHaveLength(1);
 });
 
-it('keeps legacy partial prices readable when a rollout download fails', async () => {
-  const recipe = { ...buildRecipe({ yieldQuantity: '3' }), id };
-  Object.assign(recipe.costing, { costComplete: false, unitCost: null, retailPrice: null, ingredientsCost: 1, laborCost: 9 });
+it('keeps cached partial prices readable when a download fails', async () => {
+  const recipe = { ...buildRecipe({
+    yieldQuantity: '3',
+    orderPricing: { unitPrice: '3.33', unitCost: '3.3333', costComplete: false },
+  }), id };
   await store.transaction(['documents'], (tx) => tx.objectStore('documents').put({ ...original, data: recipe }));
   api.fetch.mockImplementation(async (path: string) => {
     if (path === '/sync/changes') return changePage([{ kind: 'recipe', id, updatedAt: 200 }]);
@@ -273,7 +273,7 @@ it('keeps legacy partial prices readable when a rollout download fails', async (
   online();
   await expect(syncDocuments(scope, context)).rejects.toThrow('Download failed');
   const local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-  expect(recipeOrderPricing(local.recipe).orderPricing?.unitPrice).toBe('3.33');
+  expect(local.recipe.orderPricing?.unitPrice).toBe('3.33');
   expect((await store.get<LocalDocument>('documents', key))?.deleted).toBe(false);
 });
 
@@ -283,11 +283,11 @@ it.each([{ yieldQuantity: 2 }, { prepTimeMinutes: 30 }, { targetMarginPct: 35 },
     await store.transaction(['documents'], (tx) => tx.objectStore('documents').put({ ...original, data: recipe }));
     await documentFetch(`/recipes/${id}`, { ...context, method: 'PATCH', body: { name: 'Renamed' } });
     let local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-    expect(recipeOrderPricing(local.recipe).orderPricing?.unitPrice).toBe('10.50');
+    expect(local.recipe.orderPricing?.unitPrice).toBe('10.50');
     await documentFetch(`/recipes/${id}`, { ...context, method: 'PATCH', body: costEdit });
     local = await documentFetch<{ recipe: Recipe }>(`/recipes/${id}`, context);
-    expect(recipeOrderPricing(local.recipe).orderPricing).toBeNull();
-    expect(recipeOrderPricing(local.recipe).orderPricingError?.code).toBe('ORDER_PRICING_UNAVAILABLE');
+    expect(local.recipe.orderPricing).toBeNull();
+    expect(local.recipe.orderPricingError?.code).toBe('ORDER_PRICING_UNAVAILABLE');
   },
 );
 
@@ -370,7 +370,7 @@ describe('classified queue recovery', () => {
     'refreshes calculated recipe costs after an acknowledged edit (already pushed: %s)',
     async (alreadyPushed) => {
       await documentFetch(`/recipes/${id}`, { ...context, method: 'PATCH', body: {
-      ingredients: [{ rawName: 'Manual butter', quantity: 150, rawSrcUnit: 'g', generalPriceId: 'manual-price' }],
+      ingredients: [{ rawName: 'Manual butter', rawMaterialName: 'Butter', quantity: 150, rawSrcUnit: 'g', inventoryItemId: null, generalPriceId: 'manual-price' }],
     } });
       const [write] = await store.writes(scope.key);
       let pushed = alreadyPushed;

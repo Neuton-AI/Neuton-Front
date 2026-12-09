@@ -18,11 +18,12 @@ export function optimisticRecipe(
         const old = previous[index];
         return (
           !old ||
-          item.rawName !== (old.rawName ?? old.name) ||
+          item.rawName !== old.rawName ||
+          item.rawMaterialName !== old.rawMaterialName ||
           item.quantity !== Number(old.quantity) ||
           item.rawSrcUnit !== old.rawSrcUnit ||
-          item.inventoryItemId !== (old.inventoryItemId ?? null) ||
-          item.generalPriceId !== (old.generalPriceId ?? null)
+          item.inventoryItemId !== old.inventoryItemId ||
+          item.generalPriceId !== old.generalPriceId
         );
       }));
   const costChanged =
@@ -34,6 +35,18 @@ export function optimisticRecipe(
     (body.targetMarginPct !== undefined &&
       String(body.targetMarginPct) !== String(recipe.targetMarginPct));
   if (!costChanged) return next;
+
+  const ingredients = update.ingredients?.map((item) => ({
+    ...item,
+    name: item.rawName,
+    averageUnitCost: null,
+    lineCost: null,
+    currentQuantity: 0,
+    linked: Boolean(item.inventoryItemId || item.generalPriceId),
+  })) ?? previous;
+  const linkedCount = ingredients.filter((ingredient) => ingredient.linked).length;
+  const totalCount = ingredients.length;
+
   return {
     ...next,
     orderPricing: null,
@@ -48,17 +61,10 @@ export function optimisticRecipe(
       batchCost: null,
       retailPrice: null,
       inStock: false,
-      linkedCount: update.ingredients?.filter((item) => item.inventoryItemId || item.generalPriceId).length ?? recipe.costing.linkedCount,
-      totalCount: update.ingredients?.length ?? recipe.costing.totalCount,
-      ingredients:
-        update.ingredients?.map((item) => ({
-          ...item,
-          name: item.rawName,
-          averageUnitCost: null,
-          lineCost: null,
-          currentQuantity: 0,
-          linked: Boolean(item.inventoryItemId || item.generalPriceId),
-        })) ?? previous,
+      linkedCount,
+      totalCount,
+      unresolvedCount: totalCount - linkedCount,
+      ingredients,
     },
   };
 }

@@ -9,10 +9,7 @@ import {
   useRecipe,
   useVerifyRecipe,
 } from "@/features/recipes/recipesApi";
-import {
-  ingredientIsLinked,
-  ingredientLinkSummary,
-} from "@/features/recipes/selectors";
+import { ingredientLinkSummary } from "@/features/recipes/selectors";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -27,19 +24,7 @@ export function useRecipeDetailPage() {
 
   const recipeQuery = useRecipe(userId, activeShopId, id);
 
-  const sourceRecipe = recipeQuery.data?.recipe;
-  const recipe = sourceRecipe
-    ? {
-        ...sourceRecipe,
-        costing: {
-          ...sourceRecipe.costing,
-          ingredients: sourceRecipe.costing.ingredients.map((ingredient) => ({
-            ...ingredient,
-            isLinked: ingredientIsLinked(ingredient),
-          })),
-        },
-      }
-    : null;
+  const recipe = recipeQuery.data?.recipe ?? null;
 
   const verifyMutation = useVerifyRecipe(userId, activeShopId);
 

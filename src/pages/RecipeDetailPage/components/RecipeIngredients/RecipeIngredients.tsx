@@ -3,7 +3,7 @@ import type { RecipeIngredient } from "@/features/recipes/types";
 import { formatQuantity } from "@/lib/format";
 
 interface IRecipeIngredients {
-  ingredients: (RecipeIngredient & { isLinked: boolean })[];
+  ingredients: RecipeIngredient[];
   showLinkStatus: boolean;
   canManage: boolean;
   onLink: (ingredient: number) => void;
@@ -26,20 +26,20 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
     <ul className="flex flex-col gap-1.5">
       {ingredients.map((ingredient, index) => (
         <li
-          key={`${index}-${ingredient.rawName ?? ingredient.name}`}
-          className={`flex flex-col border-b border-hairline-soft ${ingredient.isLinked ? (showLinkStatus ? "py-1.5" : "min-h-7.75 py-1") : "gap-1.5 pb-2.5 pt-2"}`}
+          key={`${index}-${ingredient.rawName}`}
+          className={`flex flex-col border-b border-hairline-soft ${ingredient.linked ? (showLinkStatus ? "py-1.5" : "min-h-7.75 py-1") : "gap-1.5 pb-2.5 pt-2"}`}
         >
           <div className="flex items-center gap-2.5 text-14 leading-155">
             <span
-              data-testid={ingredient.isLinked ? "linked-dot" : "unlinked-dot"}
+              data-testid={ingredient.linked ? "linked-dot" : "unlinked-dot"}
               aria-label={
-                ingredient.isLinked
+                ingredient.linked
                   ? "Linked to inventory"
                   : "Not linked to inventory"
               }
               className={
                 showLinkStatus
-                  ? `h-2 w-2 shrink-0 rounded-pill ${ingredient.isLinked ? "bg-brand-teal" : "bg-brand-primary-active"}`
+                  ? `h-2 w-2 shrink-0 rounded-pill ${ingredient.linked ? "bg-brand-teal" : "bg-brand-primary-active"}`
                   : "sr-only"
               }
             />
@@ -50,7 +50,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
               {formatQuantity(ingredient.quantity, ingredient.rawSrcUnit)}
             </span>
           </div>
-          {!ingredient.isLinked ? (
+          {!ingredient.linked ? (
             <div className="flex items-center justify-between gap-2 pl-4.5 text-label text-brand-primary-active">
               <span className="font-medium">Not Extracted · cost missing</span>
               {canManage ? (

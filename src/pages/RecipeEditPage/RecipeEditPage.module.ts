@@ -6,7 +6,6 @@ import {
   useRecipe,
   useUpdateRecipe,
 } from "@/features/recipes/recipesApi";
-import { ingredientIsLinked } from "@/features/recipes/selectors";
 import { useRecipeNavigation } from "@/features/recipes/recipeNavigation";
 import type {
   Recipe,
@@ -31,7 +30,7 @@ type IngredientDraft = {
   rawSrcUnit: string;
   inventoryItemId: string | null;
   generalPriceId: string | null;
-  linked?: boolean;
+  linked: boolean;
 };
 type Draft = {
   name: string;
@@ -55,9 +54,8 @@ function recipeDraft(recipe: Recipe): Draft {
     steps: recipe.steps.map((step) => step.instruction),
     ingredients: recipe.costing.ingredients.map((ingredient, index) => ({
       key: ingredient.id ?? `original-${index}`,
-      rawName: ingredient.rawName ?? ingredient.name,
-      rawMaterialName:
-        ingredient.rawMaterialName ?? ingredient.rawName ?? ingredient.name,
+      rawName: ingredient.rawName,
+      rawMaterialName: ingredient.rawMaterialName,
       quantity: String(ingredient.quantity),
       rawSrcUnit: ingredient.rawSrcUnit,
       inventoryItemId: ingredient.inventoryItemId ?? null,
@@ -217,6 +215,7 @@ export function useRecipeEditPage() {
                 rawSrcUnit: "g",
                 inventoryItemId: null,
                 generalPriceId: null,
+                linked: false,
               },
             ],
           }
@@ -386,6 +385,7 @@ export function useRecipeEditPage() {
       draft.ingredients.some(
         (row) =>
           !row.rawName.trim() ||
+          !row.rawMaterialName.trim() ||
           !row.rawSrcUnit.trim() ||
           !Number.isFinite(Number(row.quantity)) ||
           Number(row.quantity) <= 0,
@@ -539,7 +539,7 @@ export function useRecipeEditPage() {
     carouselRef,
     onCarouselScroll,
     onTabKeyDown,
-    isLinked: (ingredient: IngredientDraft) => ingredientIsLinked(ingredient),
+    isLinked: (ingredient: IngredientDraft) => ingredient.linked,
     scanKey,
     scanError,
     clearScanError: () => setScanError(null),

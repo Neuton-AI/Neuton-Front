@@ -1,4 +1,3 @@
-import { recipeOrderPricing } from '@/features/recipes/selectors';
 import type { Recipe } from '@/features/recipes/types';
 import type { OrderDetailItem } from '@/features/orders/types';
 
@@ -42,7 +41,7 @@ export function changeSelection(selections: readonly Selection[], recipe: Recipe
   const quantity = Math.max(0, (existing?.quantity ?? 0) + delta);
   if (!Number.isInteger(quantity) || quantity > 100000) return [...selections];
   if (quantity === 0) return selections.filter(line => line.recipeId !== recipe.id);
-  const pricing = recipeOrderPricing(recipe).orderPricing;
+  const pricing = recipe.orderPricing;
   if (!eligibleRecipe(recipe) || !pricing) return [...selections];
   if (existing) {
     return selections.map(line => line.recipeId === recipe.id ? { ...line, quantity } : line);
@@ -76,8 +75,8 @@ export function projectDraft(selections: readonly Selection[], catalog: readonly
       };
     }
     const recipe = current ?? selection.lastKnownRecipe;
-    const currentPricing = recipeOrderPricing(recipe).orderPricing;
-    const previousPricing = recipeOrderPricing(selection.lastKnownRecipe).orderPricing;
+    const currentPricing = recipe.orderPricing;
+    const previousPricing = selection.lastKnownRecipe.orderPricing;
     const pricing = currentPricing ?? previousPricing;
     const pricingPending = Boolean(current && eligibleRecipe(current) && !currentPricing);
     const available = Boolean(current && eligibleRecipe(current) && pricing);
