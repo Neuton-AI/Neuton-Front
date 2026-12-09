@@ -207,8 +207,7 @@ export async function saveScan(
   const scope = scopeFor(context.userId, context.shopId);
   const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   const id = crypto.randomUUID();
-  const documentKind: Kind = kind === 'product' ? 'recipe' : kind;
-  const key = documentKey(scope, documentKind, id);
+  const key = documentKey(scope, kind, id);
   const createdAt = Date.now();
   const data = {
     id,
@@ -255,7 +254,7 @@ export async function saveScan(
       tx.objectStore('documents').put({
         key,
         scope: scope.key,
-        kind: documentKind,
+        kind,
         id,
         updatedAt: createdAt,
         data,

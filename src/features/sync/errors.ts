@@ -14,7 +14,7 @@ export type Operation =
   | 'metadata-check';
 export type ErrorContext = {
   scope: Scope;
-  entity: Kind | 'product' | 'sync';
+  entity: Kind | 'sync';
   documentId: string | null;
   operation: Operation;
   phase:

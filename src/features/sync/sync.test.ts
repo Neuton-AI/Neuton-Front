@@ -1071,7 +1071,7 @@ describe('local-first persistence and synchronization', () => {
 });
 
 describe('upload document continuity', () => {
-  async function queueScan(kind: 'receipt' | 'recipe' | 'product') {
+  async function queueScan(kind: 'receipt' | 'recipe') {
     await saveScan(
       [new File(['scan'], 'scan.jpg', { type: 'image/jpeg' })],
       kind,
@@ -1135,15 +1135,11 @@ describe('upload document continuity', () => {
     },
   );
 
-  const documentKind = (kind: 'receipt' | 'recipe' | 'product') =>
-    kind === 'product' ? 'recipe' : kind;
-
-  it.each(['receipt', 'recipe', 'product'] as const)(
+  it.each(['receipt', 'recipe'] as const)(
     'keeps the local %s card until extracted server data replaces it in place',
     async (kind) => {
       const scan = await queueScan(kind);
-      const storedKind = documentKind(kind);
-      const collection = storedKind === 'receipt' ? 'receipts' : 'recipes';
+      const collection = kind === 'receipt' ? 'receipts' : 'recipes';
       let seenDuringCheck = false;
       api.fetch.mockImplementation(async (path: string) => {
         if (path === '/uploads/complete') return { queued: true };
@@ -1156,11 +1152,11 @@ describe('upload document continuity', () => {
           expect(during?.id).toBe(scan.id);
           expect(during?.data.name).toBe('scan.jpg');
           seenDuringCheck = true;
-          return changePage([{ kind: storedKind, id: scan.id, updatedAt: 50 }]);
+          return changePage([{ kind, id: scan.id, updatedAt: 50 }]);
         }
         if (path === `/${collection}/${scan.id}`) {
           return {
-            [storedKind]: {
+            [kind]: {
               id: scan.id,
               name: 'Extracted',
               status: 'unverified',
@@ -1179,7 +1175,7 @@ describe('upload document continuity', () => {
       expect(seenDuringCheck).toBe(true);
       expect(saved).toMatchObject({
         id: scan.id,
-        kind: storedKind,
+        kind,
         deleted: false,
         data: { id: scan.id, name: 'Extracted', status: 'unverified' },
       });
@@ -1306,7 +1302,7 @@ describe('upload document continuity', () => {
   });
 
   it('keeps the last saved card when replacing it in IndexedDB fails', async () => {
-    const scan = await queueScan('product');
+    const scan = await queueScan('recipe');
     api.fetch.mockImplementation(async (path: string) => {
       if (path === '/uploads/complete') return { queued: true };
       if (path === '/sync/changes')

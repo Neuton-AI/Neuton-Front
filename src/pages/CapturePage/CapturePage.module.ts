@@ -44,7 +44,7 @@ export function useCapturePage() {
   if (hasPermission("recipes.create")) availableKinds.push("recipe");
   const navigate = useNavigate();
   const [selectedKind, updateKind] = useState<CaptureKind>(() => {
-    if (requestedKind === "recipe" || requestedKind === "product") return "recipe";
+    if (requestedKind === "recipe") return "recipe";
     return "receipt";
   });
   const [collection, setCollection] = useState<Collection>({
