@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { isShopPermission, type ShopMembership, type ShopPermission } from '@/features/shops/types';
+import { isShopPermission, type SessionShop, type ShopMembership, type ShopPermission } from '@/features/shops/types';
 import { orderCacheAccess, setOrderCacheAccess } from '@/features/orders/cacheProjection';
 import { dropUnlistedShopPartitions, logoutCleanup, reconcileOrderCache } from '@/features/sync/store';
 import { ApiError, apiFetch, requestScopeRevision, requestScopeSignal, resetCsrf, setRequestSession, setRequestShop } from '@/lib/api';
@@ -14,12 +14,13 @@ export type SessionMetadata = {
   nextRenewalAt: string;
 };
 export type DeviceSession = SessionMetadata & { deviceLabel: string | null; createdAt: string; current: boolean };
+type SessionMembership = Pick<ShopMembership, 'role'> & { shop: SessionShop; permissions: readonly ShopPermission[] };
 type Session = {
   user: { id: string; email: string; fullName: string | null; avatarUrl: string | null };
-  memberships: (Pick<ShopMembership, 'role' | 'permissions'> & { shop: ShopMembership['shops'] })[];
+  memberships: SessionMembership[];
   session: SessionMetadata;
-  hasPassword?: boolean;
-  googleLinked?: boolean;
+  hasPassword: boolean;
+  googleLinked: boolean;
 };
 type AuthSnapshot = {
   status: 'loading' | 'authenticated' | 'anonymous' | 'unavailable';
@@ -84,10 +85,6 @@ function cacheAccess(session: Session | null) {
   ]));
 }
 
-function membershipGrants(membership: Session['memberships'][number] | undefined) {
-  return Array.isArray(membership?.permissions) ? membership.permissions.filter(isShopPermission).sort() : [];
-}
-
 function update(next: AuthSnapshot) {
   const previous = snapshot.session;
   const changed = previous?.session.id !== next.session?.session.id || previous?.user.id !== next.session?.user.id;
@@ -105,8 +102,10 @@ function update(next: AuthSnapshot) {
     const membership = memberships.find(({ shop }) => shop.id === selected);
     const prior = previous?.memberships.find(({ shop }) => shop.id === selected);
     const permissionsChanged = Boolean(prior && membership &&
-      (prior.role !== membership.role || membershipGrants(prior).join() !== membershipGrants(membership).join()));
-    storeActiveShopId(membership ? membership.shop.id : (memberships[0]?.shop.id ?? null), permissionsChanged);
+      (prior.role !== membership.role || prior.permissions.length !== membership.permissions.length ||
+        prior.permissions.some((permission) => !membership.permissions.includes(permission))));
+    const fallbackShopId = memberships[0]?.shop.id ?? null;
+    storeActiveShopId(membership ? membership.shop.id : fallbackShopId, permissionsChanged);
   }
   clearTimeout(expiryTimer);
   if (next.session) {
@@ -119,7 +118,11 @@ function update(next: AuthSnapshot) {
   notify();
 }
 
-async function acceptSession(session: Session) {
+async function acceptSession(session: Session | null) {
+  if (!session) {
+    update({ status: 'unavailable', session: null });
+    return false;
+  }
   const formerUser = snapshot.session?.user.id;
   update({ status: 'authenticated', session });
   await Promise.allSettled([
@@ -127,15 +130,63 @@ async function acceptSession(session: Session) {
     reconcileOrderCache(cacheAccess(session)),
     formerUser && formerUser !== session.user.id ? logoutCleanup(formerUser) : undefined,
   ]);
+  return true;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return typeof value === 'string' || value === null;
+}
+
+function isTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
+}
+
+function isSessionMetadata(value: unknown): value is SessionMetadata {
+  return isRecord(value) && isNonEmptyString(value.id) && isTimestamp(value.lastActivityAt) &&
+    isTimestamp(value.idleExpiresAt) && isTimestamp(value.absoluteExpiresAt) && isTimestamp(value.nextRenewalAt);
+}
+
+function isSessionShop(value: unknown): value is SessionShop {
+  if (!isRecord(value)) return false;
+  const optionalTextFields = ['slug', 'countryCode', 'targetProfitMargin', 'hourlyLaborCost', 'createdAt', 'updatedAt'] as const;
+  return isNonEmptyString(value.id) && isNonEmptyString(value.name) && isNonEmptyString(value.currency) &&
+    isNonEmptyString(value.timezone) && isNonEmptyString(value.deliveryBaseFee) &&
+    optionalTextFields.every((field) => value[field] === undefined || isNonEmptyString(value[field])) &&
+    (value.storeAddress === undefined || isNullableString(value.storeAddress));
+}
+
+function isSessionMembership(value: unknown): value is SessionMembership {
+  return isRecord(value) && isSessionShop(value.shop) &&
+    (value.role === 'owner' || value.role === 'admin' || value.role === 'member') &&
+    Array.isArray(value.permissions) &&
+    value.permissions.every((permission: unknown) => typeof permission === 'string' && isShopPermission(permission)) &&
+    new Set(value.permissions).size === value.permissions.length;
+}
+
+function isSession(value: unknown): value is Session {
+  if (!isRecord(value) || !isRecord(value.user)) return false;
+  const { user, session, memberships, hasPassword, googleLinked } = value;
+  if (!isNonEmptyString(user.id) || !isNonEmptyString(user.email) || !isNullableString(user.fullName) ||
+    !isNullableString(user.avatarUrl) || typeof hasPassword !== 'boolean' || typeof googleLinked !== 'boolean' ||
+    !isSessionMetadata(session) || !Array.isArray(memberships) || !memberships.every(isSessionMembership)) {
+    return false;
+  }
+  return new Set(memberships.map(({ shop }) => shop.id)).size === memberships.length;
 }
 
 async function readSession() {
-  const session = await apiFetch<Session>('/session');
-  if (!session?.user?.id || !session.session?.id || !Array.isArray(session.memberships) ||
-    !Number.isFinite(Date.parse(session.session.idleExpiresAt)) || !Number.isFinite(Date.parse(session.session.absoluteExpiresAt))) {
-    throw new Error('Invalid session response');
-  }
-  return session;
+  const session = await apiFetch<unknown>('/session');
+  return isSession(session) ? session : null;
 }
 
 export function restoreSession() {
@@ -232,10 +283,12 @@ async function refreshSignInMethods(current: Session, started: number) {
   if (started !== revision) return;
   const refreshed = await readSession();
   if (started !== revision) return;
-  if (refreshed.session.id !== current.session.id) {
+  if (refreshed && refreshed.session.id !== current.session.id) {
     throw new ApiError('Your session changed. Reload Profile to check your sign-in methods.', 409);
   }
-  await acceptSession(refreshed);
+  if (!await acceptSession(refreshed)) {
+    throw new Error('Invalid session response');
+  }
 }
 
 async function changeSignInMethod(path: string, method: 'POST' | 'DELETE', body?: { newPassword: string }) {
@@ -418,7 +471,7 @@ export function useShopMemberships(userId: string | undefined) {
   const activeShopId = selectedMembership?.shopId ?? fallbackId;
   const permissions = selectedMembership?.permissions;
   const hasPermission = useCallback((permission: ShopPermission) => (
-    !loading && isShopPermission(permission) && Array.isArray(permissions) && permissions.includes(permission)
+    !loading && permissions?.includes(permission) === true
   ), [loading, permissions]);
   return {
     memberships, activeShopId, hasPermission, loading, error: message ?? null,

@@ -268,11 +268,6 @@ async function transfer(
         operationId: scan.id,
         revision: scan.createdAt,
       };
-      if (scan.kind === 'order') {
-        await store.removeScan(scan, context.signal);
-        await resolveErrors(identity, 'superseded');
-        continue;
-      }
       await attempt(
         identity,
         () => pushScan(scope, context, scan),
@@ -394,7 +389,8 @@ async function transfer(
           tx.objectStore('pulls').put({ ...meta, key, scope: scope.key } satisfies PendingPull);
           const current = await store.result<LocalDocument | undefined>(tx.objectStore('documents').get(key));
           context.signal?.throwIfAborted();
-          if (current && current.updatedAt <= meta.updatedAt) {
+          if (current && current.syncStatus !== 'pending-push' && current.serverVersion !== undefined &&
+            current.serverVersion <= meta.updatedAt) {
             tx.objectStore('documents').put({ ...current, syncStatus: 'pending-pull' });
           }
         }
@@ -489,14 +485,9 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         ]);
         if (deleted) conflicts.add('$deleted');
         // Complex domain commands must be reviewed rather than replayed against a changed document.
-        if (
-          pending.some(
-            (write) =>
-              write.method !== 'PATCH' ||
-              /\/(verify|deliver)$/.test(write.path),
-          )
-        )
+        if (pending.some((write) => write.operation !== 'edit')) {
           conflicts.add('$document');
+        }
         // A changed server document is rebased atomically with the durable queue.
         let rebasedVersion = current.updatedAt;
         if (!conflicts.size && current.serverVersion !== meta.updatedAt) {
@@ -541,11 +532,12 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
       }
       if (
         current &&
-        !placeholder &&
+        current.serverVersion !== undefined &&
         !deleted &&
-        current.updatedAt > meta.updatedAt
-      )
+        current.serverVersion > meta.updatedAt
+      ) {
         return;
+      }
       if (
         placeholder &&
         current &&

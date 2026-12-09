@@ -12,12 +12,13 @@ const email = 'profile@example.test';
 const sessionId = 'profile-sign-in-methods';
 
 function serveSession(methods: { hasPassword: boolean; googleLinked: boolean }, enabled = true) {
+  const lastActivityAt = new Date().toISOString();
   const expires = new Date(Date.now() + 60_000).toISOString();
   server.use(
     http.get(apiPath('/session'), () => HttpResponse.json({
-      user: { id: 'profile-user', email },
+      user: { id: 'profile-user', email, avatarUrl: null, fullName: null },
       memberships: [],
-      session: { id: sessionId, idleExpiresAt: expires, absoluteExpiresAt: expires, nextRenewalAt: expires },
+      session: { id: sessionId, lastActivityAt, idleExpiresAt: expires, absoluteExpiresAt: expires, nextRenewalAt: expires },
       ...methods,
     })),
     http.get(apiPath('/auth/google/status'), () => HttpResponse.json({ enabled })),
@@ -74,7 +75,7 @@ it('keeps the password form and lets the user retry linking after cancellation a
   server.use(http.post(apiPath('/auth/google/start'), async ({ request }) => {
     expect(request.headers.get('x-session-id')).toBe(sessionId);
     expect(await request.json()).toEqual({ purpose: 'link' });
-    return HttpResponse.json({ error: { message: 'Google is temporarily unavailable.' } }, { status: 503 });
+    return HttpResponse.json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Google is temporarily unavailable.' } }, { status: 503 });
   }));
   await restoreSession();
   renderWithRouter(<SignInMethods email={email} />, { route: '/profile?google=canceled' });

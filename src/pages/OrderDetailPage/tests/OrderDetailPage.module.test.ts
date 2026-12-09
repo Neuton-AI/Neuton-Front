@@ -19,7 +19,7 @@ it("derives margin from server money and exposes failed delivery near its action
   server.use(
     http.post(apiPath("/orders/o1/verify"), () =>
       HttpResponse.json(
-        { error: { message: "Delivery failed" } },
+        { error: { code: "INTERNAL_ERROR", message: "Delivery failed" } },
         { status: 500 },
       ),
     ),

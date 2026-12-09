@@ -16,22 +16,35 @@ function configuredOrigin(value: string | undefined): URL | null {
   }
 }
 
-function misconfigured(): Response {
+function proxyError(status: number, code: 'BAD_GATEWAY' | 'UPSTREAM_ERROR', upstreamHeaders?: Headers): Response {
+  const headers = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  for (const name of ['retry-after', 'x-trace-id']) {
+    const value = upstreamHeaders?.get(name);
+    if (value) headers.set(name, value);
+  }
   return new Response(JSON.stringify({
-    error: { code: 'BAD_GATEWAY', message: 'VITE_API_BASE_URL is required' },
-  }), {
-    status: 502,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-  });
+    error: { code, message: `Request failed (${status})` },
+  }), { status, headers });
+}
+
+async function hasJsonErrorBody(response: Response): Promise<boolean> {
+  const mediaType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+  if (mediaType !== 'application/json' && !mediaType?.endsWith('+json')) return false;
+  try {
+    await response.clone().json();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Forwards `/api/*` to the Nest API while the browser stays on the Pages origin.
- * Returning the upstream response unchanged keeps `Set-Cookie` and the sync stream intact.
+ * Passes successful and JSON error responses through to preserve session cookies and sync streams.
  */
-export function proxyApiRequest(context: ProxyContext, fetchImpl: typeof fetch = fetch): Promise<Response> {
+export async function proxyApiRequest(context: ProxyContext, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const target = configuredOrigin(context.env.VITE_API_BASE_URL);
-  if (!target) return Promise.resolve(misconfigured());
+  if (!target) return proxyError(502, 'BAD_GATEWAY');
 
   const incoming = new URL(context.request.url);
   const destination = new URL(`${incoming.pathname}${incoming.search}`, target.origin);
@@ -45,5 +58,15 @@ export function proxyApiRequest(context: ProxyContext, fetchImpl: typeof fetch =
     init.body = context.request.body;
     init.duplex = 'half';
   }
-  return fetchImpl(destination, init);
+  let upstream: Response;
+  try {
+    upstream = await fetchImpl(destination, init);
+  } catch {
+    context.request.signal.throwIfAborted();
+    return proxyError(502, 'BAD_GATEWAY');
+  }
+  if (upstream.status < 400 || await hasJsonErrorBody(upstream)) return upstream;
+  context.request.signal.throwIfAborted();
+  void upstream.body?.cancel().catch(() => undefined);
+  return proxyError(upstream.status, 'UPSTREAM_ERROR', upstream.headers);
 }

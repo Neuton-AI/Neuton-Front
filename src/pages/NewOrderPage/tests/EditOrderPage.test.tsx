@@ -80,7 +80,7 @@ it('keeps unsaved fields in the editor when the server rejects a stale edit', as
   server.use(
     http.get(apiPath('/orders/saved'), () => HttpResponse.json({ order, syncVersion: 1000 })),
     http.patch(apiPath('/orders/saved'), () => HttpResponse.json({
-      error: { message: 'This order changed. Reopen it before saving your changes.' },
+      error: { code: 'CONFLICT', message: 'This order changed. Reopen it before saving your changes.' },
     }, { status: 409 })),
   );
   const user = userEvent.setup();

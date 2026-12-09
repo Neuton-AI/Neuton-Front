@@ -724,14 +724,12 @@ describe('local-first persistence and synchronization', () => {
     );
     expect(await store.writes(scope.key)).toHaveLength(1);
     expect(api.fetch).not.toHaveBeenCalled();
-    const db = await new Promise<IDBDatabase>((resolve) => {
-      const request = indexedDB.open('neuton-documents-v1');
-      request.onsuccess = () => resolve(request.result);
-    });
+    const { name } = await store.database();
+    const db = await store.result(indexedDB.open(name));
     const persisted = await store.result(
       db.transaction('writes').objectStore('writes').getAll(),
     );
-    expect(persisted).toHaveLength(1);
+    expect(persisted).toEqual([expect.objectContaining({ operation: 'edit', baseVersion: 100 })]);
     db.close();
   });
 
@@ -776,7 +774,7 @@ describe('local-first persistence and synchronization', () => {
     });
   });
 
-  it('discards a retired order scan while replaying current scans and a delivery mutation', async () => {
+  it('leaves retired scan work in the old cache while replaying current scans and a delivery mutation', async () => {
     const orderId = 'manual-order';
     const orderKey = documentKey(scope, 'order', orderId);
     const order = { id: orderId, customerName: 'Manual order', status: 'processing' };
@@ -790,23 +788,25 @@ describe('local-first persistence and synchronization', () => {
       filenames: ['retired.jpg'],
       createdAt: 50,
     };
-    await store.transaction(['documents', 'scans', 'blobs'], (tx) => {
+    const oldCacheRequest = indexedDB.open('neuton-documents-v1');
+    oldCacheRequest.onupgradeneeded = () => {
+      oldCacheRequest.result.createObjectStore('scans', { keyPath: 'key' });
+    };
+    const oldCache = await store.result(oldCacheRequest);
+    await store.result(oldCache.transaction('scans', 'readwrite').objectStore('scans').put(retiredScan));
+    oldCache.close();
+    await store.transaction(['documents'], (tx) => {
       tx.objectStore('documents').put({
         ...original, key: orderKey, kind: 'order', id: orderId,
         data: order, serverData: order,
       } satisfies LocalDocument);
-      tx.objectStore('scans').put(retiredScan);
-      tx.objectStore('blobs').put({
-        key: retiredScan.key, scope: scope.key,
-        files: [new File(['retired'], 'retired.jpg', { type: 'image/jpeg' }).slice()],
-      });
     });
     await documentFetch(`/orders/${orderId}/verify`, { ...context, method: 'POST' });
     const photo = new File(['scan'], 'current.jpg', { type: 'image/jpeg' });
     await saveScan([photo], 'recipe', context);
     await saveScan([photo], 'receipt', context);
-    const activeScans = (await store.scans(scope.key))
-      .filter((scan) => scan.id !== retiredScan.id);
+    const activeScans = await store.scans(scope.key);
+    expect(activeScans.map((scan) => scan.kind).sort()).toEqual(['receipt', 'recipe']);
     const completed: string[] = [];
     api.fetch.mockImplementation(async (path: string, options) => {
       if (path === '/uploads/complete') {
@@ -826,7 +826,10 @@ describe('local-first persistence and synchronization', () => {
     await syncDocuments(scope, context);
     expect(completed.sort()).toEqual(activeScans.map((scan) => scan.id).sort());
     expect(await store.scans(scope.key)).toEqual([]);
-    expect(await store.get('blobs', retiredScan.key)).toBeUndefined();
+    const reopened = await store.result(indexedDB.open('neuton-documents-v1'));
+    expect(await store.result(reopened.transaction('scans').objectStore('scans').get(retiredScan.key)))
+      .toEqual(retiredScan);
+    reopened.close();
     expect(await store.writes(scope.key)).toEqual([]);
     expect(await store.get('documents', orderKey)).toMatchObject({
       data: { status: 'delivered' },
@@ -1429,12 +1432,14 @@ describe('upload document continuity', () => {
     ).toBe(false);
   });
 
-  it('still refuses to overwrite a newer local edit with an older server snapshot', async () => {
+  it('preserves a downloaded document when an older server snapshot arrives', async () => {
     await store.transaction(['documents'], (tx) => {
       tx.objectStore('documents').put({
         ...original,
         updatedAt: 500,
-        data: { ...original.data, name: 'Edited locally' },
+        serverVersion: 500,
+        serverData: { ...original.data, name: 'Latest snapshot' },
+        data: { ...original.data, name: 'Latest snapshot' },
       });
     });
     online();
@@ -1445,7 +1450,7 @@ describe('upload document continuity', () => {
     );
     await syncDocuments(scope, context);
     expect((await store.get<LocalDocument>('documents', key))?.data.name).toBe(
-      'Edited locally',
+      'Latest snapshot',
     );
   });
 
@@ -1461,5 +1466,46 @@ describe('upload document continuity', () => {
     expect(
       await store.get<LocalDocument>('documents', scan.documentKey),
     ).toMatchObject({ deleted: false, data: { name: 'scan.jpg' } });
+  });
+
+  it('initializes the v2 cache schema, coordinates changes across two tabs, and closes on version upgrades', async () => {
+    const db = await store.database();
+    expect(db.name).toBe('neuton-documents-v2');
+    expect(db.version).toBe(1);
+    const expectedStores = ['blobs', 'documents', 'pulls', 'rejected', 'scans', 'settings', 'syncErrors', 'writes'];
+    expect([...db.objectStoreNames].sort()).toEqual(expectedStores);
+    const tx = db.transaction(expectedStores, 'readonly');
+    for (const storeName of expectedStores) {
+      expect([...tx.objectStore(storeName).indexNames]).toContain('scope');
+    }
+
+    const secondTab = new BroadcastChannel('neuton-documents-v2');
+    try {
+      const receivedInSecondTab = new Promise<unknown>((resolve) => {
+        secondTab.addEventListener('message', (event) => resolve(event.data), { once: true });
+      });
+      store.changed();
+      await expect(receivedInSecondTab).resolves.toBe('change');
+
+      let notifiedFirstTab = 0;
+      const unsubscribe = store.subscribe(() => {
+        notifiedFirstTab++;
+      });
+      try {
+        secondTab.postMessage('change');
+        await waitFor(() => expect(notifiedFirstTab).toBe(1));
+      } finally {
+        unsubscribe();
+      }
+    } finally {
+      secondTab.close();
+    }
+
+    const upgraded = await store.result(indexedDB.open('neuton-documents-v2', 2));
+    expect(upgraded.version).toBe(2);
+    upgraded.close();
+    await store.result(indexedDB.deleteDatabase('neuton-documents-v2'));
+    const reopened = await store.database();
+    expect(reopened.version).toBe(1);
   });
 });

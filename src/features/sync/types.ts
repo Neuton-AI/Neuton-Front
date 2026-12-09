@@ -49,7 +49,6 @@ export type PendingScan = {
   filenames: string[];
   createdAt: number;
 };
-export type StoredScan = PendingScan | (Omit<PendingScan, 'kind'> & { kind: 'order' });
 export type PendingPull = {
   key: string;
   scope: string;

@@ -32,7 +32,7 @@ it("loads only the selected tab and keeps failures isolated by tab", async () =>
   server.use(
     http.get(apiPath("/recipes"), () =>
       HttpResponse.json(
-        { error: { message: "Recipes unavailable" } },
+        { error: { code: "INTERNAL_ERROR", message: "Recipes unavailable" } },
         { status: 500 },
       ),
     ),

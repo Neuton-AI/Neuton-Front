@@ -20,12 +20,14 @@ beforeEach(async () => {
   server.use(
     http.get(apiPath('/session'), () => {
       sessionReads++;
+      const lastActivityAt = new Date().toISOString();
       const expires = new Date(Date.now() + 60_000).toISOString();
-      return HttpResponse.json({ user: account, memberships: [], session: {
-        id: sessionId, idleExpiresAt: expires, absoluteExpiresAt: expires, nextRenewalAt: expires,
+      return HttpResponse.json({ user: account, memberships: [], hasPassword: true, googleLinked: false, session: {
+        id: sessionId, lastActivityAt, idleExpiresAt: expires, absoluteExpiresAt: expires, nextRenewalAt: expires,
       } });
     }),
     http.post(apiPath('/auth/csrf'), () => HttpResponse.json({ token: `proof-${sessionId}` })),
+    http.get(apiPath('/auth/google/status'), () => HttpResponse.json({ enabled: false })),
   );
   await restoreSession();
 });
@@ -110,10 +112,10 @@ it('submits once and restores the replacement session with fresh proof for the n
 });
 
 it.each([
-  [400, 'Current password is incorrect', 'Current password is incorrect.'],
-  [503, 'Sensitive server detail', 'Password change is temporarily unavailable. Try again later.'],
-])('shows a safe message for a confirmed %i response', async (status, message, notice) => {
-  server.use(http.post(apiPath('/profile/password'), () => HttpResponse.json({ error: { message } }, { status })));
+  [400, 'BAD_REQUEST', 'Current password is incorrect', 'Current password is incorrect.'],
+  [503, 'SERVICE_UNAVAILABLE', 'Sensitive server detail', 'Password change is temporarily unavailable. Try again later.'],
+])('shows a safe message for a confirmed %i response', async (status, code, message, notice) => {
+  server.use(http.post(apiPath('/profile/password'), () => HttpResponse.json({ error: { code, message } }, { status })));
   const { user, current, replacement, submit } = await fillForm();
   await user.click(submit);
   expect(await screen.findByText(notice)).toBeInTheDocument();

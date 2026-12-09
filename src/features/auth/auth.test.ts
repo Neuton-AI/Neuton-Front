@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { BroadcastChannel as WorkerBroadcastChannel } from 'node:worker_threads';
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -16,7 +17,9 @@ const session = {
   id: 'session-reference', lastActivityAt: new Date().toISOString(),
   idleExpiresAt: expires, absoluteExpiresAt: expires, nextRenewalAt: expires,
 };
-const authorized = () => HttpResponse.json({ user, session, memberships: [{ role: 'owner', shop }] });
+const signInMethods = { hasPassword: true, googleLinked: false };
+const ownerMembership = { role: 'owner', shop, permissions: ['orders.view', 'orders.view_profit', 'settings.view'] };
+const authorized = () => HttpResponse.json({ user, session, ...signInMethods, memberships: [ownerMembership] });
 
 beforeEach(() => {
   // Each module reload represents a separate browser; do not broadcast across test cases.
@@ -78,12 +81,10 @@ it('preserves an established session when a background session refresh is unavai
 });
 
 it('reads grants from the selected membership and denies unavailable permissions', async () => {
-  const memberShop = buildShop({ id: 'member-shop' });
-  const legacyShop = buildShop({ id: 'legacy-shop' });
-  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, memberships: [
-    { shop, role: 'owner', permissions: ['orders.view_profit', 'orders.unapproved'] },
+  const memberShop = { id: 'member-shop', name: 'Member shop', currency: 'USD', timezone: 'UTC', deliveryBaseFee: '0.00' };
+  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, ...signInMethods, memberships: [
+    ownerMembership,
     { shop: memberShop, role: 'member', permissions: ['payments.record'] },
-    { shop: legacyShop, role: 'owner' },
   ] })));
   const auth = await import('./auth');
   const { requestScopeSignal } = await import('@/lib/api');
@@ -108,16 +109,61 @@ it('reads grants from the selected membership and denies unavailable permissions
   expect(result.current.activeShopId).toBe(memberShop.id);
   expect(result.current.hasPermission('orders.view_profit')).toBe(false);
   expect(result.current.hasPermission('payments.record')).toBe(true);
+});
 
-  act(() => result.current.setActiveShopId(legacyShop.id));
-  expect(result.current.activeShopId).toBe(legacyShop.id);
+it.each([
+  ['missing grants', { memberships: [{ ...ownerMembership, permissions: undefined }] }],
+  ['non-array grants', { memberships: [{ ...ownerMembership, permissions: 'orders.view_profit' }] }],
+  ['unknown grants', { memberships: [{ ...ownerMembership, permissions: ['orders.view_profit', 'orders.unapproved'] }] }],
+  ['duplicate grants', { memberships: [{ ...ownerMembership, permissions: ['orders.view_profit', 'orders.view_profit'] }] }],
+  ['invalid membership role', { memberships: [{ ...ownerMembership, role: 'legacy-admin' }] }],
+  ['duplicate shop memberships', { memberships: [ownerMembership, ownerMembership] }],
+  ['incomplete shop', { memberships: [{ ...ownerMembership, shop: { id: shop.id } }] }],
+  ['missing sign-in method flag', { googleLinked: undefined }],
+  ['missing user profile field', { user: { ...user, avatarUrl: undefined } }],
+  ['invalid renewal timestamp', { session: { ...session, nextRenewalAt: 'invalid' } }],
+])('does not establish a session with %s', async (_name, overrides) => {
+  server.use(http.get(apiPath('/session'), () => HttpResponse.json({
+    user, session, ...signInMethods, memberships: [ownerMembership], ...overrides,
+  })));
+  const auth = await import('./auth');
+  await auth.restoreSession();
+  const { result } = renderHookWithProviders(() => ({ auth: auth.useAuth(), shops: auth.useShopMemberships(user.id) }));
+
+  expect(result.current.auth.unavailable).toBe(true);
+  expect(result.current.auth.session).toBeNull();
+  expect(result.current.shops.memberships).toEqual([]);
+  expect(result.current.shops.hasPermission('orders.view_profit')).toBe(false);
+});
+
+it('revokes an established request scope when a refresh returns malformed grants', async () => {
+  server.use(http.get(apiPath('/session'), authorized));
+  const auth = await import('./auth');
+  const { requestScopeSignal } = await import('@/lib/api');
+  const { currentOrderCacheAccess } = await import('@/features/orders/cacheProjection');
+  await auth.restoreSession();
+  const { result } = renderHookWithProviders(() => auth.useShopMemberships(user.id));
+  const oldRequest = requestScopeSignal(user.id, shop.id);
+  expect(result.current.hasPermission('orders.view_profit')).toBe(true);
+  server.use(http.get(apiPath('/session'), () => HttpResponse.json({
+    user, session, ...signInMethods, memberships: [{ ...ownerMembership, permissions: ['orders.view_profit', null] }],
+  })));
+
+  await act(() => auth.restoreSession());
+
+  expect(oldRequest?.aborted).toBe(true);
+  expect(result.current.activeShopId).toBeNull();
   expect(result.current.hasPermission('orders.view_profit')).toBe(false);
-  expect(result.current.hasPermission('payments.record')).toBe(false);
+  expect(currentOrderCacheAccess(`${user.id}:${shop.id}`)).toEqual({ profit: false, payments: false });
+
+  server.use(http.get(apiPath('/session'), authorized));
+  await act(() => auth.restoreSession());
+  expect(result.current.hasPermission('orders.view_profit')).toBe(true);
 });
 
 it('cancels a late Owner response and clears queries when switching to a Member shop', async () => {
   const memberShop = buildShop({ id: 'member-switch' });
-  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, memberships: [
+  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, ...signInMethods, memberships: [
     { shop, role: 'owner', permissions: ['orders.view_profit'] },
     { shop: memberShop, role: 'member', permissions: ['payments.view'] },
   ] })));
@@ -152,7 +198,7 @@ it('cancels a late Owner response and clears queries when switching to a Member 
   await rejected;
 });
 
-it('refreshes a denied request once, cancels the downgraded scope, and scrubs legacy order projections', async () => {
+it('refreshes a denied request once, cancels the downgraded scope, and redacts stored order projections', async () => {
   let role = 'owner';
   let checks = 0;
   let denials = 0;
@@ -162,7 +208,7 @@ it('refreshes a denied request once, cancels the downgraded scope, and scrubs le
   server.use(
     http.get(apiPath('/session'), () => {
       checks++;
-      return HttpResponse.json({ user, session, memberships: [{ shop, role, permissions: permissions() }] });
+      return HttpResponse.json({ user, session, ...signInMethods, memberships: [{ shop, role, permissions: permissions() }] });
     }),
     http.get(apiPath('/shop-settings'), () => {
       denials++;
@@ -208,9 +254,9 @@ it('refreshes a denied request once, cancels the downgraded scope, and scrubs le
   }
 });
 
-it('scrubs legacy order data at startup and clears synced records when signing out', async () => {
+it('redacts cached order data at startup and clears synced records when signing out', async () => {
   server.use(
-    http.get(apiPath('/session'), () => HttpResponse.json({ user, session, memberships: [
+    http.get(apiPath('/session'), () => HttpResponse.json({ user, session, ...signInMethods, memberships: [
       { shop, role: 'member', permissions: ['orders.view', 'payments.view'] },
     ] })),
     http.post(apiPath('/auth/logout'), () => HttpResponse.json({ ok: true })),
@@ -250,8 +296,8 @@ it('scrubs legacy order data at startup and clears synced records when signing o
 
 it('switches away from a removed shop and clears its local data on foreground refresh', async () => {
   const otherShop = buildShop({ id: 'retained-shop' });
-  const memberships = [{ shop, role: 'member' }, { shop: otherShop, role: 'owner' }];
-  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, memberships })));
+  const memberships = [{ shop, role: 'member', permissions: ['orders.view'] }, { ...ownerMembership, shop: otherShop }];
+  server.use(http.get(apiPath('/session'), () => HttpResponse.json({ user, session, ...signInMethods, memberships })));
   const auth = await import('./auth');
   await auth.restoreSession();
   const store = await import('@/features/sync/store');
@@ -328,7 +374,7 @@ it('shares concurrent silent recovery and limits each failed request to one retr
 it('retries foreground renewal after an outage without losing the current session', async () => {
   let renewals = 0;
   server.use(
-    http.get(apiPath('/session'), () => HttpResponse.json({ user,
+    http.get(apiPath('/session'), () => HttpResponse.json({ user, ...signInMethods,
       session: { ...session, nextRenewalAt: new Date(0).toISOString() }, memberships: [] })),
     http.post(apiPath('/auth/session/renew'), () => {
       renewals++;
@@ -470,7 +516,7 @@ it('surfaces bad credentials and distinguishes restore outage from anonymous', a
     http.post(apiPath('/auth/signin'), async ({ request }) => {
       const input = await request.json();
       if (JSON.stringify(input) === JSON.stringify(credentials)) return HttpResponse.json({ user });
-      return HttpResponse.json({ error: { message: 'Invalid email or password' } }, { status: 401 });
+      return HttpResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' } }, { status: 401 });
     }),
     http.get(apiPath('/session'), () => new HttpResponse(null, { status: 503 })),
   );
@@ -491,7 +537,7 @@ it('surfaces bad credentials and distinguishes restore outage from anonymous', a
 it('requires recent foreground interaction and shares concurrent renewal calls', async () => {
   let renewals = 0;
   server.use(
-    http.get(apiPath('/session'), () => HttpResponse.json({ user, session: { ...session, nextRenewalAt: new Date(0).toISOString() }, memberships: [] })),
+    http.get(apiPath('/session'), () => HttpResponse.json({ user, ...signInMethods, session: { ...session, nextRenewalAt: new Date(0).toISOString() }, memberships: [] })),
     http.post(apiPath('/auth/session/renew'), () => { renewals++; return HttpResponse.json(session); }),
   );
   const auth = await import('./auth');
@@ -522,4 +568,53 @@ it('reports an unconfirmed logout-all separately when the current session is los
   server.use(http.get(apiPath('/session'), () => new HttpResponse(null, { status: 401 })));
   await act(() => auth.restoreSession());
   expect(result.current.message).toBe('This browser is signed out. Sign-out everywhere could not be confirmed.');
+});
+
+it('synchronizes sign-in and sign-out state across two open tabs', async () => {
+  vi.stubGlobal('BroadcastChannel', WorkerBroadcastChannel);
+  let active = true;
+  server.use(
+    http.get(apiPath('/session'), () => (active ? authorized() : new HttpResponse(null, { status: 401 }))),
+    http.post(apiPath('/auth/logout'), () => {
+      active = false;
+      return HttpResponse.json({ ok: true });
+    }),
+  );
+  const secondTab = new WorkerBroadcastChannel('neuton-session');
+  try {
+    const auth = await import('./auth');
+    const store = await import('@/features/sync/store');
+    await auth.restoreSession();
+    const { result } = renderHookWithProviders(auth.useAuth);
+    await waitFor(() => expect(result.current.user).toEqual(user));
+
+    const scope = `${user.id}:${shop.id}`;
+    await store.transaction(['documents'], (tx) => {
+      tx.objectStore('documents').put({
+        key: `${scope}:recipe:tab-test`, scope, kind: 'recipe', id: 'tab-test',
+        updatedAt: 10, serverVersion: 10, data: { id: 'tab-test', name: 'Synced' },
+        serverData: { id: 'tab-test', name: 'Synced' }, deleted: false, syncStatus: 'synced',
+      });
+    });
+
+    active = false;
+    secondTab.postMessage('changed');
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+      expect(result.current.user).toBeNull();
+    });
+
+    active = true;
+    secondTab.postMessage('changed');
+    await waitFor(() => expect(result.current.user).toEqual(user));
+
+    const broadcastFromSignOut = new Promise<unknown>((resolve) => {
+      secondTab.addEventListener('message', (event) => resolve((event as MessageEvent).data), { once: true });
+    });
+    await act(() => auth.signOut());
+    await expect(broadcastFromSignOut).resolves.toBe('changed');
+    expect(await store.documents(scope)).toEqual([]);
+  } finally {
+    secondTab.close();
+  }
 });

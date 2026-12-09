@@ -2,7 +2,7 @@ import { buildShop } from "@/test/factories/shops.factory";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -26,16 +26,19 @@ describe("shop default delivery fee", () => {
     const user = userEvent.setup();
     const view = renderWithRouter(<ShopTab {...props} />);
     const fee = await screen.findByRole("spinbutton", { name: "Default delivery fee" });
-    expect(fee).toHaveValue(5.75);
+    await waitFor(() => expect(fee).toHaveValue(5.75));
     expect(screen.queryByText(/per km|rate engine|distance calculations/i)).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Store address" })).toBeInTheDocument();
     await user.clear(fee);
     await user.type(fee, "0");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(payload).toEqual({ storeAddress: null, targetProfitMargin: 30, hourlyLaborCost: 0, deliveryBaseFee: 0 });
+    await waitFor(() => expect(payload).toEqual({
+      storeAddress: null, targetProfitMargin: 30, hourlyLaborCost: 0, deliveryBaseFee: 0,
+    }));
     view.unmount();
     renderWithRouter(<ShopTab {...props} />);
-    expect(await screen.findByRole("spinbutton", { name: "Default delivery fee" })).toHaveValue(0);
+    const reloadedFee = await screen.findByRole("spinbutton", { name: "Default delivery fee" });
+    await waitFor(() => expect(reloadedFee).toHaveValue(0));
   });
 
   it("preserves cent amounts when submitting the form", async () => {

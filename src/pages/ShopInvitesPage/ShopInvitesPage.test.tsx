@@ -24,14 +24,16 @@ const activeShopKey = "neuton.activeShopId";
 
 async function openInbox(hasShop = false, route = "/profile/invites", liveNotifications = false) {
   const sessionId = crypto.randomUUID();
-  const memberships = hasShop ? [{ shop: existingShop, role: "owner" }] : [];
+  const memberships = hasShop ? [{ shop: existingShop, role: "owner", permissions: ["settings.view", "settings.edit"] }] : [];
+  const lastActivityAt = new Date().toISOString();
   const expires = new Date(Date.now() + 60_000).toISOString();
   server.use(
     http.get(apiPath("/session"), () => HttpResponse.json({
-      user: account, memberships,
-      session: { id: sessionId, idleExpiresAt: expires, absoluteExpiresAt: expires, nextRenewalAt: expires },
+      user: account, memberships, hasPassword: true, googleLinked: false,
+      session: { id: sessionId, lastActivityAt, idleExpiresAt: expires, absoluteExpiresAt: expires, nextRenewalAt: expires },
     })),
     http.post(apiPath("/auth/csrf"), () => HttpResponse.json({ token: "invite-proof" })),
+    http.get(apiPath("/auth/google/status"), () => HttpResponse.json({ enabled: false })),
     http.get(apiPath("/auth/sessions"), () => HttpResponse.json({ sessions: [] })),
   );
   await restoreSession();
@@ -130,7 +132,7 @@ it.each([false, true])("accepts an invitation and waits for Open shop (existing 
     expect(request.headers.get("x-csrf-token")).toBe("invite-proof");
     expect(request.body).toBeNull();
     pending = false;
-    memberships.push({ shop: invitedShop, role: "admin" });
+    memberships.push({ shop: invitedShop, role: "admin", permissions: ["settings.view"] });
     return HttpResponse.json({ membership: { shopId: invitedShop.id, role: "admin" } });
   }));
   expect(await screen.findByText(invitedShop.name)).toBeVisible();

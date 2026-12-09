@@ -58,7 +58,10 @@ describe('useNewOrderPage local integration', () => {
   });
   it('retains the selected draft and form edits after a failed save and submits once', async () => {
     let writes = 0;
-    server.use(http.post(apiPath('/orders'), () => { writes++; return HttpResponse.json({ error: { message: 'Cannot save' } }, { status: 503 }); }));
+    server.use(http.post(apiPath('/orders'), () => {
+      writes++;
+      return HttpResponse.json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Cannot save' } }, { status: 503 });
+    }));
     const { result } = renderHookWithProviders(() => useNewOrderPage());
     await waitFor(() => expect(result.current.recipes).toHaveLength(1));
     act(() => { result.current.changeQuantity(result.current.recipes[0]!, 1); fill(result.current); });

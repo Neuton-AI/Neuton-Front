@@ -20,7 +20,7 @@ it("sends the default and changed country to the shop API and keeps the selectio
   const payloads: unknown[] = [];
   server.use(http.post(apiPath("/shops"), async ({ request }) => {
     payloads.push(await request.json());
-    return HttpResponse.json({ error: { message: "Please try again" } }, { status: 422 });
+    return HttpResponse.json({ error: { code: "REQUEST_ERROR", message: "Please try again" } }, { status: 422 });
   }));
   const user = userEvent.setup();
   renderWithRouter(<ProfilePage />);
@@ -245,7 +245,7 @@ it("keeps Team reachable when Admin settings fail to load", async () => {
   authState.role = "admin";
   authState.permissions = ["settings.view", "team.view"];
   server.use(http.get(apiPath("/shop"), () => HttpResponse.json(
-    { error: { message: "Settings unavailable" } }, { status: 500 },
+    { error: { code: "INTERNAL_ERROR", message: "Settings unavailable" } }, { status: 500 },
   )));
   renderWithRouter(<ProfilePage />, { route: "/profile?tab=shop" });
   expect(await screen.findByText("Settings unavailable")).toBeVisible();
