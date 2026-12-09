@@ -4,6 +4,8 @@ Every colour in Neuton-Front resolves from one place: the CSS custom properties 
 
 Do not write a hex value in a component. Use a Tailwind utility (`bg-surface-dark`, `text-ink-muted`, `border-semantic-error/30`), a `var(--color-…)` in hand-written CSS, or a component-local variable when the shade belongs to one surface. Do not write a static size either: use `text-body`, `rounded-card`, `shadow-dialog`, `h-18`, and so on. `npm run verify` enforces both.
 
+Token tests check the current stylesheet declarations, Tailwind mappings, and PWA colors. The migration tables below record earlier color assignments for reference.
+
 ## How colour works here
 
 Colours are stored as **space-separated RGB channels**, not hex:

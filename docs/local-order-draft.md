@@ -10,6 +10,4 @@ Validated Save corrections override the catalog for selected recipes. The backen
 
 The form supplies required trimmed customer/address, a date-only delivery date, a final delivery fee (including zero), and expected unit prices without overrides or distance. Both dates initially match today in the shop timezone; editing them is independent. Order timestamps represent noon in the shop timezone, including timezone boundaries and DST; delivery dates are never converted to timestamps.
 
-The T09 integration retains the existing catalog-card layout. T10–T12 own the Paper layout, picker, retained unavailable-row presentation and exclusion dialog. Until that consent flow is connected, Save rejects a draft with unavailable selections instead of silently dropping them. T13 owns final confirmation revision handling and sync convergence after Save conflicts. T16 owns authoritative persisted partial-profit accounting; coordinate all provider and caller drafts before rollout.
-
-Rollback restores the previous caller and leaves no persisted drafts or database changes. Keep the backend compatibility routes until T17's caller audit.
+New Order renders the Paper counter layout, searchable local recipe picker, retained unavailable-row presentation, and exclusion confirmation dialog ([New Order layout](new-order-layout.md)). Confirmed unavailable recipe IDs are sent alongside the reviewed selection, and partial-cost lines persist zero profit on the server while preserving revenue and known production cost.

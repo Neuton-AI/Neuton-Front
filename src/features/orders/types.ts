@@ -50,7 +50,7 @@ export type Order = {
   userId: string | null;
   customerName: string | null;
   orderDate: string;
-  /** Missing/null on legacy local snapshots means historically unknown. */
+  /** Requested calendar delivery date (YYYY-MM-DD), or null if cleared on edit. */
   deliveryDate?: string | null;
   destinationAddress: string | null;
   deliveryFee: string;
