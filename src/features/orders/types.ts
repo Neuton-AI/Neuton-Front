@@ -86,10 +86,10 @@ export type OrderDetailItem = {
 export type OrderDetail = Order & {
   items: OrderDetailItem[];
   paymentHistory?: OrderPayment[];
-  cancellationMadeItems?: boolean | null;
-  cancelledAt?: string | null;
-  cancelledByUserId?: string | null;
-  stockAdded?: FinishedStock[];
+  cancellationMadeItems: boolean | null;
+  cancelledAt: string | null;
+  cancelledByUserId: string | null;
+  stockAdded: FinishedStock[];
 };
 
 export type CancelOrderResult =

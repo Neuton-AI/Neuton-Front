@@ -59,6 +59,10 @@ function makeOrderDetail(status: OrderStatus): OrderDetail {
     totalCost: "40.00",
     totalAmount: "62.12",
     status,
+    cancellationMadeItems: status === "cancelled" ? false : null,
+    cancelledAt: status === "cancelled" ? "2026-09-29T10:00:00.000Z" : null,
+    cancelledByUserId: null,
+    stockAdded: [],
     netProfit: 22.12,
     createdAt: "2026-09-28T10:00:00.000Z",
     items: [
@@ -603,12 +607,20 @@ describe("OrderDetailPage cancellation", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
   });
 
-  it("shows a legacy canceled order with an unknown production answer", async () => {
-    api.apiFetch.mockResolvedValue({ order: makeOrderDetail("cancelled") });
+  it("shows the saved production decision and finished stock for a canceled order", async () => {
+    const order = makeOrderDetail("cancelled");
+    order.cancellationMadeItems = true;
+    order.stockAdded = [{
+      id: "stock-1", recipeId: "r-1", sourceOrderItemId: "li-1",
+      quantityAdded: 2, quantityRemaining: 2, unitCost: "20.00",
+      costComplete: true, createdAt: "2026-09-29T10:00:00.000Z",
+    }];
+    api.apiFetch.mockResolvedValue({ order });
     renderDetail();
 
     expect(await screen.findByText("Canceled")).toBeInTheDocument();
-    expect(screen.getByText("Production answer unavailable.")).toBeInTheDocument();
+    expect(screen.getByText("Items were made for this order.")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Finished stock added" })).toHaveTextContent("Focaccia");
     expect(
       screen.queryByRole("button", { name: "Deliver" }),
     ).toBeNull();

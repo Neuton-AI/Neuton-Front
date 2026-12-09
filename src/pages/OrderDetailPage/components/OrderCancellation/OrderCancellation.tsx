@@ -6,10 +6,10 @@ import { formatDate, formatQuantity } from '@/lib/format';
 interface IOrderCancellation { order: OrderDetail }
 
 export const OrderCancellation: React.FC<IOrderCancellation> = ({ order }) => {
-  let production = 'Production answer unavailable.';
-  if (order.cancellationMadeItems === true) production = 'Items were made for this order.';
-  if (order.cancellationMadeItems === false) production = 'Nothing was made for this order.';
-  const stockAdded = order.stockAdded ?? [];
+  const production = order.cancellationMadeItems
+    ? 'Items were made for this order.'
+    : 'Nothing was made for this order.';
+  const { stockAdded } = order;
   const itemNames = new Map(order.items.map(line => [line.id, line.name]));
   return <SheetSection title="Cancellation">
     <p className="text-label text-ink-muted">{production}</p>
