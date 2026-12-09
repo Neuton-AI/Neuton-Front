@@ -36,10 +36,12 @@ export async function documentFetch<T>(
   if (
     !kind ||
     (!id && context.method === 'POST') ||
+    (context.method === 'DELETE' && kind !== 'recipe') ||
     action === 'barcode-price' ||
     action === 'manual-product'
-  )
+  ) {
     return apiFetch<T>(path, context);
+  }
   const scope = scopeFor(context.userId, context.shopId);
   const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
   signal?.throwIfAborted();
@@ -101,12 +103,9 @@ async function mutate<T>(
 ): Promise<T> {
   if (!id) throw new Error('Connection required');
   const key = documentKey(scope, kind, id);
-  const operation =
-    action === 'verify'
-      ? 'verify'
-      : context.method === 'DELETE'
-        ? 'delete'
-        : 'edit';
+  const archivingRecipe = context.method === 'DELETE';
+  const editingOperation = archivingRecipe ? 'delete' : 'edit';
+  const operation = action === 'verify' ? 'verify' : editingOperation;
   const identity: ErrorContext = {
     savedLocally: false,
     scope,
@@ -118,8 +117,6 @@ async function mutate<T>(
     revision: 0,
   };
   let response: unknown;
-  const removing = context.method === 'DELETE';
-  const archivingRecipe = removing && kind === 'recipe';
   try {
     await store.transaction(['documents', 'writes'], async (tx) => {
       const docs = tx.objectStore('documents');
@@ -134,9 +131,6 @@ async function mutate<T>(
       }
       const updatedAt = Math.max(Date.now(), old.updatedAt + 1);
       const body = context.body as Record<string, unknown> | undefined;
-      const deleted = removing && !archivingRecipe;
-      if (deleted && kind === 'receipt' && old.data.status === 'verified')
-        throw new ApiError('Deletion unavailable', 422, 'VERIFIED_RECEIPT');
       const data: DocumentData = {
         ...(kind === 'recipe' && context.method === 'PATCH' && body
           ? optimisticRecipe(old.data, body)
@@ -154,7 +148,6 @@ async function mutate<T>(
         serverVersion: old.serverVersion ?? old.updatedAt,
         serverData: old.serverData ?? old.data,
         data,
-        deleted,
         updatedAt,
         syncStatus: 'pending-push',
       };
@@ -173,20 +166,19 @@ async function mutate<T>(
         body: context.body,
         baseVersion: old.updatedAt,
       } satisfies PendingWrite);
-      response = removing
-        ? { ok: true, mode: 'soft' }
-        : kind === 'receipt' && action === 'verify'
-          ? {
-              receiptId: id,
-              status: 'verified',
-              accepted: ((body?.items as { accepted: boolean }[]) ?? []).filter(
-                (item) => item.accepted,
-              ).length,
-              rejected: ((body?.items as { accepted: boolean }[]) ?? []).filter(
-                (item) => !item.accepted,
-              ).length,
-            }
-          : { [kind]: cached.data };
+      if (archivingRecipe) {
+        response = { ok: true, mode: 'soft' };
+      } else if (kind === 'receipt' && action === 'verify') {
+        const items = (body?.items as { accepted: boolean }[]) ?? [];
+        response = {
+          receiptId: id,
+          status: 'verified',
+          accepted: items.filter((item) => item.accepted).length,
+          rejected: items.filter((item) => !item.accepted).length,
+        };
+      } else {
+        response = { [kind]: cached.data };
+      }
     });
   } catch (error) {
     context.signal?.throwIfAborted();

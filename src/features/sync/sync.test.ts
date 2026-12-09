@@ -161,6 +161,26 @@ it('archives a recipe offline while keeping the detail and queueing one legacy r
   expect(await store.writes(scope.key)).toMatchObject([{ path, method: 'DELETE' }]);
 });
 
+it('leaves a receipt in the cache when an unsupported delete returns 404', async () => {
+  const receiptKey = documentKey(scope, 'receipt', id);
+  const receipt: LocalDocument = {
+    ...original,
+    key: receiptKey,
+    kind: 'receipt',
+    data: { ...original.data, status: 'unverified' },
+  };
+  await store.transaction(['documents'], (tx) => {
+    tx.objectStore('documents').put(receipt);
+  });
+  api.fetch.mockRejectedValue(new ApiError('Route not found', 404));
+
+  await expect(documentFetch(`/receipts/${id}`, { ...context, method: 'DELETE' }))
+    .rejects.toMatchObject({ status: 404 });
+
+  expect(await store.get('documents', receiptKey)).toEqual(receipt);
+  expect(await store.writes(scope.key)).toEqual([]);
+});
+
 it('keeps initialized legacy pricing usable without an extra download or pricing request', async () => {
   const recipe = { ...buildRecipe(), id };
   await store.transaction(['documents', 'settings'], (tx) => {

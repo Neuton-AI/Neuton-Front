@@ -86,7 +86,7 @@ describe('apiFetch', () => {
     const { apiFetch } = await loadApi();
     mockFetch(new Response(null, { status: 204 }));
 
-    await expect(apiFetch('/receipts/r1', { method: 'DELETE' })).resolves.toBeUndefined();
+    await expect(apiFetch('/auth/sessions/session-1', { method: 'DELETE' })).resolves.toBeUndefined();
   });
 
   it('returns the parsed payload on success', async () => {

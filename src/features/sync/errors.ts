@@ -122,7 +122,6 @@ const policy: Record<
 };
 const approvedCodes: Record<string, string> = {
   SYNC_REQUIRED: 'Sync required',
-  VERIFIED_RECEIPT: 'Deletion unavailable',
   INVALID_ADDRESS: 'Invalid address',
   ADDRESS_OUT_OF_RANGE: 'Address unsupported',
   RECEIPT_ALREADY_VERIFIED: 'Already verified',
