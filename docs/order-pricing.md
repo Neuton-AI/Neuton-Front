@@ -14,7 +14,7 @@ zero-price, and out-of-stock recipes. An explicit `null` projection (such as
 `INVALID_RECIPE_YIELD` or `ORDER_PRICING_UNAVAILABLE`) is never replaced with a
 zero price and blocks selection or saving until a valid projection arrives.
 
-The cursor sync engine (`neuton-documents-v2`) downloads updated recipe snapshots
+The cursor sync engine downloads updated recipe snapshots
 whenever server dependency triggers advance a recipe's revision. Equal versions
 need no extra download, and no picker pricing request or screen-specific polling is
 used.

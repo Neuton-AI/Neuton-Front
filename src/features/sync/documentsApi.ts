@@ -57,9 +57,7 @@ export async function documentFetch<T>(
   if (operation && (method === 'PATCH' || method === 'POST'))
     return mutate<T>(path, kind, id, operation, scope, { ...context, method, signal });
   const local = await store.documents(scope.key);
-  const needsInitialSync = !local.length ||
-    (kind === 'recipe' && !local.some((row) => row.kind === 'recipe' && !row.localOnly));
-  if (needsInitialSync && !(await store.get('settings', scope.key))) {
+  if (!local.length && !(await store.get('settings', scope.key))) {
     try {
       await syncDocuments(scope, { ...context, signal });
     } catch {

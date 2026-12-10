@@ -1,7 +1,7 @@
 import { currentOrderCacheAccess, orderCacheAccess, projectOrderCache, type OrderCacheAccess } from '@/features/orders/cacheProjection';
 import type { Kind, LocalDocument, PendingPull, PendingScan, PendingWrite, RejectedSyncWork } from './types';
 
-const DATABASE = 'neuton-documents-v2';
+const DATABASE = 'neuton-documents-v3';
 const STORES = [
   'documents',
   'writes',
@@ -13,7 +13,6 @@ const STORES = [
   'rejected',
 ] as const;
 type StoreName = (typeof STORES)[number];
-const DATABASE_VERSION = 2;
 let opening: Promise<IDBDatabase> | undefined;
 const events = new EventTarget();
 const channel =
@@ -32,37 +31,10 @@ export function changed() {
   channel?.postMessage('change');
 }
 
-function discardLegacyRecipeCache(tx: IDBTransaction) {
-  const documents = tx.objectStore('documents').openCursor();
-  documents.onsuccess = () => {
-    const cursor = documents.result;
-    if (!cursor) return;
-    const row: LocalDocument = cursor.value;
-    if (row.kind === 'recipe' && !row.localOnly) cursor.delete();
-    cursor.continue();
-  };
-
-  const writes = tx.objectStore('writes').openCursor();
-  writes.onsuccess = () => {
-    const cursor = writes.result;
-    if (!cursor) return;
-    const row: PendingWrite = cursor.value;
-    if (row.path.startsWith('/recipes/')) cursor.delete();
-    cursor.continue();
-  };
-
-  // The next sync must fetch recipes that predate the previous checkpoint.
-  tx.objectStore('settings').clear();
-}
-
 export function database() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, DATABASE_VERSION);
-    request.onupgradeneeded = (event) => {
-      if (event.oldVersion === 1) {
-        discardLegacyRecipeCache(request.transaction!);
-        return;
-      }
+    const request = indexedDB.open(DATABASE, 1);
+    request.onupgradeneeded = () => {
       for (const name of STORES) {
         const store = request.result.createObjectStore(name, {
           keyPath: 'key',

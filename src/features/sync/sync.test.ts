@@ -1488,10 +1488,10 @@ describe('upload document continuity', () => {
     ).toMatchObject({ deleted: false, data: { name: 'scan.jpg' } });
   });
 
-  it('initializes the v2 cache schema, coordinates changes across two tabs, and closes on version upgrades', async () => {
+  it('initializes the cache schema, coordinates changes across two tabs, and closes on version upgrades', async () => {
     const db = await store.database();
-    expect(db.name).toBe('neuton-documents-v2');
-    expect(db.version).toBe(2);
+    expect(db.name).toBe('neuton-documents-v3');
+    expect(db.version).toBe(1);
     const expectedStores = ['blobs', 'documents', 'pulls', 'rejected', 'scans', 'settings', 'syncErrors', 'writes'];
     expect([...db.objectStoreNames].sort()).toEqual(expectedStores);
     const tx = db.transaction(expectedStores, 'readonly');
@@ -1499,7 +1499,7 @@ describe('upload document continuity', () => {
       expect([...tx.objectStore(storeName).indexNames]).toContain('scope');
     }
 
-    const secondTab = new BroadcastChannel('neuton-documents-v2');
+    const secondTab = new BroadcastChannel(db.name);
     try {
       const receivedInSecondTab = new Promise<unknown>((resolve) => {
         secondTab.addEventListener('message', (event) => resolve(event.data), { once: true });
@@ -1521,32 +1521,10 @@ describe('upload document continuity', () => {
       secondTab.close();
     }
 
-    const upgraded = await store.result(indexedDB.open('neuton-documents-v2', 3));
-    expect(upgraded.version).toBe(3);
+    const upgraded = await store.result(indexedDB.open(db.name, 2));
+    expect(upgraded.version).toBe(2);
     upgraded.close();
-    await store.result(indexedDB.deleteDatabase('neuton-documents-v2'));
-    const legacyRequest = indexedDB.open('neuton-documents-v2', 1);
-    legacyRequest.onupgradeneeded = () => {
-      for (const name of expectedStores) {
-        legacyRequest.result.createObjectStore(name, { keyPath: 'key' }).createIndex('scope', 'scope');
-      }
-      const tx = legacyRequest.transaction!;
-      const docs = tx.objectStore('documents');
-      docs.put({ key: 'recipe', kind: 'recipe', data: { costing: { ingredients: [{ rawName: 'flour', name: 'Flour' }] } } });
-      docs.put({ key: 'scan', kind: 'recipe', localOnly: true });
-      docs.put({ key: 'receipt', kind: 'receipt' });
-      tx.objectStore('writes').put({ key: 'recipe-edit', path: '/recipes/recipe' });
-      tx.objectStore('writes').put({ key: 'receipt-edit', path: '/receipts/receipt' });
-      tx.objectStore('settings').put({ key: 'checkpoint', checkpoint: { cursor: '123' } });
-    };
-    (await store.result(legacyRequest)).close();
-
-    expect((await store.database()).version).toBe(2);
-    expect(await store.get('documents', 'recipe')).toBeUndefined();
-    expect(await store.get('documents', 'scan')).toMatchObject({ localOnly: true });
-    expect(await store.get('documents', 'receipt')).toMatchObject({ kind: 'receipt' });
-    expect(await store.get('writes', 'recipe-edit')).toBeUndefined();
-    expect(await store.get('writes', 'receipt-edit')).toBeDefined();
-    expect(await store.get('settings', 'checkpoint')).toBeUndefined();
+    await store.result(indexedDB.deleteDatabase(db.name));
+    expect((await store.database()).version).toBe(1);
   });
 });

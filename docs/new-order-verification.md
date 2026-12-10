@@ -2,7 +2,7 @@
 
 This report covers [T15](https://github.com/Neuton-AI/Neuton-Front/issues/237) for the [New Order initiative](https://github.com/Neuton-AI/Neuton-Back/issues/268). The frontend verification branch builds on [frontend #247](https://github.com/Neuton-AI/Neuton-Front/pull/247) at `4983b2d`. The backend uses [backend #284](https://github.com/Neuton-AI/Neuton-Back/pull/284) and the reviewed delivery-date fix in [backend #285](https://github.com/Neuton-AI/Neuton-Back/pull/285) at `9976859`.
 
-> **Verification record from November 22, 2026.** The matrix and command log preserve T15 results from before the pre-alpha cleanup. The current order create request requires `deliveryDate`. PostgreSQL stores `profit_snapshot` for each order and `cost_complete` for each line. Synced recipes carry explicit `orderPricing` in `neuton-documents-v2`, and new databases start from `drizzle/0000_baseline.sql`. The compatibility endpoints and historical date and pricing fallbacks described below were retired. [Pre-alpha cleanup #302](https://github.com/Neuton-AI/Neuton-Back/issues/302)
+> **Verification record from November 22, 2026.** The matrix and command log preserve T15 results from before the pre-alpha cleanup. The current order create request requires `deliveryDate`. PostgreSQL stores `profit_snapshot` for each order and `cost_complete` for each line. Synced recipes carry explicit `orderPricing` in the browser cache, and new databases start from `drizzle/0000_baseline.sql`. The compatibility endpoints and historical date and pricing fallbacks described below were retired. [Pre-alpha cleanup #302](https://github.com/Neuton-AI/Neuton-Back/issues/302)
 
 | Scenario | Result | Evidence |
 | --- | --- | --- |
