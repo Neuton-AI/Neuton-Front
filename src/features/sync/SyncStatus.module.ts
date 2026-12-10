@@ -10,7 +10,7 @@ import { errorsFor, type SyncError } from './errors';
 import * as store from './store';
 import { scopeFor } from './types';
 import { connectLiveSync, createSyncScheduler } from './liveSync';
-import { refreshDeniedShopAccess, requestScopeSignal } from '@/lib/api';
+import { ApiError, refreshDeniedShopAccess, requestScopeSignal } from '@/lib/api';
 
 const label = (value: string) =>
   value === 'metadata-check'
@@ -122,17 +122,26 @@ export function useSyncStatus() {
     };
     const scheduler = createSyncScheduler(async () => {
       if (!active) return;
+      const startedAt = Date.now();
       setOnline(navigator.onLine);
-      await syncDocuments(scope, { userId, shopId: activeShopId, signal }, { sessionId, queueIfRunning: true });
-      if (active) await refresh();
-      if (
-        active &&
-        navigator.onLine &&
-        (await errorsFor(scope.key)).some(
-          (row) => row.state === 'unresolved' && row.retryable,
-        )
-      )
-        throw new Error('Synchronization is waiting for its retry backoff');
+      try {
+        await syncDocuments(scope, { userId, shopId: activeShopId, signal }, { sessionId, queueIfRunning: true });
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) throw error;
+        // Transfer failures are recorded with their retry deadline by the engine.
+      }
+      if (!active) return;
+      await refresh();
+      if (!navigator.onLine || signal?.aborted) return;
+      let retryAt: number | undefined;
+      for (const row of await errorsFor(scope.key)) {
+        // Include deadlines that elapsed during this run, and ignore old errors
+        // that no longer have work to retry.
+        if (row.state === 'unresolved' && row.retryable && row.nextRetryAt !== null && row.nextRetryAt > startedAt) {
+          retryAt = Math.min(retryAt ?? Infinity, row.nextRetryAt);
+        }
+      }
+      return retryAt;
     });
     const sync = () => scheduler.request();
     const disconnect = connectLiveSync({

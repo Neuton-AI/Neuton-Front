@@ -142,6 +142,38 @@ describe('live sync', () => {
     await vi.advanceTimersByTimeAsync(60000);
     expect(run).toHaveBeenCalledTimes(2);
   });
+  it('schedules automatic reconciliation at the pending transfer deadline and coalesces hints during backoff', async () => {
+    vi.useFakeTimers();
+    const retryAt = Date.now() + 90_000;
+    const run = vi.fn().mockResolvedValueOnce(retryAt).mockResolvedValueOnce(retryAt)
+      .mockResolvedValue(undefined);
+    const scheduler = createSyncScheduler(run);
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(100);
+    scheduler.request();
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(2_899);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(86_999);
+    expect(run).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(3);
+    scheduler.stop();
+  });
+  it('waits for a retry deadline beyond the maximum timer delay', async () => {
+    vi.useFakeTimers();
+    const delay = 2 ** 31 + 1000;
+    const run = vi.fn().mockResolvedValueOnce(Date.now() + delay).mockResolvedValue(undefined);
+    const scheduler = createSyncScheduler(run);
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(delay - 1);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.stop();
+  });
   it('retains an event arriving during synchronization and coalesces its burst', async () => {
     let release!: () => void;
     const run = vi
