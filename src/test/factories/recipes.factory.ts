@@ -34,8 +34,8 @@ function makeRecipe(status: RecipeStatus): Recipe {
       inStock: true,
       ingredients: [
         {
-          name: 'Tomatoes',
-          rawName: 'Tomatoes',
+          retrievedName: 'Tomatoes',
+          extractedName: 'Tomatoes',
           rawMaterialName: 'Tomato',
           inventoryItemId: 'inventory-1',
           generalPriceId: null,

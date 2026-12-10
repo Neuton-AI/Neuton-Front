@@ -431,7 +431,7 @@ describe('classified queue recovery', () => {
     'refreshes calculated recipe costs after an acknowledged edit (already pushed: %s)',
     async (alreadyPushed) => {
       await documentFetch(`/recipes/${id}`, { ...context, method: 'PATCH', body: {
-      ingredients: [{ rawName: 'Manual butter', rawMaterialName: 'Butter', quantity: 150, rawSrcUnit: 'g', inventoryItemId: null, generalPriceId: 'manual-price' }],
+      ingredients: [{ extractedName: 'Manual butter', rawMaterialName: 'Butter', quantity: 150, rawSrcUnit: 'g', inventoryItemId: null, generalPriceId: 'manual-price' }],
     } });
       const [write] = await store.writes(scope.key);
       let pushed = alreadyPushed;
@@ -741,7 +741,7 @@ describe('local-first persistence and synchronization', () => {
           ...original.data,
           costing: {
             ingredients: [
-              { name: 'Flour', rawName: 'Flour', quantity: 1, rawSrcUnit: 'g' },
+              { retrievedName: 'Flour', extractedName: 'Flour', quantity: 1, rawSrcUnit: 'g' },
             ],
             unitCost: 2,
             retailPrice: 3,
@@ -755,7 +755,7 @@ describe('local-first persistence and synchronization', () => {
       body: {
         ingredients: [
           {
-            rawName: 'Flour',
+            extractedName: 'Flour',
             rawMaterialName: 'Flour',
             quantity: 2,
             rawSrcUnit: 'g',
@@ -1491,7 +1491,7 @@ describe('upload document continuity', () => {
   it('initializes the v2 cache schema, coordinates changes across two tabs, and closes on version upgrades', async () => {
     const db = await store.database();
     expect(db.name).toBe('neuton-documents-v2');
-    expect(db.version).toBe(1);
+    expect(db.version).toBe(2);
     const expectedStores = ['blobs', 'documents', 'pulls', 'rejected', 'scans', 'settings', 'syncErrors', 'writes'];
     expect([...db.objectStoreNames].sort()).toEqual(expectedStores);
     const tx = db.transaction(expectedStores, 'readonly');
@@ -1521,11 +1521,32 @@ describe('upload document continuity', () => {
       secondTab.close();
     }
 
-    const upgraded = await store.result(indexedDB.open('neuton-documents-v2', 2));
-    expect(upgraded.version).toBe(2);
+    const upgraded = await store.result(indexedDB.open('neuton-documents-v2', 3));
+    expect(upgraded.version).toBe(3);
     upgraded.close();
     await store.result(indexedDB.deleteDatabase('neuton-documents-v2'));
-    const reopened = await store.database();
-    expect(reopened.version).toBe(1);
+    const legacyRequest = indexedDB.open('neuton-documents-v2', 1);
+    legacyRequest.onupgradeneeded = () => {
+      for (const name of expectedStores) {
+        legacyRequest.result.createObjectStore(name, { keyPath: 'key' }).createIndex('scope', 'scope');
+      }
+      const tx = legacyRequest.transaction!;
+      const docs = tx.objectStore('documents');
+      docs.put({ key: 'recipe', kind: 'recipe', data: { costing: { ingredients: [{ rawName: 'flour', name: 'Flour' }] } } });
+      docs.put({ key: 'scan', kind: 'recipe', localOnly: true });
+      docs.put({ key: 'receipt', kind: 'receipt' });
+      tx.objectStore('writes').put({ key: 'recipe-edit', path: '/recipes/recipe' });
+      tx.objectStore('writes').put({ key: 'receipt-edit', path: '/receipts/receipt' });
+      tx.objectStore('settings').put({ key: 'checkpoint', checkpoint: { cursor: '123' } });
+    };
+    (await store.result(legacyRequest)).close();
+
+    expect((await store.database()).version).toBe(2);
+    expect(await store.get('documents', 'recipe')).toBeUndefined();
+    expect(await store.get('documents', 'scan')).toMatchObject({ localOnly: true });
+    expect(await store.get('documents', 'receipt')).toMatchObject({ kind: 'receipt' });
+    expect(await store.get('writes', 'recipe-edit')).toBeUndefined();
+    expect(await store.get('writes', 'receipt-edit')).toBeDefined();
+    expect(await store.get('settings', 'checkpoint')).toBeUndefined();
   });
 });

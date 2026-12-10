@@ -18,7 +18,7 @@ export function optimisticRecipe(
         const old = previous[index];
         return (
           !old ||
-          item.rawName !== old.rawName ||
+          item.extractedName !== old.extractedName ||
           item.rawMaterialName !== old.rawMaterialName ||
           item.quantity !== Number(old.quantity) ||
           item.rawSrcUnit !== old.rawSrcUnit ||
@@ -38,7 +38,7 @@ export function optimisticRecipe(
 
   const ingredients = update.ingredients?.map((item) => ({
     ...item,
-    name: item.rawName,
+    retrievedName: item.extractedName,
     averageUnitCost: null,
     lineCost: null,
     currentQuantity: 0,

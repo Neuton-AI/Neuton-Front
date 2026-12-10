@@ -32,11 +32,11 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
         <Input
           id={`ingredient-${ingredient.key}`}
           aria-label={`Ingredient ${index + 1} name`}
-          value={ingredient.rawName}
+          value={ingredient.extractedName}
           maxLength={160}
           className={`border-0 ${linked ? "" : "pr-12"}`}
           onChange={(event) =>
-            onChange(ingredient.key, "rawName", event.target.value)
+            onChange(ingredient.key, "extractedName", event.target.value)
           }
         />
         {!linked ? (

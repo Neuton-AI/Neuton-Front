@@ -29,7 +29,7 @@ describe('recipes API contracts', () => {
     const body = {
       name: 'Edited soup', imageUrl: null, prepTimeMinutes: 30,
       yieldQuantity: 4, yieldUnit: 'portions', allergens: ['Dairy'], steps: [],
-      ingredients: [{ rawName: 'Original tomatoes', rawMaterialName: 'Tomato', quantity: 2, rawSrcUnit: 'kg', inventoryItemId: null, generalPriceId: 'price-1' }],
+      ingredients: [{ extractedName: 'Original tomatoes', rawMaterialName: 'Tomato', quantity: 2, rawSrcUnit: 'kg', inventoryItemId: null, generalPriceId: 'price-1' }],
     };
     const { result } = renderHookWithProviders(
       () => useUpdateRecipe('userId-1', 'shop-1'),

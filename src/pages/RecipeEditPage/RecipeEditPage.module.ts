@@ -24,7 +24,7 @@ import { mergeDraft } from "@/features/sync/merge";
 
 type IngredientDraft = {
   key: string;
-  rawName: string;
+  extractedName: string;
   rawMaterialName: string;
   quantity: string;
   rawSrcUnit: string;
@@ -54,7 +54,7 @@ function recipeDraft(recipe: Recipe): Draft {
     steps: recipe.steps.map((step) => step.instruction),
     ingredients: recipe.costing.ingredients.map((ingredient, index) => ({
       key: ingredient.id ?? `original-${index}`,
-      rawName: ingredient.rawName,
+      extractedName: ingredient.extractedName,
       rawMaterialName: ingredient.rawMaterialName,
       quantity: String(ingredient.quantity),
       rawSrcUnit: ingredient.rawSrcUnit,
@@ -175,7 +175,7 @@ export function useRecipeEditPage() {
 
   function changeIngredient(
     key: string,
-    field: "rawName" | "quantity" | "rawSrcUnit",
+    field: "extractedName" | "quantity" | "rawSrcUnit",
     value: string,
   ) {
     setDraft((current) =>
@@ -184,10 +184,10 @@ export function useRecipeEditPage() {
             ...current,
             ingredients: current.ingredients.map((row) => {
               if (row.key !== key) return row;
-              return field === "rawName"
+              return field === "extractedName"
                 ? {
                     ...row,
-                    rawName: value,
+                    extractedName: value,
                     rawMaterialName: value,
                     inventoryItemId: null,
                     generalPriceId: null,
@@ -209,7 +209,7 @@ export function useRecipeEditPage() {
               ...current.ingredients,
               {
                 key: `new-${nextKey.current++}`,
-                rawName: "",
+                extractedName: "",
                 rawMaterialName: "",
                 quantity: "1",
                 rawSrcUnit: "g",
@@ -297,7 +297,7 @@ export function useRecipeEditPage() {
                 ingredient.key === row.key
                   ? {
                       key: ingredient.key,
-                      rawName: price.rawName,
+                      extractedName: price.rawName,
                       rawMaterialName: price.rawMaterialName,
                       quantity: ingredient.quantity,
                       rawSrcUnit: ingredient.rawSrcUnit,
@@ -349,7 +349,7 @@ export function useRecipeEditPage() {
                 ingredient.key === row.key
                   ? {
                       ...ingredient,
-                      rawName: product.name,
+                      extractedName: product.name,
                       rawMaterialName: product.rawMaterialName,
                       quantity: String(usage.baseUnitAmount),
                       rawSrcUnit: usage.baseUnit,
@@ -384,7 +384,7 @@ export function useRecipeEditPage() {
       draft.ingredients.length === 0 ||
       draft.ingredients.some(
         (row) =>
-          !row.rawName.trim() ||
+          !row.extractedName.trim() ||
           !row.rawMaterialName.trim() ||
           !row.rawSrcUnit.trim() ||
           !Number.isFinite(Number(row.quantity)) ||

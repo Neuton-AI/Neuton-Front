@@ -155,7 +155,7 @@ function renderEditor(allergens: string[] | null = null) {
   recipe.costing.ingredients[0] = {
     ...recipe.costing.ingredients[0]!,
     id: "ingredient-1",
-    rawName: "Original tomatoes",
+    extractedName: "Original tomatoes",
     rawMaterialName: "Tomato",
     quantity: 2,
     rawSrcUnit: "kg",
@@ -486,7 +486,7 @@ it("replaces an unresolved ingredient with the scanned product, preserving recip
   expect(savedBody).toMatchObject({
     ingredients: [
       {
-        rawName: "Supermarket tomato pack",
+        extractedName: "Supermarket tomato pack",
         rawMaterialName: "supermarket tomato pack",
         quantity: 2,
         rawSrcUnit: "kg",

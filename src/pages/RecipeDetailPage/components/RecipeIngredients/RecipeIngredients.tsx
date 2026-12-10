@@ -26,7 +26,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
     <ul className="flex flex-col gap-1.5">
       {ingredients.map((ingredient, index) => (
         <li
-          key={`${index}-${ingredient.rawName}`}
+          key={`${index}-${ingredient.extractedName}`}
           className={`flex flex-col border-b border-hairline-soft ${ingredient.linked ? (showLinkStatus ? "py-1.5" : "min-h-7.75 py-1") : "gap-1.5 pb-2.5 pt-2"}`}
         >
           <div className="flex items-center gap-2.5 text-14 leading-155">
@@ -44,7 +44,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
               }
             />
             <span className="min-w-0 flex-1 break-words text-ink">
-              {ingredient.name}
+              {ingredient.retrievedName}
             </span>
             <span className="shrink-0 text-ink-muted">
               {formatQuantity(ingredient.quantity, ingredient.rawSrcUnit)}
@@ -56,7 +56,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
               {canManage ? (
                 <button
                   type="button"
-                  aria-label={`Link ${ingredient.name}`}
+                  aria-label={`Link ${ingredient.retrievedName}`}
                   onClick={() => onLink(index)}
                   className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-input border border-brand-primary-active pl-2.5 pr-3 font-semibold"
                 >

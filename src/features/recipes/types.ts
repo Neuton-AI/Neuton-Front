@@ -20,7 +20,7 @@ export type RecipeOrderPricingResult = {
 
 export type RecipeIngredient = {
   id?: string;
-  name: string;
+  retrievedName: string;
   quantity: number;
   rawSrcUnit: string;
   rawMaterialName: string;
@@ -31,7 +31,7 @@ export type RecipeIngredient = {
   currentQuantity: number;
   inventoryItemId: string | null;
   generalPriceId: string | null;
-  rawName: string;
+  extractedName: string;
   linked: boolean;
 };
 
@@ -44,7 +44,7 @@ export type RecipeUpdate = {
   allergens: string[];
   steps: { stepNumber: number; instruction: string }[];
   ingredients: {
-    rawName: string;
+    extractedName: string;
     rawMaterialName: string;
     quantity: number;
     rawSrcUnit: string;

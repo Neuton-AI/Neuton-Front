@@ -13,6 +13,7 @@ const STORES = [
   'rejected',
 ] as const;
 type StoreName = (typeof STORES)[number];
+const DATABASE_VERSION = 2;
 let opening: Promise<IDBDatabase> | undefined;
 const events = new EventTarget();
 const channel =
@@ -30,10 +31,38 @@ export function changed() {
   events.dispatchEvent(new Event('change'));
   channel?.postMessage('change');
 }
+
+function discardLegacyRecipeCache(tx: IDBTransaction) {
+  const documents = tx.objectStore('documents').openCursor();
+  documents.onsuccess = () => {
+    const cursor = documents.result;
+    if (!cursor) return;
+    const row: LocalDocument = cursor.value;
+    if (row.kind === 'recipe' && !row.localOnly) cursor.delete();
+    cursor.continue();
+  };
+
+  const writes = tx.objectStore('writes').openCursor();
+  writes.onsuccess = () => {
+    const cursor = writes.result;
+    if (!cursor) return;
+    const row: PendingWrite = cursor.value;
+    if (row.path.startsWith('/recipes/')) cursor.delete();
+    cursor.continue();
+  };
+
+  // The next sync must fetch recipes that predate the previous checkpoint.
+  tx.objectStore('settings').clear();
+}
+
 export function database() {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () => {
+    const request = indexedDB.open(DATABASE, DATABASE_VERSION);
+    request.onupgradeneeded = (event) => {
+      if (event.oldVersion === 1) {
+        discardLegacyRecipeCache(request.transaction!);
+        return;
+      }
       for (const name of STORES) {
         const store = request.result.createObjectStore(name, {
           keyPath: 'key',

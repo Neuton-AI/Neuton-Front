@@ -371,13 +371,13 @@ describe.each(["verified", "unverified"] as const)(
         recipe.costing.ingredients = [
           {
             ...recipe.costing.ingredients[0]!,
-            name: "Flour",
+            retrievedName: "Flour",
             inventoryItemId: "inv-1",
             linked: true,
           },
           {
             ...recipe.costing.ingredients[0]!,
-            name: "Honey",
+            retrievedName: "Honey",
             inventoryItemId: hasUnlinked ? null : "inv-2",
             linked: !hasUnlinked,
           },

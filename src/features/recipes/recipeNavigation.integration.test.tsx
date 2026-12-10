@@ -80,7 +80,7 @@ function renderRecipeFlow(route = catalog) {
   recipe.costing.ingredients[0] = {
     ...recipe.costing.ingredients[0],
     id: "ingredient-1",
-    rawName: "Tomatoes",
+    extractedName: "Tomatoes",
     rawMaterialName: "Tomato",
     linked: false,
   };
