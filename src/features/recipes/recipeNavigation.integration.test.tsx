@@ -176,7 +176,7 @@ it("cancels and completes ingredient linking through the real pages without accu
   const save = renderRecipeFlow();
   await user.click(screen.getByRole("button", { name: "Open recipe" }));
   await user.click(
-    await screen.findByRole("button", { name: "Link Tomatoes" }),
+    await screen.findByRole("button", { name: "Link Tomato" }),
   );
   expect(screen.getByLabelText("Route").textContent).toBe(
     "/catalog/recipes/rp-1/edit?ingredient=0",

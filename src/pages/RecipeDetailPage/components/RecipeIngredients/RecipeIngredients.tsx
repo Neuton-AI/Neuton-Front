@@ -44,7 +44,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
               }
             />
             <span className="min-w-0 flex-1 break-words text-ink">
-              {ingredient.retrievedName}
+              {ingredient.rawMaterialName}
             </span>
             <span className="shrink-0 text-ink-muted">
               {formatQuantity(ingredient.quantity, ingredient.rawSrcUnit)}
@@ -56,7 +56,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
               {canManage ? (
                 <button
                   type="button"
-                  aria-label={`Link ${ingredient.retrievedName}`}
+                  aria-label={`Link ${ingredient.rawMaterialName}`}
                   onClick={() => onLink(index)}
                   className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-input border border-brand-primary-active pl-2.5 pr-3 font-semibold"
                 >

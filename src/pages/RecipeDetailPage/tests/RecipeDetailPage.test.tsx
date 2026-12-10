@@ -118,8 +118,9 @@ describe("RecipeDetailPage verification", () => {
     const user = userEvent.setup();
     mockApi();
     renderDetail();
+    expect(await screen.findByText("Tomato")).toBeVisible();
     await user.click(
-      await screen.findByRole("button", { name: "Link Tomatoes" }),
+      screen.getByRole("button", { name: "Link Tomato" }),
     );
     expect(
       await screen.findByText("Recipe editor destination"),
@@ -371,13 +372,13 @@ describe.each(["verified", "unverified"] as const)(
         recipe.costing.ingredients = [
           {
             ...recipe.costing.ingredients[0]!,
-            retrievedName: "Flour",
+            rawMaterialName: "Flour",
             inventoryItemId: "inv-1",
             linked: true,
           },
           {
             ...recipe.costing.ingredients[0]!,
-            retrievedName: "Honey",
+            rawMaterialName: "Honey",
             inventoryItemId: hasUnlinked ? null : "inv-2",
             linked: !hasUnlinked,
           },
