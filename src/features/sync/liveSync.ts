@@ -1,39 +1,66 @@
 import { ApiError } from '@/lib/api';
 
 /** One active run plus a trailing run for hints received while it is busy. */
-export function createSyncScheduler(run: () => Promise<void>) {
+export function createSyncScheduler(run: () => Promise<number | void>) {
   let dirty = false,
     running = false,
     stopped = false;
-  let retry: ReturnType<typeof setTimeout> | undefined;
+  const retryInterval = 3000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let scheduledAt = Infinity;
+  let nextHintAt = 0;
+  const schedule = (at: number) => {
+    if (stopped || at >= scheduledAt) return;
+    clearTimeout(timer);
+    scheduledAt = at;
+    const delay = Math.min(2_147_483_647, Math.max(0, at - Date.now()));
+    timer = setTimeout(() => {
+      scheduledAt = Infinity;
+      timer = undefined;
+      if (Date.now() < at) {
+        schedule(at);
+        return;
+      }
+      dirty = true;
+      void drain();
+    }, delay);
+  };
+  const defer = (retryAt: number) => {
+    // New changes can still be reconciled during backoff. Coalesce hints to
+    // keep a burst from repeatedly checking metadata for the same failed pull.
+    nextHintAt = Date.now() + retryInterval;
+    schedule(dirty ? Math.min(nextHintAt, retryAt) : retryAt);
+  };
   const drain = async () => {
     running = true;
     try {
       while (dirty && !stopped) {
         dirty = false;
-        await run();
+        const retryAt = await run();
+        if (retryAt !== undefined) {
+          defer(retryAt);
+          return;
+        }
       }
     } catch (error) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return;
-      if (!stopped)
-        retry = setTimeout(() => {
-          dirty = true;
-          if (!running) void drain();
-        }, 3000);
+      defer(Date.now() + retryInterval);
     } finally {
       running = false;
     }
   };
   return {
     request() {
-      clearTimeout(retry);
+      if (stopped) return;
       dirty = true;
-      if (!running && !stopped) void drain();
+      if (running) return;
+      if (timer !== undefined) schedule(nextHintAt);
+      else void drain();
     },
     stop() {
       stopped = true;
       dirty = false;
-      clearTimeout(retry);
+      clearTimeout(timer);
     },
   };
 }

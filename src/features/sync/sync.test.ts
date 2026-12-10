@@ -1012,23 +1012,43 @@ describe('local-first persistence and synchronization', () => {
     );
   });
 
-  it('persists pending downloads when a full-document request fails', async () => {
+  it('retries a worker-completed recipe from the pull queue when the download backoff expires', async () => {
     online();
-    api.fetch.mockImplementation(async (path: string) => {
-      if (path === '/sync/changes')
+    const recipePath = `/recipes/${id}`;
+    let failed = false;
+    api.fetch.mockImplementation(async (path: string, options: RequestOptions) => {
+      if (path === '/sync/changes') {
         return changePage([{ kind: 'recipe', id, updatedAt: 200 }]);
-      throw new ApiError('Connection dropped during pull', 0);
+      }
+      expect(path).toBe(recipePath);
+      expect(options.syncSnapshot).toBe(true);
+      if (!failed) {
+        failed = true;
+        throw new ApiError('Recipe snapshot failed', 500, 'INTERNAL_ERROR', 90_000);
+      }
+      return { recipe: { ...originalData, name: 'Extracted recipe', status: 'unverified' }, syncVersion: 200 };
     });
-    await expect(syncDocuments(scope, context)).rejects.toThrow(
-      'Connection dropped during pull',
-    );
-    expect(await store.rows('pulls', scope.key)).toHaveLength(1);
-    expect((await store.get<LocalDocument>('documents', key))?.data.name).toBe(
-      'Original',
-    );
-    expect((await store.get<LocalDocument>('documents', key))?.syncStatus).toBe(
-      'pending-pull',
-    );
+    await expect(syncDocuments(scope, context)).rejects.toThrow('Recipe snapshot failed');
+    expect(await store.rows('pulls', scope.key)).toMatchObject([{ key, updatedAt: 200 }]);
+    expect(await store.get('documents', key)).toMatchObject({ data: originalData, syncStatus: 'pending-pull' });
+    const [failure] = await errorsFor(scope.key);
+    expect(failure?.nextRetryAt).toBeGreaterThan(Date.now());
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(failure.nextRetryAt! - 1);
+    try {
+      await syncDocuments(scope, context);
+      expect(api.fetch.mock.calls.filter(([path]) => path === recipePath)).toHaveLength(1);
+      clock.mockReturnValue(failure.nextRetryAt!);
+      await syncDocuments(scope, context);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(api.fetch.mock.calls.filter(([path]) => path === recipePath)).toHaveLength(2);
+    expect(await store.rows('pulls', scope.key)).toEqual([]);
+    expect(await store.get('settings', scope.key)).toMatchObject({ checkpoint: { cursor: '42', accessKey } });
+    expect(await store.get('documents', key)).toMatchObject({
+      data: { name: 'Extracted recipe', status: 'unverified' }, serverVersion: 200, syncStatus: 'synced',
+    });
+    expect((await errorsFor(scope.key)).filter((row) => row.state === 'unresolved')).toEqual([]);
   });
 
   it('drops one shop partition and leaves the other shop in place', async () => {
