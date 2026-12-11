@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /capture
+Disallow: /catalog
+Disallow: /checkout
+Disallow: /dashboard
+Disallow: /error
+Disallow: /orders
+Disallow: /profile
+
+Sitemap: https://neuton.food/sitemap.xml

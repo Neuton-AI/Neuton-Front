@@ -1,12 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, renderHook } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RUNTIME_PALETTE } from '@/design/palette';
-import { useAppChrome } from './useAppChrome';
+import { CANONICAL_ORIGIN, canonicalUrl, useAppChrome } from './useAppChrome';
 
 afterEach(() => {
   document.querySelector('meta[name="theme-color"]')?.remove();
+  document.querySelector('link[rel="canonical"]')?.remove();
 });
 
 describe('app chrome', () => {
@@ -56,5 +59,41 @@ describe('app chrome', () => {
     unmount();
     expect(document.documentElement.style.getPropertyValue('--app-background')).toBe('');
     expect(document.documentElement.style.colorScheme).toBe('');
+  });
+
+  it('points index.html and route canonical links to https://neuton.food', () => {
+    expect(CANONICAL_ORIGIN).toBe('https://neuton.food');
+    expect(canonicalUrl('/')).toBe('https://neuton.food/');
+    expect(canonicalUrl('/landing')).toBe('https://neuton.food/');
+    expect(canonicalUrl('/signin/')).toBe('https://neuton.food/signin');
+    expect(canonicalUrl('/signup')).toBe('https://neuton.food/signup');
+
+    const indexHtml = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const html = new DOMParser().parseFromString(indexHtml, 'text/html');
+    const staticCanonical = html.querySelector('link[rel="canonical"]');
+    expect(staticCanonical?.getAttribute('href')).toBe('https://neuton.food/');
+
+    const canonical = document.createElement('link');
+    canonical.rel = 'canonical';
+    canonical.href = 'https://neuton.food/';
+    document.head.append(canonical);
+
+    const { result, unmount } = renderHook(() => {
+      useAppChrome();
+      return useNavigate();
+    }, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <MemoryRouter initialEntries={['/signin']}>{children}</MemoryRouter>
+      ),
+    });
+
+    expect(canonical.getAttribute('href')).toBe('https://neuton.food/signin');
+    act(() => result.current('/signup'));
+    expect(canonical.getAttribute('href')).toBe('https://neuton.food/signup');
+    act(() => result.current('/landing'));
+    expect(canonical.getAttribute('href')).toBe('https://neuton.food/');
+
+    unmount();
+    expect(canonical.getAttribute('href')).toBe('https://neuton.food/');
   });
 });

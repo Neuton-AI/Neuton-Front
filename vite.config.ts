@@ -95,7 +95,12 @@ export default defineConfig({
         // Country flags load as needed by the shop picker.
         globIgnores: ['**/node_modules/**/*', 'flags/*.svg'],
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/auth(?:\/|$)/],
+        navigateFallbackDenylist: [
+          /^\/api(?:\/|$)/,
+          /^\/auth(?:\/|$)/,
+          /^\/robots\.txt$/,
+          /^\/sitemap\.xml$/,
+        ],
         // Activate updates only after existing tabs close, keeping their chunks intact.
         skipWaiting: false,
         clientsClaim: false,
