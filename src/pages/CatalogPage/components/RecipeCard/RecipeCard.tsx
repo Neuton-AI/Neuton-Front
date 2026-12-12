@@ -19,15 +19,16 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
 }) => {
   const { incomplete } = recipe;
   const status = recipe.localUpload ? "uploading" : recipe.status;
-  const hasUnitCost =
-    !incomplete &&
-    recipe.costing.unitCost != null &&
-    Number.isFinite(recipe.costing.unitCost);
-  let costLabel = "No price yet";
-  if (incomplete) {
-    costLabel = "incomplete";
-  } else if (hasUnitCost) {
-    costLabel = formatMoney(recipe.costing.unitCost, currency);
+  let { unitCost } = recipe.costing;
+  const partialUnitCost = recipe.orderPricing?.unitCost;
+  if (incomplete && unitCost == null && partialUnitCost?.trim()) {
+    unitCost = Number(partialUnitCost);
+  }
+
+  let costLabel = incomplete ? "incomplete" : "No price yet";
+  if (unitCost != null && Number.isFinite(unitCost)) {
+    const suffix = incomplete ? " (Partial)" : "";
+    costLabel = `${formatMoney(unitCost, currency)}${suffix}`;
   }
   return (
     <article className="catalog-card">
