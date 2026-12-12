@@ -17,7 +17,7 @@ interface IRecipeIngredientsSection {
   total: number;
   linked: number;
   canEdit: boolean;
-  onLink: RecipeDetailPageModel["edit"];
+  onLink: RecipeDetailPageModel["linkIngredient"];
 }
 
 export const RecipeIngredientsSection: React.FC<IRecipeIngredientsSection> = ({

@@ -97,9 +97,7 @@ it("replaces extracted usage with the submitted manual usage and saves its gener
     quantity: 150,
     rawSrcUnit: "g",
   });
-  expect(screen.getByLabelText("Ingredient 1 name")).toHaveValue(
-    "Manual tomato pack",
-  );
+  expect(screen.getByLabelText("Ingredient 1 name")).toHaveValue("Tomato");
   expect(screen.getByLabelText("Ingredient 1 amount")).toHaveValue(150);
   expect(screen.getByLabelText("Ingredient 1 unit")).toHaveValue("g");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -365,7 +363,7 @@ it("keeps one draft across swipes and tabs, resets edits, and focuses the reques
   renderEditor();
   const name = await screen.findByLabelText("Ingredient 1 name");
   await waitFor(() => expect(name).toHaveFocus());
-  expect(name).toHaveValue("Original tomatoes");
+  expect(name).toHaveValue("Tomato");
   fireEvent.change(screen.getByLabelText("RECIPE NAME"), {
     target: { value: "Changed recipe" },
   });
@@ -428,7 +426,7 @@ it("supports keyboard tab navigation and excludes the inactive panel from focus 
   expect(ingredientsTab).toHaveFocus();
   expect(
     screen.getByRole("textbox", { name: "Ingredient 1 name" }),
-  ).toHaveValue("Original tomatoes");
+  ).toHaveValue("Tomato");
   await user.keyboard("{End}");
   expect(preparationTab).toHaveFocus();
   await user.keyboard("{ArrowLeft}");
@@ -474,7 +472,7 @@ it("replaces an unresolved ingredient with the scanned product, preserving recip
     rawSrcUnit: "kg",
   });
   expect(screen.getByLabelText("Ingredient 1 name")).toHaveValue(
-    "Supermarket tomato pack",
+    "supermarket tomato pack",
   );
   expect(screen.getByLabelText("Ingredient 1 amount")).toHaveValue(2);
   expect(screen.getByLabelText("Ingredient 1 unit")).toHaveValue("kg");

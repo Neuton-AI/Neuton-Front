@@ -157,9 +157,11 @@ it("uses the recipe image and restores the placeholder when it fails", () => {
   expect(document.querySelector("img")).toBeNull();
 });
 
-it("does not infer verification from a complete cost or turn an incomplete cost into zero", () => {
+it("keeps an unavailable partial cost from being displayed as zero", () => {
+  const base = buildRecipe({ status: "unverified", orderPricing: null });
   const recipe = {
-    ...buildRecipe({ status: "unverified" }),
+    ...base,
+    costing: { ...base.costing, costComplete: false, unitCost: null, batchCost: null },
     total: 4,
     linked: 2,
     incomplete: true,

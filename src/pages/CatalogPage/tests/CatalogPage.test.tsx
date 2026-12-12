@@ -292,8 +292,8 @@ describe("CatalogPage recipes tab incomplete cost", () => {
         unresolvedCount: 2,
         ingredientsCost: 1.2,
         laborCost: 0.5,
-        batchCost: 1.7,
-        unitCost: 0.42,
+        batchCost: null,
+        unitCost: null,
         yieldQuantity: 4,
         retailPrice: 0,
         appliedMarginPercent: 0,
@@ -332,7 +332,7 @@ describe("CatalogPage recipes tab incomplete cost", () => {
     };
   }
 
-  it("shows only incomplete in the cost field instead of a fake zero price", async () => {
+  it("shows the known partial unit cost for a recipe with unlinked ingredients", async () => {
     api.apiFetch.mockImplementation(async (path: string) => {
       if (path.startsWith("/recipes")) {
         return { recipes: [makeRecipe(), { ...makeRecipe(), id: "archived", name: "Archived cake", isActive: false }] };
@@ -343,7 +343,7 @@ describe("CatalogPage recipes tab incomplete cost", () => {
 
     renderWithRouter(<CatalogPage />, { route: "/catalog" });
 
-    expect(await screen.findByText("incomplete")).toBeInTheDocument();
+    expect(await screen.findByText("$0.43 (Partial)")).toBeInTheDocument();
     expect(screen.queryByText("Archived cake")).toBeNull();
     expect(screen.queryByText("No price yet")).toBeNull();
     expect(screen.queryByText(/ingredients linked/)).toBeNull();

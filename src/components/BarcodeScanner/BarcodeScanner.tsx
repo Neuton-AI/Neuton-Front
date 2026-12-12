@@ -41,7 +41,10 @@ interface IBarcodeHeader extends BarcodeScannerProps {
   model: ReturnType<typeof useBarcodeScanner>;
 }
 
-const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model }) => {
+const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model, startInManualMode }) => {
+  const backToScanner = model.manual && !startInManualMode;
+  let closeLabel = model.manual ? "Close product form" : "Close barcode scanner";
+  if (backToScanner) closeLabel = "Back to barcode scanner";
   return (
     <header
       className={`relative mb-4 flex min-h-9 w-full items-center gap-3 ${model.manual ? "max-w-stage px-4" : "max-w-frame"}`}
@@ -49,11 +52,9 @@ const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model }) => {
       <button
         ref={model.closeRef}
         type="button"
-        aria-label={
-          model.manual ? "Back to barcode scanner" : "Close barcode scanner"
-        }
+        aria-label={closeLabel}
         disabled={busy}
-        onClick={() => (model.manual ? model.changeMode(false) : model.close())}
+        onClick={() => (backToScanner ? model.changeMode(false) : model.close())}
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${model.manual ? "bg-surface-card" : "bg-surface-dark-elevated"}`}
       >
         {model.manual ? (

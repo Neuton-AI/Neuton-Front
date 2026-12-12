@@ -6,7 +6,7 @@ import { buildRecipe } from "@/test/factories/recipes.factory";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -88,7 +88,7 @@ function renderRecipeFlow(route = catalog) {
     const body = await request.json();
     recipe = {
       ...recipe,
-      name: body.name,
+      name: body.name ?? recipe.name,
       costing: {
         ...recipe.costing,
         ingredients: body.ingredients.map((ingredient: object) => ({
@@ -179,25 +179,14 @@ it("cancels and completes ingredient linking through the real pages without accu
     await screen.findByRole("button", { name: "Link Tomato" }),
   );
   expect(screen.getByLabelText("Route").textContent).toBe(
-    "/catalog/recipes/rp-1/edit?ingredient=0",
+    "/catalog/recipes/rp-1/edit?linkIngredient=ingredient-1",
   );
-  const ingredient = await screen.findByLabelText("Ingredient 1 name");
-  await waitFor(() => expect(ingredient).toHaveFocus());
-  await user.click(
-    screen.getByRole("button", { name: "Scan barcode for ingredient 1" }),
-  );
-  await user.click(screen.getByRole("button", { name: "Cancel scan" }));
+  await user.click(await screen.findByRole("button", { name: "Cancel scan" }));
   expect(save).not.toHaveBeenCalled();
   await user.click(
-    screen.getByRole("button", { name: "Scan barcode for ingredient 1" }),
+    await screen.findByRole("button", { name: "Link Tomato" }),
   );
-  await user.click(screen.getByRole("button", { name: "Save manual product" }));
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("dialog", { name: "Barcode scanner" }),
-    ).toBeNull(),
-  );
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await user.click(await screen.findByRole("button", { name: "Save manual product" }));
   expect(
     await screen.findByLabelText("Linked to inventory"),
   ).toBeInTheDocument();

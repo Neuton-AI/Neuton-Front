@@ -43,6 +43,12 @@ type Draft = {
   ingredients: IngredientDraft[];
 };
 
+function ingredientUpdate(
+  { key: _key, linked: _linked, quantity, ...ingredient }: IngredientDraft,
+): RecipeUpdate["ingredients"][number] {
+  return { ...ingredient, quantity: Number(quantity) };
+}
+
 function recipeDraft(recipe: Recipe): Draft {
   return {
     name: recipe.name,
@@ -88,7 +94,7 @@ export function useRecipeEditPage() {
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [scanKey, setScanKey] = useState<string | null>(null);
+  const [editorScanKey, setEditorScanKey] = useState<string | null>(null);
   const [editingPhoto, setEditingPhoto] = useState(false);
   const [allergenResetKey, setAllergenResetKey] = useState(0);
   const initialized = useRef("");
@@ -98,6 +104,8 @@ export function useRecipeEditPage() {
   const scanRequest = useRef(0);
   const carouselRef = useRef<HTMLDivElement>(null);
   const focusIngredient = params.get("ingredient");
+  const linkIngredient = params.get("linkIngredient");
+  const scanKey = linkIngredient ?? editorScanKey;
   const focusedContext = useRef("");
   const busy = update.isPending || archiveMutation.isPending;
   const editorReady =
@@ -146,7 +154,7 @@ export function useRecipeEditPage() {
     setConflicts([]);
     setPage(0);
     setError(null);
-    setScanKey(null);
+    setEditorScanKey(null);
     scanRequest.current += 1;
   }, [recipe, activeShopId, id]);
 
@@ -254,8 +262,18 @@ export function useRecipeEditPage() {
 
   function closeScanner() {
     scanRequest.current += 1;
-    setScanKey(null);
+    setEditorScanKey(null);
     setScanError(null);
+  }
+
+  function dismissScanner() {
+    if (linkIngredient !== null) {
+      if (!barcode.isPending && !manual.isPending && !update.isPending) {
+        showDetails();
+      }
+      return;
+    }
+    closeScanner();
   }
 
   function openScanner(key: string) {
@@ -267,14 +285,44 @@ export function useRecipeEditPage() {
     }
     scanRequest.current += 1;
     setScanError(null);
-    setScanKey(key);
+    setEditorScanKey(key);
+  }
+
+  async function applyIngredientLink(linkedIngredient: IngredientDraft, request: number) {
+    if (linkIngredient !== null) {
+      const ingredients = baseDraft.current?.ingredients;
+      const target = ingredients?.find((ingredient) => ingredient.key === linkedIngredient.key);
+      if (!ingredients || !target || target.linked) {
+        throw new Error("This ingredient changed. Reopen it from the recipe to link a product.");
+      }
+      await update.mutateAsync({
+        id,
+        body: {
+          ingredients: ingredients.map((ingredient) =>
+            ingredientUpdate(ingredient.key === linkedIngredient.key ? linkedIngredient : ingredient),
+          ),
+        },
+      });
+      if (request === scanRequest.current) showDetails();
+      return;
+    }
+
+    setDraft((current) =>
+      current && {
+        ...current,
+        ingredients: current.ingredients.map((ingredient) =>
+          ingredient.key === linkedIngredient.key ? linkedIngredient : ingredient,
+        ),
+      },
+    );
+    closeScanner();
   }
 
   async function linkBarcode(value: string) {
     const row = draft?.ingredients.find(
       (ingredient) => ingredient.key === scanKey,
     );
-    if (!row || !canManage || barcode.isPending || !userId || !activeShopId)
+    if (!row || !canManage || busy || barcode.isPending || !userId || !activeShopId)
       return;
     const request = ++scanRequest.current;
     setScanError(null);
@@ -289,28 +337,17 @@ export function useRecipeEditPage() {
         },
       });
       if (request !== scanRequest.current) return;
-      setDraft((current) =>
-        current
-          ? {
-              ...current,
-              ingredients: current.ingredients.map((ingredient) =>
-                ingredient.key === row.key
-                  ? {
-                      key: ingredient.key,
-                      extractedName: price.rawName,
-                      rawMaterialName: price.rawMaterialName,
-                      quantity: ingredient.quantity,
-                      rawSrcUnit: ingredient.rawSrcUnit,
-                      inventoryItemId: null,
-                      generalPriceId: price.id,
-                      linked: true,
-                    }
-                  : ingredient,
-              ),
-            }
-          : current,
+      await applyIngredientLink(
+        {
+          ...row,
+          extractedName: price.rawName,
+          rawMaterialName: price.rawMaterialName,
+          inventoryItemId: null,
+          generalPriceId: price.id,
+          linked: true,
+        },
+        request,
       );
-      closeScanner();
     } catch (cause) {
       if (request === scanRequest.current) {
         setScanError(
@@ -328,41 +365,34 @@ export function useRecipeEditPage() {
     const row = draft?.ingredients.find(
       (ingredient) => ingredient.key === scanKey,
     );
-    if (!row || !canManage || manual.isPending || !userId || !activeShopId)
+    if (!row || !canManage || busy || manual.isPending || !userId || !activeShopId)
       return;
     const request = ++scanRequest.current;
     setScanError(null);
     try {
-      const { product, usage } = await manual.mutateAsync({
-        id,
-        body: {
-          ...value,
-          rawMaterialName: row.rawMaterialName,
-        },
-      });
+      const body = { ...value, rawMaterialName: row.rawMaterialName };
+      const previous = manual.variables;
+      // Retry the recipe save without creating the same manual product twice.
+      const canReuseProduct =
+        linkIngredient !== null &&
+        previous?.id === id &&
+        JSON.stringify(previous.body) === JSON.stringify(body);
+      const savedProduct = canReuseProduct ? manual.data : undefined;
+      const { product, usage } = savedProduct ?? (await manual.mutateAsync({ id, body }));
       if (request !== scanRequest.current) return;
-      setDraft((current) =>
-        current
-          ? {
-              ...current,
-              ingredients: current.ingredients.map((ingredient) =>
-                ingredient.key === row.key
-                  ? {
-                      ...ingredient,
-                      extractedName: product.name,
-                      rawMaterialName: product.rawMaterialName,
-                      quantity: String(usage.baseUnitAmount),
-                      rawSrcUnit: usage.baseUnit,
-                      inventoryItemId: null,
-                      generalPriceId: product.id,
-                      linked: true,
-                    }
-                  : ingredient,
-              ),
-            }
-          : current,
+      await applyIngredientLink(
+        {
+          ...row,
+          extractedName: product.name,
+          rawMaterialName: product.rawMaterialName,
+          quantity: String(usage.baseUnitAmount),
+          rawSrcUnit: usage.baseUnit,
+          inventoryItemId: null,
+          generalPriceId: product.id,
+          linked: true,
+        },
+        request,
       );
-      closeScanner();
     } catch (cause) {
       if (request === scanRequest.current) {
         setScanError(
@@ -414,12 +444,7 @@ export function useRecipeEditPage() {
           stepNumber: index + 1,
           instruction: instruction.trim(),
         })),
-      ingredients: draft.ingredients.map(
-        ({ key: _key, linked: _linked, quantity, ...ingredient }) => ({
-          ...ingredient,
-          quantity: Number(quantity),
-        }),
-      ),
+      ingredients: draft.ingredients.map(ingredientUpdate),
     };
     try {
       await update.mutateAsync({ id, body });
@@ -540,10 +565,10 @@ export function useRecipeEditPage() {
     onCarouselScroll,
     onTabKeyDown,
     isLinked: (ingredient: IngredientDraft) => ingredient.linked,
-    scanKey,
+    linkingFromDetails: linkIngredient !== null,
     scanError,
     clearScanError: () => setScanError(null),
-    scanBusy: barcode.isPending || manual.isPending,
+    scanBusy: barcode.isPending || manual.isPending || update.isPending,
     scanIngredient: draft?.ingredients.find(
       (ingredient) => ingredient.key === scanKey,
     ),
@@ -552,7 +577,7 @@ export function useRecipeEditPage() {
       "USD",
     linkManualProduct,
     openScanner,
-    closeScanner,
+    closeScanner: dismissScanner,
     linkBarcode,
     editingPhoto,
     setEditingPhoto,
