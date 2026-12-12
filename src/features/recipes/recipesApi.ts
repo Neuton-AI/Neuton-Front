@@ -121,7 +121,7 @@ export function useUpdateRecipe(userId: UserId, shopId: ShopId) {
   return useMutation({
     // documentFetch saves to IndexedDB first; its sync engine owns network retries.
     networkMode: 'always',
-    mutationFn: ({ id, body }: { id: string; body: RecipeUpdate }) =>
+    mutationFn: ({ id, body }: { id: string; body: Partial<RecipeUpdate> }) =>
       apiFetch<{ recipe: Omit<Recipe, 'costing'> }>(`/recipes/${id}`, {
         method: 'PATCH',
         userId,

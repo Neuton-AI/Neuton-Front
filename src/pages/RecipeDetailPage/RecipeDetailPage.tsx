@@ -66,7 +66,7 @@ export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
               total={total}
               linked={linked}
               canEdit={model.canEdit}
-              onLink={model.edit}
+              onLink={model.linkIngredient}
             />
             {recipe.allergens && recipe.allergens.length > 0 ? (
               <RecipeAllergens allergens={recipe.allergens} />

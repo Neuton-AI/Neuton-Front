@@ -23,6 +23,36 @@ interface IRecipeEditView {
 
 export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
   const { draft, recipe, busy, canManage } = model;
+  const scanner = canManage && model.scanIngredient ? (
+    <BarcodeScanner
+      onDetected={(barcode) => void model.linkBarcode(barcode)}
+      onClose={model.closeScanner}
+      busy={model.scanBusy}
+      error={model.scanError}
+      ingredient={model.scanIngredient}
+      currency={model.scanCurrency}
+      onManualSave={(details) => void model.linkManualProduct(details)}
+      onModeChange={model.clearScanError}
+      startInManualMode={model.linkingFromDetails}
+    />
+  ) : null;
+
+  if (model.linkingFromDetails) {
+    if (!model.loading && scanner && !model.scanIngredient?.linked) return scanner;
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-shell flex-col items-start gap-4 bg-surface-canvas px-4 pt-[max(var(--safe-top),16px)]">
+        <button type="button" className="text-brand-primary-active" onClick={model.close}>
+          Back to recipe
+        </button>
+        {model.loading ? (
+          <div role="status" aria-label="Loading ingredient"><Spinner /></div>
+        ) : (
+          <ErrorState message={model.error ?? "This ingredient is unavailable for linking."} />
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto flex h-[100dvh] max-w-shell flex-col bg-surface-canvas pt-[max(var(--safe-top),16px)]">
       <RecipeEditHeader model={model} />
@@ -95,18 +125,7 @@ export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
       {!model.loading && !recipe && !model.error ? (
         <p className="px-4 text-ink-muted">Recipe not found.</p>
       ) : null}
-      {canManage && model.scanKey ? (
-        <BarcodeScanner
-          onDetected={(barcode) => void model.linkBarcode(barcode)}
-          onClose={model.closeScanner}
-          busy={model.scanBusy}
-          error={model.scanError}
-          ingredient={model.scanIngredient}
-          currency={model.scanCurrency}
-          onManualSave={(details) => void model.linkManualProduct(details)}
-          onModeChange={model.clearScanError}
-        />
-      ) : null}
+      {scanner}
     </main>
   );
 };

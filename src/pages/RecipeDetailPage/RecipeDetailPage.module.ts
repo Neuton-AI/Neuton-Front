@@ -46,7 +46,7 @@ export function useRecipeDetailPage() {
 
   const currency = shop?.currency ?? "USD";
 
-  const { close, edit: openEditor } = useRecipeNavigation();
+  const { close, edit: openEditor, linkIngredient: openIngredientLink } = useRecipeNavigation();
 
   const navigate = useNavigate();
 
@@ -152,14 +152,20 @@ export function useRecipeDetailPage() {
   };
   const verifyPending = verifyMutation.isPending;
   const archivePending = archiveMutation.isPending;
-  const edit = (ingredient?: number) => {
+  const edit = () => {
     if (!canEdit || !id) return;
-    openEditor(ingredient);
+    openEditor();
+  };
+  const linkIngredient = (index: number) => {
+    const ingredient = recipe?.costing.ingredients[index];
+    if (!canEdit || !id || !ingredient || ingredient.linked) return;
+    openIngredientLink(ingredient.id ?? `original-${index}`);
   };
   return {
     userId,
     activeShopId,
     edit,
+    linkIngredient,
     recipe,
     verifyError,
     archiveError,

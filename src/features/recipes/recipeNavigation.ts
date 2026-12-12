@@ -46,6 +46,8 @@ export function useRecipeNavigation() {
         `${detailPath}/edit${ingredient === undefined ? '' : `?ingredient=${ingredient}`}`,
         options,
       ),
+    linkIngredient: (ingredient: string) =>
+      navigate(`${detailPath}/edit?${new URLSearchParams({ linkIngredient: ingredient })}`, options),
     showDetails: () => navigate(detailPath, options),
   };
 }

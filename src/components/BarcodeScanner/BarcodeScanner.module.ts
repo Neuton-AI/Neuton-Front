@@ -15,6 +15,7 @@ export type BarcodeScannerProps = {
   busy?: boolean;
   error?: string | null;
   onManualSave?: (details: ProductDetails) => void;
+  startInManualMode?: boolean;
   ingredient?: {
     rawMaterialName: string;
   } & RecipeUsageContext;
@@ -41,8 +42,9 @@ export function useBarcodeScanner({
   error,
   paused = false,
   onModeChange,
+  startInManualMode = false,
 }: BarcodeScannerProps) {
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(startInManualMode);
   const changeMode = (value: boolean) => {
     setManual(value);
     onModeChange?.();
