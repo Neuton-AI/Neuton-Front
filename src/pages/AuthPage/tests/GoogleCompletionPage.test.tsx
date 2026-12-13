@@ -30,19 +30,19 @@ it('submits completion once in Strict Mode and navigates to the dashboard', asyn
   expect(mock.complete).toHaveBeenCalledExactlyOnceWith('fixture', 'sign_in');
 });
 
-it('returns to Profile after linking and retries session refresh without resubmitting proof', async () => {
+it('returns to Settings security after linking and retries session refresh without resubmitting proof', async () => {
   mock.take.mockReturnValue({ completionId: 'fixture', purpose: 'link' });
   mock.complete.mockClear().mockRejectedValue(new ApiError('Session unavailable', 503, 'SESSION_CONFIRMATION_FAILED'));
   mock.retry.mockResolvedValue(undefined);
   renderWithRouter(
     <Routes>
       <Route path="/auth/complete" element={<GoogleCompletionPage />} />
-      <Route path="/profile" element={<h1>Profile</h1>} />
+      <Route path="/settings/security" element={<h1>Sign-in &amp; security</h1>} />
     </Routes>,
     { route: '/auth/complete' },
   );
   await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
-  expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Sign-in & security' })).toBeInTheDocument();
   expect(mock.complete).toHaveBeenCalledExactlyOnceWith('fixture', 'link');
   expect(mock.retry).toHaveBeenCalledTimes(1);
 });

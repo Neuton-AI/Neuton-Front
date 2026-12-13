@@ -58,7 +58,7 @@ export function useDashboardPage() {
   // the tab label instead of a calendar phrase like "this month".
   const periodLabel =
     DASHBOARD_PERIODS.find((entry) => entry.key === period)?.label ?? period;
-  const handleSetUpShop = () => navigate("/profile");
+  const handleSetUpShop = () => navigate("/settings");
   const handleRetry = () => {
     if (canViewFinancials) void refetch();
   };

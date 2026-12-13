@@ -1,14 +1,14 @@
 import { restoreSession } from "@/features/auth/auth";
 import { InvitationNotifications } from "@/features/shops/InvitationNotifications";
-import { ProfilePage } from "@/pages/ProfilePage/ProfilePage";
+import { SettingsHubPage } from "@/pages/SettingsPage/SettingsHubPage";
 import { buildShop } from "@/test/factories/shops.factory";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
 import { expect, it } from "vitest";
 import { ShopInvitesPage } from "./ShopInvitesPage";
 
@@ -22,7 +22,7 @@ const invitation = {
 };
 const activeShopKey = "neuton.activeShopId";
 
-async function openInbox(hasShop = false, route = "/profile/invites", liveNotifications = false) {
+async function openInbox(hasShop = false, route = "/settings/invites", liveNotifications = false) {
   const sessionId = crypto.randomUUID();
   const memberships = hasShop ? [{ shop: existingShop, role: "owner", permissions: ["settings.view", "settings.edit"] }] : [];
   const lastActivityAt = new Date().toISOString();
@@ -39,8 +39,9 @@ async function openInbox(hasShop = false, route = "/profile/invites", liveNotifi
   await restoreSession();
   const routes = (
     <Routes>
-      <Route path="/profile" element={<ProfilePage />} />
-      <Route path="/profile/invites" element={<ShopInvitesPage />} />
+      <Route path="/settings" element={<SettingsHubPage />} />
+      <Route path="/settings/invites" element={<ShopInvitesPage />} />
+      <Route path="/settings/security" element={<><Link to="/settings">Settings</Link><h1>Sign-in &amp; security</h1></>} />
       <Route path="/dashboard" element={<h1>Shop dashboard</h1>} />
     </Routes>
   );
@@ -68,24 +69,24 @@ it("updates both unread indicators when an idle account without a shop receives 
     }),
   );
 
-  await openInbox(false, "/profile", true);
+  await openInbox(false, "/settings", true);
   try {
     await waitFor(() => expect(streamController).toBeDefined());
     await waitFor(() => expect(inboxRequests).toBeGreaterThan(0));
-    expect(screen.getByRole("link", { name: "Profile" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "My Invites" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeVisible();
+    expect(screen.getByRole("link", { name: /Shop invitations/i })).toBeVisible();
 
     pending.push({ ...invitation, readAt: null });
     streamController!.enqueue(new TextEncoder().encode("event: invitations-changed\ndata: {}\n\n"));
 
-    expect(await screen.findByRole("link", { name: "Profile, new shop invitations" })).toBeVisible();
-    expect(await screen.findByRole("link", { name: "My Invites 1 new invitation" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Settings, new shop invitations" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: /Shop invitations.*1 new invitation/i })).toBeVisible();
   } finally {
     streamController?.close();
   }
 });
 
-it("shows unread invites in Profile and marks only the unread invitations shown in the inbox", async () => {
+it("shows unread invites in Settings and marks only the unread invitations shown in the inbox", async () => {
   const first = { ...invitation, id: "unread-1", shopName: "New Shop", readAt: null };
   const late = { ...invitation, id: "unread-2", shopName: "Late Shop", readAt: null };
   const pending = [invitation, first];
@@ -104,18 +105,23 @@ it("shows unread invites in Profile and marks only the unread invitations shown 
       return new HttpResponse(null, { status: 204 });
     }),
   );
-  const { user } = await openInbox(false, "/profile");
-  const invites = await screen.findByRole("link", { name: "My Invites 1 new invitation" });
+  const { user } = await openInbox(false, "/settings");
+  const invites = await screen.findByRole("link", { name: /Shop invitations.*1 new invitation/i });
   expect(batches).toEqual([]);
   await user.click(invites);
   await waitFor(() => expect(batches).toEqual([[first.id]]));
-  await user.click(screen.getByRole("link", { name: "Back to Profile" }));
-  expect(await screen.findByRole("link", { name: "My Invites" })).toBeVisible();
+  const backLink = within(screen.getByRole("main")).getByRole("link", { name: "Settings" });
+  expect(backLink).toHaveAttribute("href", "/settings");
+  expect(screen.getByRole("heading", { level: 1, name: "Shop invitations" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
+  await user.click(backLink);
+  expect(await screen.findByRole("link", { name: /Shop invitations.*2 pending/i })).toBeVisible();
 
   pending.push(late);
-  await user.click(screen.getByRole("tab", { name: "shop" }));
-  await user.click(screen.getByRole("tab", { name: "me" }));
-  await user.click(await screen.findByRole("link", { name: "My Invites 1 new invitation" }));
+  await user.click(screen.getByRole("link", { name: /Sign-in & security/i }));
+  expect(await screen.findByRole("heading", { name: "Sign-in & security" })).toBeVisible();
+  await user.click(screen.getByRole("link", { name: /Settings/i }));
+  await user.click(await screen.findByRole("link", { name: /Shop invitations.*1 new invitation/i }));
   await waitFor(() => expect(batches).toEqual([[first.id], [late.id]]));
 });
 
@@ -140,7 +146,9 @@ it.each([false, true])("accepts an invitation and waits for Open shop (existing 
   await user.click(screen.getByRole("button", { name: "Accept" }));
   const openShop = await screen.findByRole("button", { name: "Open shop" });
   expect(openShop).toBeEnabled();
-  expect(screen.getByRole("heading", { name: "My Invites" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1, name: "Shop invitations" })).toBeVisible();
+  expect(within(screen.getByRole("main")).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+  expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
   expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   if (hasShop) expect(localStorage.getItem(activeShopKey)).toBe(existingShop.id);
   await user.click(openShop);

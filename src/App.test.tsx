@@ -59,8 +59,23 @@ vi.mock("@/pages/NotFoundPage/NotFoundPage", () => ({
 vi.mock("@/pages/OrderDetailPage/OrderDetailPage", () => ({
   OrderDetailPage: () => <h1>Order detail</h1>,
 }));
-vi.mock("@/pages/ProfilePage/ProfilePage", () => ({
-  ProfilePage: () => <h1>Profile</h1>,
+vi.mock("@/pages/SettingsPage/SettingsHubPage", () => ({
+  SettingsHubPage: () => <h1>Settings</h1>,
+}));
+vi.mock("@/pages/SettingsPage/components/ShopSettingsPage", () => ({
+  ShopSettingsPage: () => <h1>Shop &amp; pricing</h1>,
+}));
+vi.mock("@/pages/SettingsPage/components/ShopTeamPage", () => ({
+  ShopTeamPage: () => <h1>Team</h1>,
+}));
+vi.mock("@/pages/SettingsPage/components/PlanBillingPage", () => ({
+  PlanBillingPage: () => <h1>Plan &amp; billing</h1>,
+}));
+vi.mock("@/pages/SettingsPage/components/SecuritySettingsPage", () => ({
+  SecuritySettingsPage: () => <h1>Sign-in &amp; security</h1>,
+}));
+vi.mock("@/pages/ShopInvitesPage/ShopInvitesPage", () => ({
+  ShopInvitesPage: () => <h1>Shop invitations</h1>,
 }));
 vi.mock("@/pages/CapturePage/CapturePage", () => ({
   CapturePage: () => <h1>Capture</h1>,
@@ -184,7 +199,12 @@ describe("routing", () => {
   it.each([
     ["/catalog", "Catalog"],
     ["/orders", "Orders"],
-    ["/profile", "Profile"],
+    ["/settings", "Settings"],
+    ["/settings/shop", "Shop & pricing"],
+    ["/settings/team", "Team"],
+    ["/settings/plan", "Plan & billing"],
+    ["/settings/invites", "Shop invitations"],
+    ["/settings/security", "Sign-in & security"],
     ["/capture", "Capture"],
     ["/orders/new", "New order"],
   ])("routes %s to its page", async (route, heading) => {
@@ -193,6 +213,32 @@ describe("routing", () => {
     expect(
       await screen.findByRole("heading", { name: heading }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("where")).toHaveTextContent(route);
+  });
+
+  it("renders not-found for removed /profile route", async () => {
+    renderApp("/profile");
+
+    expect(
+      await screen.findByRole("heading", { name: "Page not found" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("where")).toHaveTextContent("/profile");
+  });
+
+  it.each([
+    ["/settings", "Settings"],
+    ["/settings/invites", "Shop invitations"],
+    ["/settings/security", "Sign-in & security"],
+  ])("keeps the account on %s when the active shop is removed", async (route, heading) => {
+    authState.activeShopId = "old-shop";
+    authState.memberships = [{ shopId: "old-shop" }];
+    const app = () => <><App /><WhereAmI /></>;
+    const view = renderWithRouter(app(), { route });
+    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+    authState.activeShopId = null;
+    authState.memberships = [];
+    view.rerender(app());
+    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
     expect(screen.getByTestId("where")).toHaveTextContent(route);
   });
 

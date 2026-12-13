@@ -30,7 +30,7 @@ export function useSyncPopup({
   const recoveryPath =
     selected?.recovery === 'review-usage' ? planUsagePath
       : selected?.recovery === 'request-access'
-      ? '/profile?tab=shop'
+      ? '/settings/shop'
       : selected?.documentId && ['recipe', 'receipt', 'order'].includes(selected.entity)
         ? selected.entity === 'order'
           ? `/orders/${selected.documentId}`

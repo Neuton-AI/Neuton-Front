@@ -446,3 +446,116 @@ export const IconApple: React.FC<IIconApple> = ({ className, strokeWidth }) => {
     </svg>
   );
 };
+
+interface IIconProps {
+  className?: string;
+  strokeWidth?: number;
+}
+
+export const IconSettings: React.FC<IIconProps> = ({
+  className,
+  strokeWidth,
+}) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <circle cx="10" cy="10" r="2.5" />
+      <path d="M16.17 12.5a1.38 1.38 0 0 0 .28 1.52l.05.05a1.67 1.67 0 1 1-2.36 2.36l-.05-.05a1.38 1.38 0 0 0-1.52-.28 1.38 1.38 0 0 0-.84 1.26v.14a1.67 1.67 0 0 1-3.34 0v-.07a1.38 1.38 0 0 0-.9-1.26 1.38 1.38 0 0 0-1.52.28l-.05.05a1.67 1.67 0 1 1-2.36-2.36l.05-.05a1.38 1.38 0 0 0 .28-1.52 1.38 1.38 0 0 0-1.26-.84h-.14a1.67 1.67 0 0 1 0-3.34h.07a1.38 1.38 0 0 0 1.26-.9 1.38 1.38 0 0 0-.28-1.52l-.05-.05a1.67 1.67 0 1 1 2.36-2.36l.05.05a1.38 1.38 0 0 0 1.52.28h.07a1.38 1.38 0 0 0 .83-1.26v-.14a1.67 1.67 0 0 1 3.34 0v.07a1.38 1.38 0 0 0 .84 1.26 1.38 1.38 0 0 0 1.52-.28l.05-.05a1.67 1.67 0 1 1 2.36 2.36l-.05.05a1.38 1.38 0 0 0-.28 1.52v.07a1.38 1.38 0 0 0 1.26.83h.14a1.67 1.67 0 0 1 0 3.34h-.07a1.38 1.38 0 0 0-1.26.84Z" />
+    </svg>
+  );
+};
+
+export const IconSliders: React.FC<IIconProps> = ({
+  className,
+  strokeWidth,
+}) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <path d="M3.33 5.83h4.17" />
+      <path d="M10.83 5.83h5.84" />
+      <circle cx="9.17" cy="5.83" r="1.67" />
+      <path d="M3.33 10h7.5" />
+      <path d="M14.17 10h2.5" />
+      <circle cx="12.5" cy="10" r="1.67" />
+      <path d="M3.33 14.17h2.5" />
+      <path d="M9.17 14.17h7.5" />
+      <circle cx="7.5" cy="14.17" r="1.67" />
+    </svg>
+  );
+};
+
+export const IconUsers: React.FC<IIconProps> = ({ className, strokeWidth }) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <path d="M13.33 17.5v-1.67a3.33 3.33 0 0 0-3.33-3.33H5.83a3.33 3.33 0 0 0-3.33 3.33v1.67" />
+      <circle cx="7.92" cy="5.83" r="2.92" />
+      <path d="M17.5 17.5v-1.67a3.33 3.33 0 0 0-2.5-3.22" />
+      <path d="M13.33 3.04a2.92 2.92 0 0 1 0 5.58" />
+    </svg>
+  );
+};
+
+export const IconCreditCard: React.FC<IIconProps> = ({
+  className,
+  strokeWidth,
+}) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <rect x="2.5" y="4.17" width="15" height="11.66" rx="1.67" />
+      <path d="M2.5 8.33h15" />
+      <path d="M5.83 12.5h3.34" />
+    </svg>
+  );
+};
+
+export const IconShield: React.FC<IIconProps> = ({
+  className,
+  strokeWidth,
+}) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <path d="M10 2.5 16.25 5v4.58c0 3.67-2.67 6.75-6.25 7.92-3.58-1.17-6.25-4.25-6.25-7.92V5L10 2.5Z" />
+    </svg>
+  );
+};
+
+export const IconLock: React.FC<IIconProps> = ({ className, strokeWidth }) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <rect x="4.17" y="9.17" width="11.66" height="8.33" rx="1.67" />
+      <path d="M6.67 9.17V6.67a3.33 3.33 0 0 1 6.66 0v2.5" />
+    </svg>
+  );
+};
+
+export const IconSmartphone: React.FC<IIconProps> = ({
+  className,
+  strokeWidth,
+}) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <rect x="5" y="2.5" width="10" height="15" rx="1.67" />
+      <path d="M10 14.5h.01" />
+    </svg>
+  );
+};
+
+export const IconMonitor: React.FC<IIconProps> = ({
+  className,
+  strokeWidth,
+}) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <rect x="2.5" y="3.33" width="15" height="10" rx="1.67" />
+      <path d="M6.67 16.67h6.66" />
+      <path d="M10 13.33v3.34" />
+    </svg>
+  );
+};
+
+export const IconCheck: React.FC<IIconProps> = ({ className, strokeWidth }) => {
+  return (
+    <svg {...base(className, strokeWidth)}>
+      <path d="M4.17 10.42 8.17 14.42 15.83 5.83" />
+    </svg>
+  );
+};

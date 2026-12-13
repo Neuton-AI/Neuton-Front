@@ -46,9 +46,29 @@ const OrdersPage = lazy(() =>
     default: m.OrdersPage,
   })),
 );
-const ProfilePage = lazy(() =>
-  import("@/pages/ProfilePage/ProfilePage").then((m) => ({
-    default: m.ProfilePage,
+const SettingsHubPage = lazy(() =>
+  import("@/pages/SettingsPage/SettingsHubPage").then((m) => ({
+    default: m.SettingsHubPage,
+  })),
+);
+const ShopSettingsPage = lazy(() =>
+  import("@/pages/SettingsPage/components/ShopSettingsPage").then((m) => ({
+    default: m.ShopSettingsPage,
+  })),
+);
+const ShopTeamPage = lazy(() =>
+  import("@/pages/SettingsPage/components/ShopTeamPage").then((m) => ({
+    default: m.ShopTeamPage,
+  })),
+);
+const PlanBillingPage = lazy(() =>
+  import("@/pages/SettingsPage/components/PlanBillingPage").then((m) => ({
+    default: m.PlanBillingPage,
+  })),
+);
+const SecuritySettingsPage = lazy(() =>
+  import("@/pages/SettingsPage/components/SecuritySettingsPage").then((m) => ({
+    default: m.SecuritySettingsPage,
   })),
 );
 const ShopInvitesPage = lazy(() =>
@@ -86,9 +106,13 @@ export const AuthenticatedRoutes: React.FC = () => {
           <Route path="catalog/recipes/:id" element={<RecipeDetailPage />} />
           <Route path="catalog/recipes/:id/edit" element={<RecipeEditPage />} />
           <Route path="catalog/receipts/:id" element={<ReceiptDetailPage />} />
-          <Route path="profile" element={<ProfilePage />} />
+          <Route path="settings" element={<SettingsHubPage />} />
+          <Route path="settings/shop" element={<ShopSettingsPage />} />
+          <Route path="settings/team" element={<ShopTeamPage />} />
+          <Route path="settings/plan" element={<PlanBillingPage />} />
+          <Route path="settings/invites" element={<ShopInvitesPage />} />
+          <Route path="settings/security" element={<SecuritySettingsPage />} />
           <Route path="checkout" element={<Navigate to={planUsagePath} replace />} />
-          <Route path="profile/invites" element={<ShopInvitesPage />} />
           <Route path="capture" element={<CapturePage />} />
           <Route path="error" element={<ErrorPage />} />
           <Route path="*" element={<NotFoundPage />} />

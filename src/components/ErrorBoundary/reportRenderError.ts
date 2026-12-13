@@ -6,7 +6,7 @@ const routes = [
   "/", "/landing", "/signin", "/signup", "/auth/complete", "/error",
   "/dashboard", "/catalog", "/orders", "/orders/new", "/orders/:id",
   "/catalog/recipes/:id", "/catalog/recipes/:id/edit", "/catalog/receipts/:id",
-  "/profile", "/capture",
+  "/settings", "/settings/shop", "/settings/team", "/settings/plan", "/settings/invites", "/settings/security", "/capture",
 ];
 
 function getRoutePattern(pathname: string): string {

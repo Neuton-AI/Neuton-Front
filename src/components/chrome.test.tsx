@@ -25,7 +25,7 @@ describe("BottomNav", () => {
       "/catalog",
       "/capture",
       "/orders",
-      "/profile",
+      "/settings",
     ]);
   });
 
@@ -52,6 +52,16 @@ describe("BottomNav", () => {
       .filter((a) => a.getAttribute("aria-current") === "page");
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveAttribute("href", "/orders");
+  });
+
+  it("keeps the Settings tab active on /settings/* sub-routes", () => {
+    renderWithRouter(<BottomNav />, { route: "/settings/shop" });
+
+    const current = screen
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveAttribute("href", "/settings");
   });
 });
 

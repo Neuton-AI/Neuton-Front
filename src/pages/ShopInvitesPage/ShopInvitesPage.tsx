@@ -1,10 +1,10 @@
 import { BottomNav } from "@/components/BottomNav/BottomNav";
 import { ErrorState, InlineNotice, Skeleton } from "@/components/feedback";
-import { IconChevronLeft, IconStore } from "@/components/icons";
+import { IconStore } from "@/components/icons";
 import { Layout } from "@/components/Layout/Layout";
 import { Button } from "@/components/ui";
 import type { IncomingInvitation, InvitationDecision } from "@/features/shops/shopInvitationsApi";
-import { Link } from "react-router-dom";
+import { SettingsSubpageHeader } from "@/pages/SettingsPage/components/SettingsSubpageHeader";
 import { useShopInvitesAccount, useShopInvitesPage } from "./ShopInvitesPage.module";
 
 const roleLabels = { admin: "Admin", member: "Member" };
@@ -51,15 +51,10 @@ function ShopInvites({ userId }: { userId: string }) {
     <Layout
       mainContent={
         <main className="flex flex-1 flex-col gap-4 px-4 pb-28 pt-[calc(var(--safe-top)+26px)]">
-          <header className="flex flex-col gap-2">
-            <Link to="/profile" className="pressable flex min-h-11 w-fit items-center gap-1 rounded-input pr-3 text-body font-medium text-ink">
-              <IconChevronLeft className="size-4.5" />
-              Back to Profile
-            </Link>
-            <h1 ref={headingRef} tabIndex={-1} className="font-display text-title font-semibold text-ink focus:outline-none">
-              My Invites
-            </h1>
-          </header>
+          <SettingsSubpageHeader
+            title="Shop invitations"
+            headingRef={headingRef}
+          />
 
           {notice && <InlineNotice tone={notice.tone}>{notice.message}</InlineNotice>}
           {accepted.map(({ shopId, shopName }) => {
