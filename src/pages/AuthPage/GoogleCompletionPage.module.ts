@@ -11,21 +11,21 @@ function messageFor(error: unknown, purpose: GooglePurpose) {
     return { message: 'Could not confirm Google linking. Try again.', to: null, label: 'Try again' };
   }
   if (purpose === 'link') {
-    let message = error instanceof Error ? error.message : 'Google linking could not be verified. Start again from Profile.';
+    let message = error instanceof Error ? error.message : 'Google linking could not be verified. Start again from Settings.';
     if (error instanceof ApiError && error.status === 401) {
-      return { message: 'Sign in again, then restart Google linking from Profile.', to: '/signin', label: 'Go to sign in' };
+      return { message: 'Sign in again, then restart Google linking from Settings.', to: '/signin', label: 'Go to sign in' };
     }
     if (error instanceof ApiError && error.code === 'GOOGLE_FLOW_INVALID') {
-      message = 'Google linking expired or your session changed. Start again from Profile.';
+      message = 'Google linking expired or your session changed. Start again from Settings.';
     }
-    return { message, to: '/profile', label: 'Back to Profile' };
+    return { message, to: '/settings/security', label: 'Back to Settings' };
   }
   if (error instanceof ApiError) {
     if (error.code === 'GOOGLE_EMAIL_REQUIRED') {
       return { message: 'Google did not provide a verified email. Create an account with a password.', to: '/signup', label: 'Create an account' };
     }
     if (error.code === 'GOOGLE_EMAIL_IN_USE') {
-      return { message: 'Sign in with your existing method, then link Google in Profile.', to: '/signin', label: 'Go to sign in' };
+      return { message: 'Sign in with your existing method, then link Google in Settings.', to: '/signin', label: 'Go to sign in' };
     }
   }
   const message = error instanceof Error ? error.message : restart;
@@ -51,7 +51,7 @@ export function useGoogleCompletionPage() {
     }
     let active = true;
     void request.current.then(() => {
-      if (active) navigate(purpose.current === 'link' ? '/profile' : '/dashboard', { replace: true });
+      if (active) navigate(purpose.current === 'link' ? '/settings/security' : '/dashboard', { replace: true });
     }, async (cause: unknown) => {
       if (purpose.current === 'sign_in' && cause instanceof ApiError && cause.code === 'SESSION_CONFIRMATION_FAILED') {
         if (active) navigate('/signin?google=retry', { replace: true });

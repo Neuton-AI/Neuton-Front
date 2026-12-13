@@ -100,7 +100,7 @@ describe('SecuritySettingsPage', () => {
 
     const { container } = renderSecurityPage();
 
-    const backLink = screen.getByRole('link', { name: 'Settings' });
+    const backLink = within(screen.getByRole('main')).getByRole('link', { name: 'Settings' });
     expect(backLink).toHaveAttribute('href', '/settings');
     expect(
       screen.getByRole('heading', { level: 1, name: 'Sign-in & security' }),

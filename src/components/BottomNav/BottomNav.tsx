@@ -1,5 +1,5 @@
 import type React from "react";
-import { IconBag, IconBook, IconHome, IconPlus, IconUser } from "@/components/icons";
+import { IconBag, IconBook, IconHome, IconPlus, IconSettings } from "@/components/icons";
 import { useHasUnreadInvitations } from "@/features/shops/InvitationNotifications.module";
 import type { MediaKind } from "@/features/uploads/types";
 import { Link, NavLink } from "react-router-dom";
@@ -85,7 +85,7 @@ export const BottomNav: React.FC<IBottomNav> = ({ captureKind }) => {
           </Link>
         </li>
         <NavItem to="/orders" label="Orders" Icon={IconBag} />
-        <NavItem to="/profile" label="Profile" Icon={IconUser} hasUnreadInvitations={hasUnreadInvitations} />
+        <NavItem to="/settings" label="Settings" Icon={IconSettings} hasUnreadInvitations={hasUnreadInvitations} />
       </ul>
     </nav>
   );

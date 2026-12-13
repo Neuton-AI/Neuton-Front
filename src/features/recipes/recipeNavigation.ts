@@ -7,7 +7,7 @@ const RETURN_ROUTES = [
   '/dashboard',
   '/orders',
   '/orders/:id',
-  '/profile',
+  '/settings',
   '/capture',
 ];
 

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '@/lib/api';
 
-export const planUsagePath = '/profile?tab=shop&view=plan';
+export const planUsagePath = '/settings/plan';
 
 export type Capacity = { used: number; reserved: number; limit: number };
 export type PaidPlan = 'solo' | 'team';

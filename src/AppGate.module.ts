@@ -17,8 +17,9 @@ export function useRequireAuth() {
   const oldShopId = previous.current?.userId === userId ? previous.current?.shopId : undefined;
   const shopRemoved = Boolean(oldShopId && activeShopId !== oldShopId &&
     !memberships.some((membership) => membership.shopId === oldShopId));
-  const accountView = location.pathname === "/profile/invites" ||
-    (location.pathname === "/profile" && new URLSearchParams(location.search).get("tab") !== "shop");
+  const accountView = location.pathname === "/settings" ||
+    location.pathname === "/settings/invites" ||
+    location.pathname === "/settings/security";
   useEffect(() => {
     if (userId) previous.current = { userId, shopId: activeShopId };
   }, [userId, activeShopId]);

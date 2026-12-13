@@ -94,7 +94,7 @@ describe("ShopTeamPage", () => {
     const user = userEvent.setup();
     renderTeamPage();
 
-    const backLink = screen.getByRole("link", { name: "Settings" });
+    const backLink = within(screen.getByRole("main")).getByRole("link", { name: "Settings" });
     expect(backLink).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("heading", { level: 1, name: "Team" })).toBeVisible();
     expect(screen.getByText("testShop")).toBeVisible();

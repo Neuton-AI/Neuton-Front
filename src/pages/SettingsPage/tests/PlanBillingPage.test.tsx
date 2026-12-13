@@ -43,7 +43,7 @@ describe("PlanBillingPage", () => {
 
     renderPlanBilling();
 
-    const backLink = screen.getByRole("link", { name: "Settings" });
+    const backLink = within(screen.getByRole("main")).getByRole("link", { name: "Settings" });
     expect(backLink).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("heading", { level: 1, name: "Plan & billing" })).toBeVisible();
     expect(screen.getByText("testShop")).toBeVisible();

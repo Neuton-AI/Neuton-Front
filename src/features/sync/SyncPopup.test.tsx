@@ -60,7 +60,7 @@ describe('sync popup', () => {
       screen.getByRole('button', { name: 'Permission denied' }),
     ).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Recipe · Edit')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Ask owner' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ask owner' })).toHaveAttribute('href', '/settings/shop');
     fireEvent.click(screen.getByRole('button', { name: 'Export work' }));
     expect(exportPending).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Retry sync' })).not.toBeInTheDocument();
@@ -154,7 +154,7 @@ describe('sync popup', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent('Monthly receipt limit reached (25)');
     expect(screen.getByText('Draft saved on this device')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Plan & usage' })).toHaveAttribute('href', '/profile?tab=shop&view=plan');
+    expect(screen.getByRole('link', { name: 'Plan & usage' })).toHaveAttribute('href', '/settings/plan');
     fireEvent.click(screen.getByRole('button', { name: 'Retry draft' }));
     expect(retry).toHaveBeenCalledExactlyOnceWith(identity.operationId);
   });
