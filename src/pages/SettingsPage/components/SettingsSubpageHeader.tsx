@@ -20,12 +20,12 @@ export function SettingsSubpageHeader({
   backLabel = "Settings",
 }: SettingsSubpageHeaderProps) {
   return (
-    <header className="flex flex-col gap-2">
+    <header className="flex flex-col gap-1 pt-1">
       <Link
         to={backTo}
-        className="pressable flex min-h-11 w-fit items-center gap-1 rounded-input pr-3 text-body font-medium text-ink"
+        className="pressable flex min-h-9 w-fit items-center gap-1 rounded-input pr-3 text-14 font-medium text-brand-primary-active"
       >
-        <IconChevronLeft className="size-4.5" />
+        <IconChevronLeft className="size-4" />
         {backLabel}
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -33,12 +33,14 @@ export function SettingsSubpageHeader({
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-title font-semibold text-ink focus:outline-none"
+            className="font-display text-34 font-normal leading-36 tracking-display-xs text-ink focus:outline-none"
           >
             {title}
           </h1>
           {subtitle ? (
-            <p className="break-words text-body text-ink-muted">{subtitle}</p>
+            <p className="mt-0.5 break-words text-13 leading-18 text-ink-muted">
+              {subtitle}
+            </p>
           ) : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}

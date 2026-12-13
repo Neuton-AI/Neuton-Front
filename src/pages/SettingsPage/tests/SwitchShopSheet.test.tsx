@@ -81,7 +81,7 @@ describe("SwitchShopSheet", () => {
 
     const secondButton = screen.getByRole("button", { name: /Flour & Co/ });
     expect(secondButton).toHaveAttribute("aria-pressed", "false");
-    expect(secondButton).toHaveClass("bg-surface-card", "text-ink");
+    expect(secondButton).toHaveClass("bg-ink-on-primary", "text-surface-dark");
     expect(secondButton).toHaveTextContent("Admin · EUR");
     expect(secondButton).not.toHaveTextContent("Solo plan");
     expect(secondButton.querySelectorAll("svg")).toHaveLength(1);

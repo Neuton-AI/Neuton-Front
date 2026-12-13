@@ -8,12 +8,12 @@ import { SettingsSubpageHeader } from "./SettingsSubpageHeader";
 import { useShopSettingsPage } from "./ShopSettingsPage.module";
 
 const AFFIX_WRAPPER =
-  "flex h-10 items-center rounded-input border border-hairline bg-surface-canvas px-3 transition-colors duration-200 focus-within:border-brand-primary has-[:disabled]:opacity-50";
+  "flex h-9.5 items-center rounded-chip border border-hairline bg-surface-canvas px-2.5 transition-colors duration-200 focus-within:border-brand-primary has-[:disabled]:opacity-50";
 
 const AFFIX_INPUT =
-  "min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-muted-soft disabled:cursor-not-allowed";
+  "min-w-0 flex-1 bg-transparent font-mono text-14 font-medium text-surface-dark placeholder:text-ink-muted-soft disabled:cursor-not-allowed";
 
-const AFFIX_TEXT = "shrink-0 text-label font-medium text-ink-muted";
+const AFFIX_TEXT = "shrink-0 font-mono text-12 font-medium text-ink-muted";
 
 export const ShopSettingsPage: React.FC = () => {
   const {
@@ -88,12 +88,12 @@ export const ShopSettingsPage: React.FC = () => {
 
           <section
             aria-labelledby="store-identity-heading"
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-1.5"
           >
-            <h2 id="store-identity-heading" className="eyebrow">
+            <h2 id="store-identity-heading" className="px-0.5 text-11 font-semibold uppercase tracking-caps-sm text-ink-muted">
               STORE IDENTITY
             </h2>
-            <div className="rounded-card border border-hairline bg-surface-card p-4">
+            <div className="rounded-panel border border-hairline bg-ink-on-primary px-3.5 py-3">
               <Field
                 label="Store address"
                 htmlFor="shop-address"
@@ -116,17 +116,17 @@ export const ShopSettingsPage: React.FC = () => {
 
           <section
             aria-labelledby="pricing-costing-heading"
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-1.5"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="pricing-costing-heading" className="eyebrow">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h2 id="pricing-costing-heading" className="text-11 font-semibold uppercase tracking-caps-sm text-ink-muted">
                 PRICING &amp; COSTING
               </h2>
-              <span className="text-label font-medium text-ink-muted">
+              <span className="font-mono text-11 font-medium text-ink-muted">
                 {currency}
               </span>
             </div>
-            <div className="flex flex-col gap-4 rounded-card border border-hairline bg-surface-card p-4">
+            <div className="flex flex-col gap-3 rounded-panel border border-hairline bg-ink-on-primary px-3.5 py-3">
               <Field
                 label="Target profit margin"
                 htmlFor="shop-margin"
@@ -235,29 +235,26 @@ export const ShopSettingsPage: React.FC = () => {
         {canDelete ? (
           <section
             aria-labelledby="danger-zone-heading"
-            className="flex items-center justify-between gap-4 border-t border-hairline pt-6"
+            className="flex items-center justify-between gap-3 border-t border-hairline pt-3"
           >
             <div className="flex min-w-0 flex-col gap-0.5">
               <h2
                 id="danger-zone-heading"
-                className="text-body font-semibold text-ink"
+                className="text-14 font-semibold leading-18 text-surface-dark"
               >
                 Delete shop
               </h2>
-              <p className="text-label text-ink-muted">
+              <p className="text-12 leading-16 text-ink-muted">
                 Permanently remove this shop and data
               </p>
             </div>
-            <Button
+            <button
               type="button"
-              variant="danger"
-              size="sm"
-              radius="input"
-              className="shrink-0"
               onClick={openDelete}
+              className="pressable flex h-8.5 shrink-0 items-center justify-center rounded-chip border border-semantic-error/30 bg-semantic-error-soft px-3.5 text-13 font-semibold text-semantic-error-strong"
             >
               Delete
-            </Button>
+            </button>
           </section>
         ) : null}
 

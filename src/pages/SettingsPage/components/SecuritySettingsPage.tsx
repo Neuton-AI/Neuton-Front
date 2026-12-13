@@ -69,36 +69,34 @@ export function SecuritySettingsPage() {
             <InlineNotice tone={notice.tone}>{notice.text}</InlineNotice>
           ) : null}
 
-          <section aria-labelledby="security-sign-in-methods" className="flex flex-col gap-2">
-            <h2 id="security-sign-in-methods" className="eyebrow">
+          <section aria-labelledby="security-sign-in-methods" className="flex flex-col gap-1.5">
+            <h2 id="security-sign-in-methods" className="px-0.5 text-11 font-semibold uppercase tracking-caps text-ink-muted">
               Sign-in methods
             </h2>
 
-            <div className="divide-y divide-hairline rounded-card border border-hairline bg-surface-card">
+            <div className="divide-y divide-hairline-soft rounded-input border border-hairline bg-surface-canvas">
               <div className="flex flex-col gap-3 px-3.5 py-3">
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className="grid size-9 shrink-0 place-items-center rounded-input bg-surface-cream-strong text-brand-primary-active"
+                    className="grid size-8 shrink-0 place-items-center rounded-chip bg-surface-card text-brand-primary-active"
                   >
-                    <IconLock className="size-4.5" />
+                    <IconLock className="size-4" />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-body font-semibold text-ink">Password</span>
-                    <span className="text-label text-ink-muted">
+                    <span className="text-15 font-medium leading-20 text-ink">Password</span>
+                    <span className="text-12 leading-16 text-ink-muted">
                       {hasPassword ? 'Password set' : 'No password set'}
                     </span>
                   </div>
-                  <Button
+                  <button
                     type="button"
-                    size="sm"
-                    variant="outline"
-                    radius="input"
                     aria-expanded={passwordFormOpen}
                     onClick={togglePasswordForm}
+                    className="pressable shrink-0 rounded-chip px-1.5 py-1 text-13 font-medium text-brand-primary-active focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
                   >
                     {passwordActionLabel(passwordFormOpen, hasPassword)}
-                  </Button>
+                  </button>
                 </div>
 
                 {passwordFormOpen ? (
@@ -115,18 +113,18 @@ export function SecuritySettingsPage() {
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className="grid size-9 shrink-0 place-items-center rounded-input border border-hairline bg-surface-canvas"
+                    className="grid size-8 shrink-0 place-items-center rounded-chip border border-hairline bg-ink-on-primary"
                   >
                     <img src="/icons/google.svg" alt="" className="size-4.5" />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-body font-semibold text-ink">
+                    <span className="text-15 font-medium leading-20 text-ink">
                       Google sign-in
                     </span>
                     <span
-                      className={`text-label ${
+                      className={`text-12 leading-16 ${
                         googleLinked
-                          ? 'font-medium text-semantic-success-strong'
+                          ? 'text-semantic-success-strong'
                           : 'text-ink-muted'
                       }`}
                     >
@@ -134,30 +132,24 @@ export function SecuritySettingsPage() {
                     </span>
                   </div>
                   {showGoogleActions && !googleLinked ? (
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
-                      radius="input"
-                      loading={googlePending === 'link'}
                       disabled={googlePending !== null}
                       onClick={() => void startGoogleLink()}
+                      className="pressable shrink-0 rounded-chip px-1.5 py-1 text-13 font-medium text-brand-primary-active disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
                     >
-                      Link
-                    </Button>
+                      {googlePending === 'link' ? 'Linking…' : 'Link'}
+                    </button>
                   ) : null}
                   {showGoogleActions && googleLinked && hasPassword ? (
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
-                      radius="input"
-                      loading={googlePending === 'unlink'}
                       disabled={googlePending !== null}
                       onClick={() => setConfirmingUnlink(true)}
+                      className="pressable shrink-0 rounded-chip px-1.5 py-1 text-13 font-medium text-ink-muted disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
                     >
-                      Unlink
-                    </Button>
+                      {googlePending === 'unlink' ? 'Unlinking…' : 'Unlink'}
+                    </button>
                   ) : null}
                 </div>
 
@@ -191,20 +183,20 @@ export function SecuritySettingsPage() {
           <section
             aria-labelledby="security-active-devices"
             aria-busy={devicesLoading || endingSessionId !== null}
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-1.5"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 id="security-active-devices" className="eyebrow">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h2 id="security-active-devices" className="text-11 font-semibold uppercase tracking-caps text-ink-muted">
                 Active devices
               </h2>
               {!devicesLoading && !devicesError ? (
-                <span className="text-label text-ink-muted">
+                <span className="text-12 text-ink-muted">
                   {sessionCountLabel(devices.length)}
                 </span>
               ) : null}
             </div>
 
-            <div className="rounded-card border border-hairline bg-surface-card">
+            <div className="rounded-input border border-hairline bg-surface-canvas">
               {devicesLoading && devices.length === 0 ? (
                 <div role="status" className="p-3.5">
                   <span className="sr-only">Loading active devices…</span>
@@ -233,7 +225,7 @@ export function SecuritySettingsPage() {
               ) : null}
 
               {devices.length > 0 ? (
-                <ul aria-label="Active devices" className="divide-y divide-hairline">
+                <ul aria-label="Active devices" className="divide-y divide-hairline-soft">
                   {devices.map((device) => {
                     const label = device.deviceLabel || 'Unknown';
                     const isMobile = isMobileDeviceLabel(device.deviceLabel);
@@ -246,39 +238,40 @@ export function SecuritySettingsPage() {
                       >
                         <span
                           aria-hidden="true"
-                          className="grid size-9 shrink-0 place-items-center rounded-input bg-surface-cream-strong text-brand-primary-active"
+                          className={`grid size-8 shrink-0 place-items-center rounded-chip ${
+                            device.current
+                              ? 'bg-semantic-success-soft text-semantic-success-strong'
+                              : 'bg-surface-card text-ink-muted'
+                          }`}
                         >
                           {isMobile ? (
-                            <IconSmartphone className="size-4.5" />
+                            <IconSmartphone className="size-4" />
                           ) : (
-                            <IconMonitor className="size-4.5" />
+                            <IconMonitor className="size-4" />
                           )}
                         </span>
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="truncate text-body font-semibold text-ink">
+                          <span className="truncate text-15 font-medium leading-20 text-ink">
                             {label}
                           </span>
                           {device.current ? (
-                            <span className="text-label font-medium text-semantic-success-strong">
+                            <span className="text-12 leading-16 text-semantic-success-strong">
                               This device · Active now
                             </span>
                           ) : (
-                            <span className="text-label text-ink-muted">
+                            <span className="text-12 leading-16 text-ink-muted">
                               Last seen {new Date(device.lastActivityAt).toLocaleString()}
                             </span>
                           )}
                         </div>
-                        <Button
+                        <button
                           type="button"
-                          size="sm"
-                          variant="outline"
-                          radius="input"
-                          loading={isEnding}
                           disabled={endingSessionId !== null || signingOutAll}
                           onClick={() => void endDeviceSession(device.id)}
+                          className="pressable shrink-0 rounded-chip border border-hairline bg-surface-canvas px-2.5 py-1.25 text-12 font-medium text-ink disabled:opacity-50"
                         >
-                          End
-                        </Button>
+                          {isEnding ? 'Ending…' : 'End'}
+                        </button>
                       </li>
                     );
                   })}
@@ -287,17 +280,14 @@ export function SecuritySettingsPage() {
             </div>
           </section>
 
-          <Button
+          <button
             type="button"
-            variant="danger"
-            radius="pill"
-            block
-            loading={signingOutAll}
-            disabled={endingSessionId !== null || googlePending !== null}
+            disabled={signingOutAll || endingSessionId !== null || googlePending !== null}
             onClick={() => void signOutAllDevices()}
+            className="pressable flex h-11 w-full items-center justify-center rounded-control border border-hairline bg-surface-canvas text-14 font-medium text-semantic-error disabled:opacity-50"
           >
-            Sign out of all devices
-          </Button>
+            {signingOutAll ? 'Signing out…' : 'Sign out of all devices'}
+          </button>
 
           <ConfirmDialog
             open={confirmingUnlink && showGoogleActions && googleLinked && hasPassword}

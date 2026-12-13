@@ -22,7 +22,7 @@ export type SettingsRowProps =
     });
 
 const rowClassName =
-  "pressable flex min-h-16 items-center gap-3 px-3.5 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active";
+  "pressable flex min-h-14 items-center gap-3 px-3.5 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active";
 
 export function SettingsRow({
   icon,
@@ -35,21 +35,21 @@ export function SettingsRow({
   onClick,
 }: SettingsRowProps) {
   const summaryColor = highlightSummary
-    ? "text-semantic-error"
+    ? "font-medium text-brand-primary-active"
     : "text-ink-muted";
 
   const content = (
     <>
       <span
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-input bg-surface-cream-strong text-brand-primary-active"
+        className="grid size-8 shrink-0 place-items-center rounded-chip bg-surface-card text-brand-primary-active"
       >
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body font-semibold text-ink">{title}</span>
+        <span className="text-15 font-medium leading-20 text-ink">{title}</span>
         {summary ? (
-          <span className={`truncate text-label ${summaryColor}`}>
+          <span className={`truncate text-12 leading-16 ${summaryColor}`}>
             {summary}
           </span>
         ) : null}
@@ -60,7 +60,7 @@ export function SettingsRow({
           aria-hidden="true"
         />
       ) : null}
-      <IconChevronRight className="size-4.5 shrink-0 text-ink-muted" />
+      <IconChevronRight className="size-4 shrink-0 text-ink-muted-soft" />
     </>
   );
 

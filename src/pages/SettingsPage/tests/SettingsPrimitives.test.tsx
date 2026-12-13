@@ -93,7 +93,7 @@ describe("SettingsRow", () => {
       "35% margin · $18/hr · $3.00 delivery with a very long summary that truncates cleanly",
     );
     expect(summary).toHaveClass("truncate", "text-ink-muted");
-    expect(summary).not.toHaveClass("text-semantic-error");
+    expect(summary).not.toHaveClass("text-brand-primary-active");
 
     const svgs = link.querySelectorAll("svg");
     expect(svgs).toHaveLength(2);
@@ -148,7 +148,7 @@ describe("SettingsRow", () => {
 
     const link = screen.getByRole("link", { name: /Shop invitations/ });
     const summary = screen.getByText("2 new invitations");
-    expect(summary).toHaveClass("truncate", "text-semantic-error");
+    expect(summary).toHaveClass("truncate", "text-brand-primary-active");
 
     const dot = link.querySelector("span.rounded-full.bg-semantic-error");
     expect(dot).not.toBeNull();

@@ -61,32 +61,37 @@ export function SwitchShopSheet({
           <span className="h-1 w-10 rounded-full bg-hairline" />
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3">
-          <h2 id={titleId} className="font-display text-24 font-semibold leading-tight text-ink">
-            Switch shop
-          </h2>
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 id={titleId} className="font-display text-26 font-semibold leading-30 text-surface-dark">
+              Switch shop
+            </h2>
+            <p className="text-12 leading-16 text-ink-muted">
+              Choose an active workspace or create a new one
+            </p>
+          </div>
           <button
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="pressable flex size-9 shrink-0 items-center justify-center rounded-pill bg-surface-card text-ink"
+            className="pressable flex size-8 shrink-0 items-center justify-center rounded-pill bg-surface-card text-surface-dark"
           >
             <IconClose className="size-4" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
-          <div className="flex flex-col gap-2">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
+          <div className="flex flex-col gap-2.5">
             {memberships.map((membership) => {
               const { shopId, shops } = membership;
               const isActive = shopId === activeShopId;
               const subtitle = buildShopSubtitle(membership, isActive, activePlanLabel);
               const rowSurface = isActive
                 ? "bg-surface-dark text-ink-on-dark"
-                : "border border-hairline bg-surface-card text-ink";
+                : "border border-hairline bg-ink-on-primary text-surface-dark";
               const iconSurface = isActive
                 ? "bg-surface-dark-elevated text-brand-primary"
-                : "bg-surface-cream-strong text-brand-primary-active";
+                : "bg-surface-soft text-ink-muted";
               const subtitleTone = isActive ? "text-ink-on-dark-soft" : "text-ink-muted";
 
               return (
@@ -95,24 +100,24 @@ export function SwitchShopSheet({
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => handleSelectShop(shopId, shops.name)}
-                  className={`pressable flex w-full items-center gap-3 rounded-card p-3.5 text-left ${rowSurface}`}
+                  className={`pressable flex w-full items-center gap-3 rounded-panel px-3.5 py-3 text-left ${rowSurface}`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`grid size-10 shrink-0 place-items-center rounded-input ${iconSurface}`}
+                    className={`grid size-9 shrink-0 place-items-center rounded-control ${iconSurface}`}
                   >
-                    <IconStore className="size-5" />
+                    <IconStore className="size-4.5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-semibold">{shops.name}</span>
-                    <span className={`block truncate text-label ${subtitleTone}`}>{subtitle}</span>
+                    <span className="block truncate font-display text-20 font-semibold leading-22">{shops.name}</span>
+                    <span className={`block truncate text-12 leading-16 ${subtitleTone}`}>{subtitle}</span>
                   </span>
                   {isActive ? (
                     <span
                       aria-hidden="true"
-                      className="grid size-6 shrink-0 place-items-center rounded-pill bg-brand-primary/20 text-brand-primary"
+                      className="grid size-6 shrink-0 place-items-center rounded-pill bg-brand-primary text-ink-on-primary"
                     >
-                      <IconCheck className="size-4" />
+                      <IconCheck className="size-3.5" />
                     </span>
                   ) : null}
                 </button>
@@ -143,9 +148,9 @@ export function SwitchShopSheet({
             <button
               type="button"
               onClick={openCreateForm}
-              className="pressable mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-card border border-dashed border-neutral-line-strong bg-transparent px-4 py-3 text-body font-medium text-ink transition-colors hover:bg-surface-soft"
+              className="pressable mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-control border border-dashed border-brand-primary bg-brand-primary/5 px-4 text-14 font-semibold text-brand-primary transition-colors hover:bg-brand-primary/10"
             >
-              <IconPlus className="size-4.5 text-brand-primary-active" />
+              <IconPlus className="size-4 text-brand-primary" />
               <span>Create a new shop</span>
             </button>
           )}

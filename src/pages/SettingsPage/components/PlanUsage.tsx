@@ -22,17 +22,17 @@ function UsageRow({ label, capacity, reset }: { label: string; capacity: Capacit
   const description = `${used} of ${limit} used${reserved ? `, ${reserved} reserved` : ''}`;
 
   return (
-    <li className="flex flex-col gap-1.5 py-3">
+    <li className="flex flex-col gap-1.5 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="text-body font-semibold text-ink">{label}</span>
-        <span className="font-mono text-body text-ink">{used} / {limit}</span>
+        <span className="text-14 font-medium leading-18 text-ink">{label}</span>
+        <span className="font-mono text-13 font-medium leading-18 text-ink">{used} / {limit}</span>
       </div>
       <meter className="sr-only" aria-label={label} aria-valuetext={description} max={limit} value={Math.min(occupied, limit)} />
-      <div aria-hidden="true" className="h-2 overflow-hidden rounded-pill bg-surface-soft">
-        <div className={`h-full rounded-pill ${limitLabel ? 'bg-ink' : 'bg-brand-primary-active'}`}
+      <div aria-hidden="true" className="h-1.75 overflow-hidden rounded-pill bg-surface-card">
+        <div className={`h-full rounded-pill ${limitLabel ? 'bg-ink' : 'bg-brand-primary'}`}
           style={{ width: `${Math.min(100, (occupied / limit) * 100)}%` }} />
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-label text-ink-muted">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-12 leading-16 text-ink-muted">
         {reserved > 0 && <span>{reserved} reserved</span>}
         {limitLabel && <span className="font-semibold text-ink">{limitLabel}</span>}
         {reset && <span>Resets {reset}</span>}
@@ -48,15 +48,28 @@ export function PlanUsage({ userId, shopId, timezone, canArchive, email }: {
   const usage = query.data;
 
   return (
-    <section aria-labelledby="plan-usage-heading" className="flex flex-col gap-3">
-      <div className="rounded-card border border-hairline bg-surface-card px-4 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="plan-usage-heading" className="text-body font-semibold text-ink">Plan &amp; usage</h2>
-          {usage && <span className="text-body font-semibold text-ink">{planNames[usage.plan]}</span>}
+    <section aria-labelledby="plan-usage-heading" className="flex flex-col gap-3.5">
+      <div className="rounded-panel border border-hairline bg-surface-canvas p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h2 id="plan-usage-heading" className="text-11 font-semibold uppercase tracking-caps text-ink-muted">
+              Current plan
+            </h2>
+            {usage && (
+              <p className="font-display text-26 font-semibold leading-28 text-ink">
+                {planNames[usage.plan]}
+              </p>
+            )}
+          </div>
+          {usage && (
+            <span className="shrink-0 rounded-pill bg-surface-card px-2.5 py-1 font-mono text-13 font-semibold text-ink">
+              {planPriceLabel(usage.plan)}
+            </span>
+          )}
         </div>
         {usage && (
-          <p className="mt-1 text-label text-ink-muted">
-            {planPriceLabel(usage.plan)} · {subscriptionCatalog[usage.plan].description}
+          <p className="mt-1 text-12 leading-16 text-ink-muted">
+            {subscriptionCatalog[usage.plan].description}
           </p>
         )}
         {!usage && query.isPending && (
@@ -70,13 +83,15 @@ export function PlanUsage({ userId, shopId, timezone, canArchive, email }: {
         )}
         {usage && (
           <>
-            <ul className="mt-1 divide-y divide-hairline" aria-label="Capacity limits">
+            <ul className="mt-2.5 divide-y divide-hairline-soft border-t border-hairline-soft" aria-label="Capacity limits">
               <UsageRow label="Recipes" capacity={usage.recipes} />
               <UsageRow label="Receipts this month" capacity={usage.receipts} reset={formatUsageReset(usage.receipts.resetsAt, timezone)} />
             </ul>
-            <Button variant="secondary" size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>
-              Refresh usage
-            </Button>
+            <div className="mt-2">
+              <Button variant="secondary" size="sm" loading={query.isFetching} onClick={() => void query.refetch()}>
+                Refresh usage
+              </Button>
+            </div>
           </>
         )}
       </div>

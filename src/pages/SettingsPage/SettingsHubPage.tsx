@@ -41,7 +41,7 @@ const TeamSummaryRow: React.FC<TeamSummaryRowProps> = ({
   return (
     <SettingsRow
       to="/settings/team"
-      icon={<IconUsers className="size-4.5" />}
+      icon={<IconUsers className="size-4" />}
       title="Team"
       summary={summary}
     />
@@ -98,19 +98,19 @@ const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
     <>
       <section
         aria-label="Active shop"
-        className="flex items-center gap-3 rounded-card bg-surface-dark p-4 text-ink-on-dark"
+        className="flex items-center gap-3 rounded-panel bg-surface-dark px-4 py-3.5 text-ink-on-dark"
       >
         <span
           aria-hidden="true"
-          className="grid size-11 shrink-0 place-items-center rounded-input bg-surface-dark-elevated text-brand-primary"
+          className="grid size-10 shrink-0 place-items-center rounded-control bg-surface-dark-elevated text-brand-primary"
         >
           <IconStore className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-22 font-semibold leading-tight text-ink-on-dark">
+          <p className="truncate font-display text-22 font-semibold leading-24 tracking-display-xs text-ink-on-dark">
             {activeShop.name}
           </p>
-          <p className="truncate text-label text-ink-on-dark-soft">
+          <p className="truncate text-12 leading-16 text-ink-on-dark-soft">
             {heroSubtitle}
           </p>
         </div>
@@ -119,30 +119,30 @@ const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
           onClick={onOpenSwitchSheet}
           aria-haspopup="dialog"
           aria-expanded={switchSheetOpen}
-          className="pressable inline-flex shrink-0 items-center gap-1 rounded-pill bg-surface-dark-elevated px-3.5 py-2 text-label font-semibold text-ink-on-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
+          className="pressable inline-flex shrink-0 items-center gap-1 rounded-pill border border-ink-on-dark/15 bg-surface-dark-elevated px-2.5 py-1.5 text-12 font-medium text-ink-on-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
         >
           <span>Switch</span>
-          <span aria-hidden="true">▾</span>
+          <span aria-hidden="true" className="text-ink-on-dark-soft">▾</span>
         </button>
       </section>
 
       <section
         aria-labelledby="settings-shop-section"
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-1.5"
       >
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 id="settings-shop-section" className="eyebrow truncate">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h2 id="settings-shop-section" className="truncate text-11 font-semibold uppercase tracking-caps text-ink-muted">
             {activeShop.name}
           </h2>
-          <span className="shrink-0 text-label text-ink-muted">
+          <span className="shrink-0 text-11 font-medium text-ink-muted-soft">
             Active shop
           </span>
         </div>
-        <div className="divide-y divide-hairline overflow-hidden rounded-card border border-hairline bg-surface-card">
+        <div className="divide-y divide-hairline-soft overflow-hidden rounded-input border border-hairline bg-surface-canvas">
           {canViewSettings ? (
             <SettingsRow
               to="/settings/shop"
-              icon={<IconSliders className="size-4.5" />}
+              icon={<IconSliders className="size-4" />}
               title="Shop & pricing"
               summary={pricingSummary}
             />
@@ -156,7 +156,7 @@ const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
           ) : null}
           <SettingsRow
             to="/settings/plan"
-            icon={<IconCreditCard className="size-4.5" />}
+            icon={<IconCreditCard className="size-4" />}
             title="Plan & billing"
             summary={planSummary}
           />
@@ -263,20 +263,20 @@ export const SettingsHubPage: React.FC = () => {
 
           <section
             aria-labelledby="settings-account-section"
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-1.5"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 id="settings-account-section" className="eyebrow shrink-0">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h2 id="settings-account-section" className="shrink-0 text-11 font-semibold uppercase tracking-caps text-ink-muted">
                 ACCOUNT
               </h2>
-              <span className="truncate text-label text-ink-muted">
+              <span className="truncate text-12 text-ink-muted">
                 {email}
               </span>
             </div>
-            <div className="divide-y divide-hairline overflow-hidden rounded-card border border-hairline bg-surface-card">
+            <div className="divide-y divide-hairline-soft overflow-hidden rounded-input border border-hairline bg-surface-canvas">
               <SettingsRow
                 to="/settings/invites"
-                icon={<IconEnvelope className="size-4.5" />}
+                icon={<IconEnvelope className="size-4" />}
                 title="Shop invitations"
                 summary={invitesSummary.summary}
                 highlightSummary={invitesSummary.highlightSummary}
@@ -284,13 +284,13 @@ export const SettingsHubPage: React.FC = () => {
               />
               <SettingsRow
                 to="/settings/security"
-                icon={<IconShield className="size-4.5" />}
+                icon={<IconShield className="size-4" />}
                 title="Sign-in & security"
                 summary={securitySummary}
               />
               {installApp?.canInstall ? (
                 <SettingsRow
-                  icon={<IconSmartphone className="size-4.5" />}
+                  icon={<IconSmartphone className="size-4" />}
                   title="Install app"
                   summary="Add Neuton to your home screen"
                   disabled={installApp.busy}
@@ -304,9 +304,9 @@ export const SettingsHubPage: React.FC = () => {
             type="button"
             disabled={signingOut}
             onClick={() => void handleSignOut()}
-            className="pressable mt-1 flex w-full items-center justify-center gap-2 rounded-pill border border-hairline bg-surface-card py-3 text-body font-medium text-ink disabled:opacity-50"
+            className="pressable mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-control border border-hairline bg-surface-canvas text-14 font-medium text-semantic-error disabled:opacity-50"
           >
-            <IconLogout className="size-4.5" />
+            <IconLogout className="size-4" />
             <span>Sign out</span>
           </button>
         </main>

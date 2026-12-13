@@ -269,7 +269,7 @@ describe("SettingsHubPage", () => {
     });
     expect(invitesLink).toHaveAttribute("href", "/settings/invites");
     const unreadText = await within(invitesLink).findByText("1 new invitation");
-    expect(unreadText).toHaveClass("text-semantic-error");
+    expect(unreadText).toHaveClass("text-brand-primary-active");
     expect(
       invitesLink.querySelector(".bg-semantic-error"),
     ).not.toBeNull();
