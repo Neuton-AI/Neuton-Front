@@ -40,7 +40,9 @@ async function openInbox(hasShop = false, route = "/profile/invites", liveNotifi
   const routes = (
     <Routes>
       <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/settings" element={<ProfilePage />} />
       <Route path="/profile/invites" element={<ShopInvitesPage />} />
+      <Route path="/settings/invites" element={<ShopInvitesPage />} />
       <Route path="/dashboard" element={<h1>Shop dashboard</h1>} />
     </Routes>
   );
@@ -109,7 +111,11 @@ it("shows unread invites in Profile and marks only the unread invitations shown 
   expect(batches).toEqual([]);
   await user.click(invites);
   await waitFor(() => expect(batches).toEqual([[first.id]]));
-  await user.click(screen.getByRole("link", { name: "Back to Profile" }));
+  const backLink = screen.getByRole("link", { name: "Settings" });
+  expect(backLink).toHaveAttribute("href", "/settings");
+  expect(screen.getByRole("heading", { level: 1, name: "Shop invitations" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
+  await user.click(backLink);
   expect(await screen.findByRole("link", { name: "My Invites" })).toBeVisible();
 
   pending.push(late);
@@ -140,7 +146,9 @@ it.each([false, true])("accepts an invitation and waits for Open shop (existing 
   await user.click(screen.getByRole("button", { name: "Accept" }));
   const openShop = await screen.findByRole("button", { name: "Open shop" });
   expect(openShop).toBeEnabled();
-  expect(screen.getByRole("heading", { name: "My Invites" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 1, name: "Shop invitations" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+  expect(screen.queryByRole("button", { name: /sign out/i })).toBeNull();
   expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   if (hasShop) expect(localStorage.getItem(activeShopKey)).toBe(existingShop.id);
   await user.click(openShop);
