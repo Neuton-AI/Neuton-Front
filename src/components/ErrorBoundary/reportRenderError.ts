@@ -1,4 +1,4 @@
-import { faro, type TransportItem } from "@grafana/faro-web-sdk";
+import { faro, TransportItemType, type EventEvent, type TransportItem } from "@grafana/faro-web-sdk";
 import { matchPath } from "react-router-dom";
 
 const renderErrorType = "ReactRenderError";
@@ -29,7 +29,7 @@ export function reportRenderError(pathname: string, componentStack: string | nul
   });
 }
 
-export function redactFaroPageUrl(item: TransportItem): TransportItem {
+function redactFaroPageUrl(item: TransportItem): TransportItem {
   const page = item.meta.page;
   if (!page?.url) return item;
 
@@ -38,4 +38,25 @@ export function redactFaroPageUrl(item: TransportItem): TransportItem {
 
   // Faro uses the first item's metadata for the entire batch.
   return { ...item, meta: { ...item.meta, page: { ...page, url: origin + route } } };
+}
+
+function isSuccessfulApiResource(attributes: EventEvent["attributes"]): boolean {
+  if (!attributes?.name || !/^2\d{2}$/.test(attributes.responseStatus ?? "")) return false;
+
+  try {
+    const url = new URL(attributes.name);
+    return url.origin === window.location.origin && url.pathname.startsWith("/api/v1/");
+  } catch {
+    return false;
+  }
+}
+
+export function prepareFaroItem(item: TransportItem): TransportItem | null {
+  if (item.type === TransportItemType.EVENT) {
+    const { name, attributes } = item.payload as EventEvent;
+    if (name === "faro.tracing.fetch") return null;
+    if (name === "faro.performance.resource" && isSuccessfulApiResource(attributes)) return null;
+  }
+
+  return redactFaroPageUrl(item);
 }
