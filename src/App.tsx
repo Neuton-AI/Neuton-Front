@@ -3,6 +3,7 @@ import { AuthPage } from "@/pages/AuthPage/AuthPage";
 import { GoogleCompletionPage } from "@/pages/AuthPage/GoogleCompletionPage";
 import { googleCompletionPath } from "@/features/auth/google-return";
 import { LandingPage } from "@/pages/LandingPage/LandingPage";
+import { PrivacyPage, RefundsPage, TermsPage } from "@/pages/LegalPage/LegalPage";
 import { ErrorPage } from "@/pages/ErrorPage/ErrorPage";
 import { SyncStatus } from "@/features/sync/SyncStatus";
 import { useAppChrome } from "@/features/pwa/useAppChrome";
@@ -19,6 +20,9 @@ export const App: React.FC = () => {
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/landing" element={<LandingPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/refunds" element={<RefundsPage />} />
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path={googleCompletionPath} caseSensitive element={<GoogleCompletionPage />} />

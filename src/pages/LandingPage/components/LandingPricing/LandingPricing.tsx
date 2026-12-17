@@ -1,6 +1,7 @@
 import type React from "react";
 import { Link } from "react-router-dom";
 import { billingTerms, paddleRefundPolicyUrl, subscriptionCatalog, type CatalogPlan } from "@/features/billing/catalog";
+import { legalInfo } from "@/features/legal/legalInfo";
 
 const TIERS: CatalogPlan[] = ["free", "solo", "team"];
 
@@ -70,9 +71,14 @@ export const LandingPricing: React.FC = () => {
           <li>{billingTerms.inclusive}</li>
           <li>{billingTerms.total}</li>
         </ul>
-        <a href={paddleRefundPolicyUrl} target="_blank" rel="noreferrer" className="w-fit font-medium text-brand-primary-active underline">
-          Paddle refund policy
-        </a>
+        <div className="flex flex-wrap gap-4">
+          <Link to="/refunds" className="w-fit font-medium text-brand-primary-active underline">
+            Refund &amp; cancellation policy
+          </Link>
+          <a href={paddleRefundPolicyUrl} target="_blank" rel="noreferrer" className="w-fit font-medium text-brand-primary-active underline">
+            Paddle refund policy
+          </a>
+        </div>
       </div>
     </section>
   );
@@ -91,28 +97,31 @@ export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => 
           Neuton
         </span>
       </div>
-      <nav className="flex w-60 flex-wrap gap-x-7 gap-y-3 font-sans text-14 leading-20 text-ink-on-dark-muted">
-        <a href="#features" className="transition-colors hover:text-white">
+      <nav className="flex w-72 flex-wrap gap-x-7 gap-y-3 font-sans text-14 leading-20 text-ink-on-dark-muted">
+        <a href="/#features" className="transition-colors hover:text-white">
           Features
         </a>
-        <a href="#pricing" className="transition-colors hover:text-white">
+        <a href="/#pricing" className="transition-colors hover:text-white">
           Pricing
         </a>
         <Link to="/signin" state={{ from: returnTo }} className="transition-colors hover:text-white">
           Log in
         </Link>
         <a
-          href="mailto:support@neuton.app"
+          href={`mailto:${legalInfo.supportEmail}`}
           className="transition-colors hover:text-white"
         >
           Contact
         </a>
-        <a href="#privacy" className="transition-colors hover:text-white">
+        <Link to="/privacy" className="transition-colors hover:text-white">
           Privacy
-        </a>
-        <a href="#terms" className="transition-colors hover:text-white">
+        </Link>
+        <Link to="/terms" className="transition-colors hover:text-white">
           Terms
-        </a>
+        </Link>
+        <Link to="/refunds" className="transition-colors hover:text-white">
+          Refunds
+        </Link>
       </nav>
       <div className="h-px w-full bg-surface-dark-elevated" />
       <p className="font-sans text-13 leading-18 text-ink-on-dark-soft">
