@@ -332,7 +332,7 @@ describe("CatalogPage recipes tab incomplete cost", () => {
     };
   }
 
-  it("shows the known partial unit cost for a recipe with unlinked ingredients", async () => {
+  it("shows the known partial recipe cost for a recipe with unlinked ingredients", async () => {
     api.apiFetch.mockImplementation(async (path: string) => {
       if (path.startsWith("/recipes")) {
         return { recipes: [makeRecipe(), { ...makeRecipe(), id: "archived", name: "Archived cake", isActive: false }] };
@@ -343,7 +343,7 @@ describe("CatalogPage recipes tab incomplete cost", () => {
 
     renderWithRouter(<CatalogPage />, { route: "/catalog" });
 
-    expect(await screen.findByText("$0.43 (Partial)")).toBeInTheDocument();
+    expect(await screen.findByText("$1.70 (Partial)")).toBeInTheDocument();
     expect(screen.queryByText("Archived cake")).toBeNull();
     expect(screen.queryByText("No price yet")).toBeNull();
     expect(screen.queryByText(/ingredients linked/)).toBeNull();

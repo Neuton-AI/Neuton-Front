@@ -45,12 +45,12 @@ it.each(["עוגת שוקולד עם קרם וניל", "Chocolate cake", "123 ע
 );
 
 it.each([null, 0])(
-  "distinguishes an unavailable unit cost from zero (%s)",
-  (unitCost) => {
+  "distinguishes an unavailable recipe cost from zero (%s)",
+  (batchCost) => {
     const base = buildRecipe();
     const recipe = {
       ...base,
-      costing: { ...base.costing, unitCost },
+      costing: { ...base.costing, batchCost },
       total: 1,
       linked: 1,
       incomplete: false,
@@ -62,7 +62,7 @@ it.each([null, 0])(
         state={{ recipeReturnTo: "/catalog" }}
       />,
     );
-    if (unitCost === null) {
+    if (batchCost === null) {
       expect(screen.getByText("No price yet")).toBeInTheDocument();
       expect(screen.queryByText("$0.00")).toBeNull();
     } else {

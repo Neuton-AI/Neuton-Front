@@ -19,16 +19,16 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
 }) => {
   const { incomplete } = recipe;
   const status = recipe.localUpload ? "uploading" : recipe.status;
-  let { unitCost } = recipe.costing;
+  let recipeCost = recipe.costing.batchCost;
   const partialUnitCost = recipe.orderPricing?.unitCost;
-  if (incomplete && unitCost == null && partialUnitCost?.trim()) {
-    unitCost = Number(partialUnitCost);
+  if (incomplete && recipeCost == null && partialUnitCost?.trim()) {
+    recipeCost = recipe.costing.ingredientsCost + recipe.costing.laborCost;
   }
 
   let costLabel = incomplete ? "incomplete" : "No price yet";
-  if (unitCost != null && Number.isFinite(unitCost)) {
+  if (recipeCost != null && Number.isFinite(recipeCost)) {
     const suffix = incomplete ? " (Partial)" : "";
-    costLabel = `${formatMoney(unitCost, currency)}${suffix}`;
+    costLabel = `${formatMoney(recipeCost, currency)}${suffix}`;
   }
   return (
     <article className="catalog-card">
@@ -60,7 +60,7 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
             {recipe.prepTimeMinutes} min
           </p>
           <p className="catalog-card__metadata flex flex-wrap items-center gap-x-1.5">
-            Unit cost{" "}
+            Recipe cost{" "}
             <span className="catalog-card__amount">
               {costLabel}
             </span>

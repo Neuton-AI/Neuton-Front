@@ -25,7 +25,7 @@ it("keeps recipe capture out of a Member's catalog entry point", async () => {
   expect(screen.getByRole("link", { name: "Scan or upload" })).toHaveAttribute("href", "/capture");
   expect(screen.queryByText("Tap + to scan or upload")).toBeNull();
 });
-it("shows the unit cost for supermarket-linked ingredients without optional server counts", async () => {
+it("shows the recipe cost for supermarket-linked ingredients without optional server counts", async () => {
   const recipe = buildRecipe();
   recipe.costing.ingredients[0]!.generalPriceId = "price-1";
   server.use(
@@ -36,7 +36,7 @@ it("shows the unit cost for supermarket-linked ingredients without optional serv
   renderWithRouter(<CatalogPage />);
   expect(
     await screen.findByRole("link", { name: /Tomato Soup/ }),
-  ).toHaveTextContent("Unit cost $2.10");
+  ).toHaveTextContent("Recipe cost $8.40");
   expect(screen.queryByText(/cost incomplete/)).toBeNull();
 });
 
