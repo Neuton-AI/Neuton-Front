@@ -1,10 +1,11 @@
 import type React from "react";
+import { Carousel } from "@/components/Carousel/Carousel";
+import { useCarousel } from "@/components/Carousel/Carousel.module";
 import { IconClose } from "@/components/icons";
 import { CaptureDialog } from "../CaptureDialog/CaptureDialog";
 import type { CapturePageModel } from "../../CapturePage.module";
 import { CaptureReviewActions } from "./CaptureReviewActions/CaptureReviewActions";
-import { CaptureReviewCarousel } from "./CaptureReviewCarousel/CaptureReviewCarousel";
-import { useCaptureReview } from "./CaptureReview.module";
+import { SourcePreview } from "../SourcePreview/SourcePreview";
 
 interface ICaptureReview {
   model: CapturePageModel;
@@ -18,10 +19,10 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
   setInstant,
 }) => {
   const sources = model.reviewSources;
-  const review = useCaptureReview({
-    reviewIndex: model.reviewIndex,
+  const review = useCarousel({
+    index: model.reviewIndex,
     count: sources.length,
-    setReviewIndex: model.setReviewIndex,
+    setIndex: model.setReviewIndex,
     setInstant,
   });
   const selected =
@@ -45,19 +46,27 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
         </button>
         <h2>Review</h2>
       </header>
-      <CaptureReviewCarousel
-        sources={sources}
-        reviewIndex={model.reviewIndex}
-        onKeyDown={review.onKeyDown}
-        onPointerDown={review.onPointerDown}
-        onPointerCancel={review.onPointerCancel}
-        onPointerUp={review.onPointerUp}
+      <Carousel
+        label="Document sources"
+        className="capture-carousel"
+        items={sources}
+        index={model.reviewIndex}
+        itemKey={(source) => source.id}
+        controls={review}
+        renderSlide={(source, index) => (
+          <>
+            <SourcePreview source={source} />
+            <span className="capture-review-count">
+              {index + 1} of {sources.length}
+            </span>
+          </>
+        )}
       />
       <nav className="capture-review-nav" aria-label="Navigate sources">
         <button
           type="button"
           disabled={model.reviewIndex === 0}
-          onClick={() => review.stepReview(-1)}
+          onClick={() => review.step(-1)}
         >
           ← Previous
         </button>
@@ -67,7 +76,7 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
         <button
           type="button"
           disabled={model.reviewIndex === sources.length - 1}
-          onClick={() => review.stepReview(1)}
+          onClick={() => review.step(1)}
         >
           Next →
         </button>

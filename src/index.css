@@ -55,6 +55,9 @@
     --color-deleted-border: 201 199 193; /* #C9C7C1 */
     --color-deleted-badge: 229 225 216; /* #E5E1D8 */
 
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
     /* Keep controls clear of cutouts and gesture areas in either orientation. */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);

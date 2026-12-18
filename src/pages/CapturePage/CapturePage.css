@@ -1,7 +1,5 @@
 .capture-page,
 .capture-dialog {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   /* Capture-only shades, stored as channels so the stylesheet holds no hex. */
   --capture-card-surface: 242 238 228;
   --capture-card-back: 228 216 194;
@@ -464,23 +462,15 @@
   margin: max(48px, calc(var(--safe-top) + 16px)) 16px 16px;
 }
 .capture-carousel {
+  --carousel-slide-offset: 80px;
   height: 452px;
-  overflow: hidden;
-  touch-action: pan-y;
 }
-.capture-carousel-track {
-  display: flex;
+.capture-carousel .carousel-track {
   gap: 12px;
-  width: 100%;
-  height: 452px;
   margin-left: 20px;
-  transition: transform 200ms var(--ease-in-out);
 }
-.capture-review-card {
-  position: relative;
+.capture-carousel .carousel-slide {
   width: calc(100% - 92px);
-  height: 452px;
-  flex-shrink: 0;
   border-radius: 20px;
   overflow: hidden;
   background: rgb(var(--capture-surface));
@@ -491,11 +481,11 @@
     transform 200ms var(--ease-in-out),
     opacity 200ms var(--ease-out);
 }
-.capture-review-card[data-active] {
+.capture-carousel .carousel-slide[data-active] {
   transform: scale(1);
   opacity: 1;
 }
-.capture-review-card .capture-source-image {
+.capture-carousel .capture-source-image {
   object-fit: contain;
 }
 .capture-review-count {
@@ -588,14 +578,11 @@
 @media (prefers-reduced-motion: reduce) {
   .capture-dialog,
   .capture-dialog[open],
-  .capture-review-card,
-  .capture-review-card[data-active] {
+  .capture-carousel .carousel-slide,
+  .capture-carousel .carousel-slide[data-active] {
     transform: none;
     transition-property: opacity, display, overlay;
     transition-duration: 150ms;
-  }
-  .capture-carousel-track {
-    transition: none;
   }
   .capture-close:active,
   .capture-action:active .capture-action-circle,

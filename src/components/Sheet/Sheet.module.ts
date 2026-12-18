@@ -23,6 +23,8 @@ export function useSheet({ open, onClose }: Props) {
     sheetRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // A nested native modal owns Escape and Tab while it is in the top layer.
+      if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
       if (event.key === "Escape") {
         closeAction.current();
         return;

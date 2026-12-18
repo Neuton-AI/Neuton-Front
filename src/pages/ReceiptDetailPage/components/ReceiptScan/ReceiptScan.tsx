@@ -1,5 +1,5 @@
 import type React from "react";
-import { DocumentSources } from "@/components/DocumentSources/DocumentSources";
+import { DocumentSourceCarousel } from "@/components/DocumentSourceCarousel/DocumentSourceCarousel";
 import { SheetSection } from "@/components/Sheet/Sheet";
 import { IconReceipt } from "@/components/icons";
 import type { ReceiptDetailPageModel } from "../../ReceiptDetailPage.module";
@@ -22,7 +22,7 @@ export const ReceiptScan: React.FC<IReceiptScan> = ({
     <div className="shrink-0">
       <SheetSection title="Original scan">
         {sources.length ? (
-          <DocumentSources userId={userId} shopId={shopId} sources={sources} />
+          <DocumentSourceCarousel key={receipt.id} userId={userId} shopId={shopId} sources={sources} />
         ) : (
           <div className="flex flex-col items-center gap-2 px-6 text-center">
             <IconReceipt className="h-7 w-7 text-ink-muted-soft" />

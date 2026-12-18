@@ -253,6 +253,30 @@ describe("RecipeDetailPage verification", () => {
   });
 });
 
+it("shows original scans in one carousel on the recipe detail sheet", async () => {
+  const user = userEvent.setup();
+  const source = {
+    sourceId: "scan-1",
+    storagePath: "shop-1/scan-1.jpg",
+    contentType: "image/jpeg",
+    originalFilename: "scan-1.jpg",
+  };
+  api.apiFetch.mockResolvedValue({
+    recipe: buildRecipe({
+      sources: [
+        source,
+        { ...source, sourceId: "scan-2", storagePath: "shop-1/scan-2.jpg", originalFilename: "scan-2.jpg" },
+      ],
+    }),
+  });
+  renderDetail();
+
+  await user.click(await screen.findByRole("button", { name: "Next preview" }));
+
+  expect(screen.getByRole("button", { name: "Expand preview of scan-2.jpg" })).toBeVisible();
+  expect(screen.getByText("2 of 2")).toBeVisible();
+});
+
 describe("RecipeDetailPage archive", () => {
   it("offers the archive action to owners on a verified recipe", async () => {
     const current = mockApi();

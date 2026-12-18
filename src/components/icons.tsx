@@ -2,6 +2,28 @@
 
 import type React from "react";
 
+export const IconEye: React.FC<IIconProps> = ({ className, strokeWidth }) => (
+  <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth={strokeWidth ?? 1.7} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+    <circle cx="12" cy="12" r="2.5" />
+  </svg>
+);
+
+export const IconDownload: React.FC<IIconProps> = ({ className, strokeWidth }) => (
+  <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth={strokeWidth ?? 1.7} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" />
+  </svg>
+);
+
+export const IconExpand: React.FC<IIconProps> = ({ className, strokeWidth }) => (
+  <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth={strokeWidth ?? 1.7} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5" />
+  </svg>
+);
+
 interface IIconProductLink {
   className?: string;
   strokeWidth?: number;

@@ -1,5 +1,5 @@
 import type React from "react";
-import { DocumentSources } from "@/components/DocumentSources/DocumentSources";
+import { DocumentSourceCarousel } from "@/components/DocumentSourceCarousel/DocumentSourceCarousel";
 import { Sheet, SheetBadge, SheetSection } from "@/components/Sheet/Sheet";
 import { ErrorState } from "@/components/feedback";
 import { IconBox } from "@/components/icons";
@@ -75,7 +75,8 @@ export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
             <RecipeSteps steps={model.steps} />
             {recipe.sources?.length ? (
               <SheetSection title="Original scans">
-                <DocumentSources
+                <DocumentSourceCarousel
+                  key={recipe.id}
                   userId={model.userId}
                   shopId={model.activeShopId}
                   sources={recipe.sources}

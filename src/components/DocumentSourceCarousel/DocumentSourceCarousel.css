@@ -1,0 +1,39 @@
+.document-source-fullscreen {
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(8px, var(--safe-top)) max(12px, var(--safe-right))
+    max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(var(--color-surface-dark));
+  color: rgb(var(--color-ink-on-dark));
+}
+
+.document-source-fullscreen[open] {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .document-source-fullscreen[open] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .document-source-fullscreen[open] {
+    transition: opacity 150ms var(--ease-out);
+  }
+
+  @starting-style {
+    .document-source-fullscreen[open] {
+      transform: none;
+    }
+  }
+}

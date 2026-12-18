@@ -108,6 +108,7 @@ it("saves a merchant correction during review and retains the filename in detail
     await screen.findByRole("heading", { name: "Unknown merchant" }),
   ).toBeInTheDocument();
   expect(screen.getByText("builder.png")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Expand preview of builder.png" })).toBeVisible();
   await user.type(
     screen.getByRole("textbox", { name: "Merchant name" }),
     "  Market  ",
