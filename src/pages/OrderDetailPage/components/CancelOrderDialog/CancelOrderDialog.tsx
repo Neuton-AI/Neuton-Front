@@ -4,6 +4,7 @@ import { InlineNotice } from '@/components/feedback';
 import { Input } from '@/components/ui';
 import type { CancelOrderBody, OrderDetail } from '@/features/orders/types';
 import { formatQuantity } from '@/lib/format';
+import { isInventoryEnabled } from '@/lib/featureFlags';
 import { useCancelOrderDialog, type CancellationLine } from './CancelOrderDialog.module';
 
 interface ICancelOrderDialog {
@@ -41,6 +42,7 @@ const StockLine: React.FC<IStockLine> = ({ line, select, setQuantity }) => (
 export const CancelOrderDialog: React.FC<ICancelOrderDialog> = ({ order, currency, pending = false,
   loading = false, error, onReload, onConfirm, onCancel }) => {
   const model = useCancelOrderDialog(order, currency, onConfirm);
+  const inventoryEnabled = isInventoryEnabled();
   return <ConfirmDialog open variant="standard" confirmTone="danger" title="Cancel order"
     description={`Order #${order.orderNumber}${order.customerName ? ` · ${order.customerName}` : ''}`}
     cancelLabel="Keep order" confirmLabel={model.permanent ? 'Delete order' : 'Cancel order'}
@@ -56,7 +58,7 @@ export const CancelOrderDialog: React.FC<ICancelOrderDialog> = ({ order, currenc
           </label>)}
         </div>
       </fieldset>
-      {model.madeItems && <fieldset disabled={pending || loading} className="min-w-0">
+      {inventoryEnabled && model.madeItems && <fieldset disabled={pending || loading} className="min-w-0">
         <legend className="mb-2 text-label font-semibold">Add finished items to inventory?</legend>
         <div className="flex justify-between gap-2 text-label text-ink-muted"><span>Items ordered</span><span>Qty to add</span></div>
         <ul className="divide-y divide-hairline">{model.lines.map(line => <StockLine key={line.id} line={line}
@@ -67,7 +69,7 @@ export const CancelOrderDialog: React.FC<ICancelOrderDialog> = ({ order, currenc
         {model.permanent ? <><strong>This order will be permanently deleted.</strong><p>No payment is recorded. The order number stays retired.</p></> : <>
           {model.refund && <strong>Refund due · {model.refund}</strong>}
           <p>The order stays in history as Canceled.</p>
-          {model.madeItems && (model.selected.length ? <ul>{model.selected.map(line => <li key={line.id}>{line.name} · {line.entered || '—'} to add</li>)}</ul> : <p>No stock will be added.</p>)}
+          {inventoryEnabled && model.madeItems && (model.selected.length ? <ul>{model.selected.map(line => <li key={line.id}>{line.name} · {line.entered || '—'} to add</li>)}</ul> : <p>No stock will be added.</p>)}
         </>}
       </div>}
       {loading && <p role="status" className="text-label text-ink-muted">Checking the current order…</p>}
