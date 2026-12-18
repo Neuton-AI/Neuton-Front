@@ -41,25 +41,25 @@ Task 1: featureFlags.ts + vite-env.d.ts + .env.example + unit tests
 ## Task List
 
 ### Phase 1: Foundation
-- [ ] **Task 1:** Add `isInventoryEnabled()` feature flag helper, Vite env type, `.env.example`, and unit tests
+- [x] **Task 1:** Add `isInventoryEnabled()` feature flag helper, Vite env type, `.env.example`, and unit tests
 
 ### Phase 2: In-App Inventory Visibility (Vertical Slices)
-- [ ] **Task 2:** Gate Catalog `Inventory` tab and `/catalog?tab=inventory` fallback
-- [ ] **Task 3:** Gate Order Cancellation inventory prompt and cancelled-order stock summary
-- [ ] **Task 4:** Gate Recipe Detail stock badge and Recipe/Receipt screen-reader inventory labels
+- [x] **Task 2:** Gate Catalog `Inventory` tab and `/catalog?tab=inventory` fallback
+- [x] **Task 3:** Gate Order Cancellation inventory prompt and cancelled-order stock summary
+- [x] **Task 4:** Gate Recipe Detail stock badge and Recipe/Receipt screen-reader inventory labels
 
 ### Checkpoint 1: In-App Slices Complete
-- [ ] Focused tests for Tasks 1–4 pass; `npm run check:tokens && npm run typecheck` pass cleanly
+- [x] Focused tests for Tasks 1–4 pass; `npm run check:tokens && npm run typecheck` pass cleanly
 
 ### Phase 3: Public & Legal Copy
-- [ ] **Task 5:** Gate Landing Page marketing copy (Hero, Features, How It Works)
-- [ ] **Task 6:** Append `(in development)` to Legal Page inventory mentions when disabled
+- [x] **Task 5:** Gate Landing Page marketing copy (Hero, Features, How It Works)
+- [x] **Task 6:** Append `(in development)` to Legal Page inventory mentions when disabled
 
 ### Checkpoint 2: Complete
-- [ ] `npm run verify` passes cleanly under default (`VITE_ENABLE_INVENTORY` unset)
-- [ ] Production build succeeds with `VITE_ENABLE_INVENTORY=false`
-- [ ] Zero files modified in `Neuton-Back/`
-- [ ] Ready for PR review
+- [x] `npm run verify` passes cleanly under default (`VITE_ENABLE_INVENTORY` unset)
+- [x] Production build succeeds with `VITE_ENABLE_INVENTORY=false`
+- [x] Zero files modified in `Neuton-Back/`
+- [x] Ready for PR review
 
 ---
 

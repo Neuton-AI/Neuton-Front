@@ -10,14 +10,14 @@
 **Description:** Create the centralized boolean env parser and `isInventoryEnabled()` helper in `src/lib/featureFlags.ts` (defaulting to `true`; `"false"` or `"0"` disables it), declare `VITE_ENABLE_INVENTORY?: string` in `src/vite-env.d.ts`, document `VITE_ENABLE_INVENTORY=true` in `Neuton-Front/.env.example`, and cover all parsing cases with unit tests.
 
 **Acceptance criteria:**
-- [ ] `isInventoryEnabled()` returns `true` when `VITE_ENABLE_INVENTORY` is unset, `""`, `"true"`, `"1"`, or unrecognized, and `false` for `"false"`, `"FALSE"`, `" false "`, or `"0"`.
-- [ ] `src/vite-env.d.ts` types `ImportMetaEnv.VITE_ENABLE_INVENTORY` cleanly with zero TypeScript errors.
-- [ ] `Neuton-Front/.env.example` documents `VITE_ENABLE_INVENTORY=true` with a brief comment explaining its effect.
+- [x] `isInventoryEnabled()` returns `true` when `VITE_ENABLE_INVENTORY` is unset, `""`, `"true"`, `"1"`, or unrecognized, and `false` for `"false"`, `"FALSE"`, `" false "`, or `"0"`.
+- [x] `src/vite-env.d.ts` types `ImportMetaEnv.VITE_ENABLE_INVENTORY` cleanly with zero TypeScript errors.
+- [x] `Neuton-Front/.env.example` documents `VITE_ENABLE_INVENTORY=true` with a brief comment explaining its effect.
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run src/lib/featureFlags.test.ts`
-- [ ] Build succeeds: `npm run typecheck`
-- [ ] Manual check: Confirm `.env.example` contains no real secrets or tokens.
+- [x] Tests pass: `npx vitest run src/lib/featureFlags.test.ts`
+- [x] Build succeeds: `npm run typecheck`
+- [x] Manual check: Confirm `.env.example` contains no real secrets or tokens.
 
 **Dependencies:** None
 
@@ -36,14 +36,14 @@
 **Description:** Update `CatalogPage.module.ts` and `CatalogTabs.tsx` so that when `isInventoryEnabled()` is `false`, the `Inventory` tab is omitted from the visible tabs list, keyboard navigation (`ArrowLeft`/`ArrowRight`/`Home`/`End`) cycles only `Recipes` and `Receipts`, and navigating directly to `/catalog?tab=inventory` falls back to `"recipes"` without enabling `useInventory` or showing an inventory error.
 
 **Acceptance criteria:**
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, `CatalogTabs` renders only `Recipes` and `Receipts` and keyboard navigation wraps between those two tabs.
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, visiting `/catalog?tab=inventory` renders the `Recipes` tab and does not trigger a `GET /inventory` request.
-- [ ] With `VITE_ENABLE_INVENTORY` unset/`"true"`, all 3 tabs and `CatalogInventory` work identically to today.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, `CatalogTabs` renders only `Recipes` and `Receipts` and keyboard navigation wraps between those two tabs.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, visiting `/catalog?tab=inventory` renders the `Recipes` tab and does not trigger a `GET /inventory` request.
+- [x] With `VITE_ENABLE_INVENTORY` unset/`"true"`, all 3 tabs and `CatalogInventory` work identically to today.
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run src/pages/CatalogPage/tests/CatalogPage.module.test.ts src/pages/CatalogPage/tests/CatalogPage.test.tsx`
-- [ ] Build succeeds: `npm run typecheck`
-- [ ] Manual check: Verify `CatalogInventory.tsx` and `features/inventory/*` remain untouched.
+- [x] Tests pass: `npx vitest run src/pages/CatalogPage/tests/CatalogPage.module.test.ts src/pages/CatalogPage/tests/CatalogPage.test.tsx`
+- [x] Build succeeds: `npm run typecheck`
+- [x] Manual check: Verify `CatalogInventory.tsx` and `features/inventory/*` remain untouched.
 
 **Dependencies:** Task 1
 
@@ -62,14 +62,14 @@
 **Description:** Update `CancelOrderDialog.tsx` and `OrderCancellation.tsx` so that when `isInventoryEnabled()` is `false`, the `"Add finished items to inventory?"` fieldset, stock summary lines (`"to add"` / `"No stock will be added."`), `"Added to inventory"` block, and `"No finished stock added."` text are hidden, while `"Was anything made for this order?"` stays visible and cancellation silently submits `{ madeItems, stockItems: [] }`.
 
 **Acceptance criteria:**
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, selecting `"Yes"` for `"Was anything made for this order?"` does not render `"Add finished items to inventory?"` or `"No stock will be added."`, and confirming still submits `{ madeItems: true, stockItems: [] }`.
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, `OrderCancellation` renders production status and timestamp but hides `"Added to inventory"` and `"No finished stock added."`.
-- [ ] With `VITE_ENABLE_INVENTORY` unset/`"true"`, both components behave identically to today.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, selecting `"Yes"` for `"Was anything made for this order?"` does not render `"Add finished items to inventory?"` or `"No stock will be added."`, and confirming still submits `{ madeItems: true, stockItems: [] }`.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, `OrderCancellation` renders production status and timestamp but hides `"Added to inventory"` and `"No finished stock added."`.
+- [x] With `VITE_ENABLE_INVENTORY` unset/`"true"`, both components behave identically to today.
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run src/pages/OrderDetailPage/tests/CancelOrderDialog.test.tsx src/pages/OrderDetailPage/tests/OrderDetailPage.test.tsx`
-- [ ] Build succeeds: `npm run typecheck`
-- [ ] Manual check: Verify `CancelOrderDialog.module.ts` and `features/orders/types.ts` keep `stockItems` / `stockAdded` contracts intact.
+- [x] Tests pass: `npx vitest run src/pages/OrderDetailPage/tests/CancelOrderDialog.test.tsx src/pages/OrderDetailPage/tests/OrderDetailPage.test.tsx`
+- [x] Build succeeds: `npm run typecheck`
+- [x] Manual check: Verify `CancelOrderDialog.module.ts` and `features/orders/types.ts` keep `stockItems` / `stockAdded` contracts intact.
 
 **Dependencies:** Task 1
 
@@ -88,14 +88,14 @@
 **Description:** Hide the `"In stock"` / `"Short"` badge in `RecipeMeta.tsx` (`RecipeYield`) when `isInventoryEnabled()` is `false`, and neutralize `"inventory"` wording in the screen-reader labels of `RecipeIngredients.tsx` (`"Ingredient linked"` / `"Ingredient not linked"`) and `ReceiptLines.tsx` (`"Extracted, not reviewed. These numbers have not been confirmed yet."`) while keeping recipe cost-linking and receipt invalidation intact.
 
 **Acceptance criteria:**
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, `RecipeYield` shows the batch yield quantity without the `"In stock"` / `"Short"` badge.
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, `RecipeIngredients` dot `aria-label` uses `"Ingredient linked"` / `"Ingredient not linked"` and cost-linking (`Link` button) still works.
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, `ReceiptLines` unverified `sr-only` text reads `"Extracted, not reviewed. These numbers have not been confirmed yet."`.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, `RecipeYield` shows the batch yield quantity without the `"In stock"` / `"Short"` badge.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, `RecipeIngredients` dot `aria-label` uses `"Ingredient linked"` / `"Ingredient not linked"` and cost-linking (`Link` button) still works.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, `ReceiptLines` unverified `sr-only` text reads `"Extracted, not reviewed. These numbers have not been confirmed yet."`.
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run src/pages/RecipeDetailPage/tests/RecipeDetailPage.test.tsx src/pages/ReceiptDetailPage/tests/ReceiptDetailPage.test.tsx`
-- [ ] Build succeeds: `npm run typecheck`
-- [ ] Manual check: Confirm `receiptsApi.ts` still invalidates `inventoryKeys.inventory(shopId)`.
+- [x] Tests pass: `npx vitest run src/pages/RecipeDetailPage/tests/RecipeDetailPage.test.tsx src/pages/ReceiptDetailPage/tests/ReceiptDetailPage.test.tsx`
+- [x] Build succeeds: `npm run typecheck`
+- [x] Manual check: Confirm `receiptsApi.ts` still invalidates `inventoryKeys.inventory(shopId)`.
 
 **Dependencies:** Task 1
 
@@ -111,8 +111,8 @@
 ---
 
 ## Checkpoint 1: After Tasks 1–4 (In-App Slices)
-- [ ] All focused unit and page tests for Tasks 1–4 pass
-- [ ] `npm run check:tokens && npm run typecheck` pass cleanly
+- [x] All focused unit and page tests for Tasks 1–4 pass
+- [x] `npm run check:tokens && npm run typecheck` pass cleanly
 
 ---
 
@@ -121,14 +121,14 @@
 **Description:** Update `LandingHero.tsx`, `LandingFeatures.tsx`, and `LandingHow.tsx` so that when `isInventoryEnabled()` is `false`, the `Inventory` feature card is omitted and `"stock"` is removed from Hero (`"unit costs, margins, and profit."`) and How It Works Step 3 (`"Unit costs, order margins, and profit in one place."`).
 
 **Acceptance criteria:**
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, `LandingFeatures` renders 3 cards (`Recipe costing`, `Orders`, `Dashboard`) and omits `"Inventory"` / `"Stock that updates itself"`.
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, `LandingHero` and `LandingHow` contain no `"stock"` or `"inventory"` copy.
-- [ ] With `VITE_ENABLE_INVENTORY` unset/`"true"`, all landing page copy and 4 feature cards render identically to today.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, `LandingFeatures` renders 3 cards (`Recipe costing`, `Orders`, `Dashboard`) and omits `"Inventory"` / `"Stock that updates itself"`.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, `LandingHero` and `LandingHow` contain no `"stock"` or `"inventory"` copy.
+- [x] With `VITE_ENABLE_INVENTORY` unset/`"true"`, all landing page copy and 4 feature cards render identically to today.
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run src/pages/LandingPage/tests/LandingPage.test.tsx`
-- [ ] Build succeeds: `npm run check:tokens && npm run typecheck`
-- [ ] Manual check: Verify landing page layout and card spacing look balanced with 3 feature cards.
+- [x] Tests pass: `npx vitest run src/pages/LandingPage/tests/LandingPage.test.tsx`
+- [x] Build succeeds: `npm run check:tokens && npm run typecheck`
+- [x] Manual check: Verify landing page layout and card spacing look balanced with 3 feature cards.
 
 **Dependencies:** Task 1
 
@@ -147,13 +147,13 @@
 **Description:** Update `LegalPage.tsx` so that when `isInventoryEnabled()` is `false`, Terms of Service (§2) renders `"track inventory (in development)"` and Privacy Policy (§3) renders `"compute costs, inventory (in development), and order margins"`, while leaving both unchanged when enabled.
 
 **Acceptance criteria:**
-- [ ] With `VITE_ENABLE_INVENTORY="false"`, Terms §2 and Privacy §3 keep their inventory mentions and include `"(in development)"`.
-- [ ] With `VITE_ENABLE_INVENTORY` unset/`"true"`, Terms §2 and Privacy §3 render without `"(in development)"`.
+- [x] With `VITE_ENABLE_INVENTORY="false"`, Terms §2 and Privacy §3 keep their inventory mentions and include `"(in development)"`.
+- [x] With `VITE_ENABLE_INVENTORY` unset/`"true"`, Terms §2 and Privacy §3 render without `"(in development)"`.
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run src/pages/LegalPage/tests/LegalPage.test.tsx`
-- [ ] Build succeeds: `npm run typecheck`
-- [ ] Manual check: Confirm punctuation and grammar read naturally in both flag states.
+- [x] Tests pass: `npx vitest run src/pages/LegalPage/tests/LegalPage.test.tsx`
+- [x] Build succeeds: `npm run typecheck`
+- [x] Manual check: Confirm punctuation and grammar read naturally in both flag states.
 
 **Dependencies:** Task 1
 
@@ -166,7 +166,7 @@
 ---
 
 ## Checkpoint 2: Final Verification
-- [ ] `npm run verify` passes cleanly in `Neuton-Front/` (tokens, lint, typecheck, full test suite, build)
-- [ ] Production build succeeds with `VITE_ENABLE_INVENTORY="false"`
-- [ ] Zero files modified in `Neuton-Back/`
-- [ ] All acceptance criteria in [SPEC-enable-inventory.md](../docs/SPEC-enable-inventory.md) are met
+- [x] `npm run verify` passes cleanly in `Neuton-Front/` (tokens, lint, typecheck, full test suite, build)
+- [x] Production build succeeds with `VITE_ENABLE_INVENTORY="false"`
+- [x] Zero files modified in `Neuton-Back/`
+- [x] All acceptance criteria in [SPEC-enable-inventory.md](../docs/SPEC-enable-inventory.md) are met
