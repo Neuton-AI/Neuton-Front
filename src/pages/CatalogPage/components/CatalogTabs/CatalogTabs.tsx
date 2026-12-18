@@ -1,4 +1,5 @@
 import type React from "react";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 type Tab = "recipes" | "receipts" | "inventory";
 
 const TABS: { key: Tab; label: string }[] = [
@@ -18,11 +19,15 @@ export const CatalogTabs: React.FC<ICatalogTabs> = ({
   onSelect,
   className = "mt-4",
 }) => {
+  const visibleTabs = isInventoryEnabled()
+    ? TABS
+    : TABS.filter((item) => item.key !== "inventory");
+
   const onKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) => {
-    const last = TABS.length - 1;
+    const last = visibleTabs.length - 1;
     let next: number;
     if (event.key === "ArrowRight") next = index === last ? 0 : index + 1;
     else if (event.key === "ArrowLeft") next = index === 0 ? last : index - 1;
@@ -31,7 +36,7 @@ export const CatalogTabs: React.FC<ICatalogTabs> = ({
     else return;
 
     event.preventDefault();
-    onSelect(TABS[next].key);
+    onSelect(visibleTabs[next].key);
     const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
       '[role="tab"]',
     );
@@ -44,7 +49,7 @@ export const CatalogTabs: React.FC<ICatalogTabs> = ({
       aria-label="Catalog section"
       className={`mx-4 flex gap-1 rounded-card border border-hairline bg-surface-soft p-1 ${className}`}
     >
-      {TABS.map(({ key, label }, index) => (
+      {visibleTabs.map(({ key, label }, index) => (
         <button
           key={key}
           id={`catalog-tab-${key}`}

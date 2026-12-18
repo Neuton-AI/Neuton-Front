@@ -7,6 +7,7 @@ import { useInventory } from "@/features/inventory/inventoryApi";
 import { useReceipts } from "@/features/receipts/receiptsApi";
 import { useRecipes } from "@/features/recipes/recipesApi";
 import { ingredientLinkSummary } from "@/features/recipes/selectors";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 import { useLocation, useSearchParams } from "react-router-dom";
 type Tab = "recipes" | "receipts" | "inventory";
 
@@ -27,9 +28,13 @@ export function useCatalogPage() {
   // The tab lives in the URL so Capture can deep-link back to receipts.
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const visibleTabs = isInventoryEnabled()
+    ? TABS
+    : TABS.filter((t) => t.key !== "inventory");
+
   const requestedTab = searchParams.get("tab");
 
-  const tab: Tab = TABS.some((t) => t.key === requestedTab)
+  const tab: Tab = visibleTabs.some((t) => t.key === requestedTab)
     ? (requestedTab as Tab)
     : "recipes";
   const canCreateRecipe = hasPermission("recipes.create");

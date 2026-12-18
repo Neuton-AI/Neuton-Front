@@ -4,7 +4,7 @@ import { renderWithRouter } from "@/test/render";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The receipts tab is where a user goes to find out what happened to an upload,
@@ -97,6 +97,10 @@ function renderCatalog(receipts: Receipt[]) {
 beforeEach(() => {
   api.apiFetch.mockReset();
   membership.role = "owner";
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("CatalogPage inventory tab", () => {
@@ -368,4 +372,40 @@ it.each([
     "href",
     capturePath,
   );
+});
+
+describe("CatalogPage when VITE_ENABLE_INVENTORY is false", () => {
+  it("hides the Inventory tab, wraps keyboard navigation between Recipes and Receipts, and falls back from ?tab=inventory", async () => {
+    vi.stubEnv("VITE_ENABLE_INVENTORY", "false");
+    const user = userEvent.setup();
+    api.apiFetch.mockImplementation(async (path: string) => {
+      if (path.startsWith("/receipts")) return { receipts: [] };
+      if (path.startsWith("/inventory")) return { items: [] };
+      return { recipes: [] };
+    });
+
+    renderWithRouter(<CatalogPage />, { route: "/catalog?tab=inventory" });
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Recipes", "Receipts"]);
+    expect(screen.queryByRole("tab", { name: "Inventory" })).toBeNull();
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+
+    await waitFor(() => expect(api.apiFetch).toHaveBeenCalled());
+    expect(
+      api.apiFetch.mock.calls.some(([path]) => String(path).startsWith("/inventory")),
+    ).toBe(false);
+
+    tabs[0].focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Receipts" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Recipes" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
 });
