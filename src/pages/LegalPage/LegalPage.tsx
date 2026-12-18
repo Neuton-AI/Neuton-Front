@@ -6,6 +6,7 @@ import {
   subscriptionCatalog,
 } from "@/features/billing/catalog";
 import { legalInfo } from "@/features/legal/legalInfo";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 import { LandingFooter } from "@/pages/LandingPage/components/LandingPricing/LandingPricing";
 
 interface ILegalLayout {
@@ -121,9 +122,10 @@ export const TermsPage: React.FC = () => {
         <p>
           {legalInfo.brandName} provides tools for food businesses to organize
           recipes, upload supplier receipts, estimate ingredient costs, track
-          inventory, and manage customer orders. {legalInfo.brandName} is
-          software for managing your business; it does not process food sales or
-          third-party consumer payments.
+          inventory{isInventoryEnabled() ? "" : " (in development)"}, and manage
+          customer orders. {legalInfo.brandName} is software for managing your
+          business; it does not process food sales or third-party consumer
+          payments.
         </p>
       </Section>
 
@@ -317,7 +319,8 @@ export const PrivacyPage: React.FC = () => {
           <li>Authenticate you and operate your shops and team access.</li>
           <li>
             Extract line items from uploaded receipts/recipes and compute costs,
-            inventory, and order margins.
+            inventory{isInventoryEnabled() ? "" : " (in development)"}, and order
+            margins.
           </li>
           <li>
             Enforce subscription entitlements, quotas, and billing status via
