@@ -1,6 +1,14 @@
 import type React from "react";
 import type { RecipeIngredient } from "@/features/recipes/types";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 import { formatQuantity } from "@/lib/format";
+
+function ingredientLinkLabel(linked: boolean, inventoryEnabled: boolean): string {
+  if (inventoryEnabled) {
+    return linked ? "Linked to inventory" : "Not linked to inventory";
+  }
+  return linked ? "Ingredient linked" : "Ingredient not linked";
+}
 
 interface IRecipeIngredients {
   ingredients: RecipeIngredient[];
@@ -15,6 +23,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
   canManage,
   onLink,
 }) => {
+  const inventoryEnabled = isInventoryEnabled();
   if (ingredients.length === 0) {
     return (
       <p className="text-14 leading-155 text-ink-muted">
@@ -32,11 +41,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
           <div className="flex items-center gap-2.5 text-14 leading-155">
             <span
               data-testid={ingredient.linked ? "linked-dot" : "unlinked-dot"}
-              aria-label={
-                ingredient.linked
-                  ? "Linked to inventory"
-                  : "Not linked to inventory"
-              }
+              aria-label={ingredientLinkLabel(ingredient.linked, inventoryEnabled)}
               className={
                 showLinkStatus
                   ? `h-2 w-2 shrink-0 rounded-pill ${ingredient.linked ? "bg-brand-teal" : "bg-brand-primary-active"}`

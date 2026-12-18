@@ -1,4 +1,5 @@
 import type React from "react";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import type { ReceiptDetailPageModel } from "../../ReceiptDetailPage.module";
 import { ReceiptDetailStatus } from "../ReceiptDetailStatus/ReceiptDetailStatus";
@@ -14,6 +15,9 @@ export const ReceiptLines: React.FC<IReceiptLines> = ({
   receipt,
   currency,
 }) => {
+  const unverifiedDescription = isInventoryEnabled()
+    ? "Extracted, not reviewed. These numbers have not been added to inventory yet."
+    : "Extracted, not reviewed. These numbers have not been confirmed yet.";
   return (
     <section
       aria-labelledby="receipt-line-items"
@@ -30,8 +34,7 @@ export const ReceiptLines: React.FC<IReceiptLines> = ({
       </div>
       {receipt.status === "unverified" ? (
         <p id="receipt-review-description" className="sr-only">
-          Extracted, not reviewed. These numbers have not been added to
-          inventory yet.
+          {unverifiedDescription}
         </p>
       ) : null}
       {receipt.items.length === 0 ? (

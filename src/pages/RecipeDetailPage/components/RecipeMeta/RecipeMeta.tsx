@@ -1,6 +1,7 @@
 import type React from "react";
 import { SheetBadge, SheetSection } from "@/components/Sheet/Sheet";
 import { formatQuantity } from "@/lib/format";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 import type { RecipeDetailPageModel } from "../../RecipeDetailPage.module";
 
 type Recipe = NonNullable<RecipeDetailPageModel["recipe"]>;
@@ -26,6 +27,7 @@ interface IRecipeYield {
 }
 
 export const RecipeYield: React.FC<IRecipeYield> = ({ recipe }) => {
+  const inventoryEnabled = isInventoryEnabled();
   return (
     <div className="flex items-center justify-between gap-2 rounded-card bg-surface-card px-3.5 py-3">
       <div className="flex min-w-0 flex-col">
@@ -36,9 +38,11 @@ export const RecipeYield: React.FC<IRecipeYield> = ({ recipe }) => {
           {formatQuantity(recipe.yieldQuantity, recipe.yieldUnit)}
         </p>
       </div>
-      <SheetBadge tone={recipe.costing.inStock ? "success" : "danger"}>
-        {recipe.costing.inStock ? "In stock" : "Short"}
-      </SheetBadge>
+      {inventoryEnabled ? (
+        <SheetBadge tone={recipe.costing.inStock ? "success" : "danger"}>
+          {recipe.costing.inStock ? "In stock" : "Short"}
+        </SheetBadge>
+      ) : null}
     </div>
   );
 };
