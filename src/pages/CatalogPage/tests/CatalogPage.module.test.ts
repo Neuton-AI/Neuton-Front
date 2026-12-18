@@ -5,13 +5,16 @@ import { server } from "@/test/mocks/server";
 import { renderHookWithProviders } from "@/test/render";
 import { act, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useCatalogPage } from "../CatalogPage.module";
 vi.mock(
   "@/features/auth/auth",
   async () => (await import("@/test/auth")).authMock,
 );
 beforeEach(resetAuth);
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 it("prices supermarket-linked recipes consistently with detail", async () => {
   const recipe = buildRecipe();
   recipe.costing.ingredients[0]!.generalPriceId = "price-1";
@@ -46,6 +49,24 @@ it("loads only the selected tab and keeps failures isolated by tab", async () =>
   await waitFor(() => expect(result.current.receipts).toHaveLength(1));
   expect(result.current.tab).toBe("receipts");
   expect(result.current.errors.receipts).toBeUndefined();
+});
+
+it("falls back from ?tab=inventory to recipes without fetching inventory when VITE_ENABLE_INVENTORY is false", async () => {
+  vi.stubEnv("VITE_ENABLE_INVENTORY", "false");
+  let inventoryRequests = 0;
+  server.use(
+    http.get(apiPath("/inventory"), () => {
+      inventoryRequests += 1;
+      return HttpResponse.json({ items: [] });
+    }),
+  );
+  const { result } = renderHookWithProviders(() => useCatalogPage(), {
+    route: "/catalog?tab=inventory",
+  });
+  await waitFor(() => expect(result.current.loadingTab).toBeNull());
+  expect(result.current.tab).toBe("recipes");
+  expect(result.current.showInventoryGrid).toBe(false);
+  expect(inventoryRequests).toBe(0);
 });
 
 vi.mock("@/features/sync/documentsApi", async () => ({

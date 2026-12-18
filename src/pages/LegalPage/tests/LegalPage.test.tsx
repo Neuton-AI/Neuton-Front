@@ -2,7 +2,11 @@ import { LandingPage } from "@/pages/LandingPage/LandingPage";
 import { PrivacyPage, RefundsPage, TermsPage } from "@/pages/LegalPage/LegalPage";
 import { renderWithRouter } from "@/test/render";
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("Legal pages", () => {
   it("renders Terms of Service with Paddle MoR and plan details", () => {
@@ -57,5 +61,28 @@ describe("Legal pages", () => {
       "href",
       "/refunds",
     );
+  });
+
+  it("annotates inventory mentions with (in development) when VITE_ENABLE_INVENTORY is false", () => {
+    vi.stubEnv("VITE_ENABLE_INVENTORY", "false");
+    const { unmount } = renderWithRouter(<TermsPage />);
+    expect(
+      screen.getByText(/track inventory \(in development\), and manage/i),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderWithRouter(<PrivacyPage />);
+    expect(
+      screen.getByText(/compute costs, inventory \(in development\), and order margins\./i),
+    ).toBeInTheDocument();
+  });
+
+  it("does not annotate inventory mentions when VITE_ENABLE_INVENTORY is enabled", () => {
+    const { unmount } = renderWithRouter(<TermsPage />);
+    expect(screen.queryByText(/\(in development\)/i)).toBeNull();
+    unmount();
+
+    renderWithRouter(<PrivacyPage />);
+    expect(screen.queryByText(/\(in development\)/i)).toBeNull();
   });
 });

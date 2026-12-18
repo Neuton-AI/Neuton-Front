@@ -4,7 +4,7 @@ import { renderWithRouter } from "@/test/render";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * An extracted recipe also rests at `unverified`, and while it sits there it is
@@ -432,6 +432,45 @@ describe.each(["verified", "unverified"] as const)(
     );
   },
 );
+
+describe("RecipeDetailPage when VITE_ENABLE_INVENTORY is false", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("hides the stock status badge and removes inventory wording from ingredient labels", async () => {
+    vi.stubEnv("VITE_ENABLE_INVENTORY", "false");
+    const recipe = buildRecipe();
+    recipe.costing.inStock = true;
+    recipe.costing.ingredients = [
+      { ...recipe.costing.ingredients[0]!, linked: true },
+      {
+        ...recipe.costing.ingredients[0]!,
+        extractedName: "Honey",
+        rawMaterialName: "Honey",
+        inventoryItemId: null,
+        linked: false,
+        lineCost: null,
+      },
+    ];
+    api.apiFetch.mockResolvedValue({ recipe });
+
+    renderWithRouter(
+      <Routes>
+        <Route path="/recipes/:id" element={<RecipeDetailPage />} />
+      </Routes>,
+      { route: `/recipes/${recipe.id}` },
+    );
+
+    await screen.findByText("Batch yield check");
+    expect(screen.queryByText("In stock")).toBeNull();
+    expect(screen.queryByText("Short")).toBeNull();
+    expect(screen.getByLabelText("Ingredient linked")).toBeInTheDocument();
+    expect(screen.getByLabelText("Ingredient not linked")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/inventory/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Link Honey" })).toBeEnabled();
+  });
+});
 
 // Keep these screen contracts independent of persistence; sync integration is exercised separately.
 vi.mock("@/features/sync/documentsApi", async () => ({

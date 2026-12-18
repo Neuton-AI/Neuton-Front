@@ -1,4 +1,5 @@
 import type React from "react";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 const CARDS = [
   {
     eyebrow: "Recipe costing",
@@ -34,6 +35,9 @@ const toneClass = {
 };
 
 export const LandingFeatures: React.FC = () => {
+  const visibleCards = isInventoryEnabled()
+    ? CARDS
+    : CARDS.filter((card) => card.eyebrow !== "Inventory");
   return (
     <section id="features" className="flex flex-col gap-7 px-6 py-14">
       <div className="flex flex-col gap-3">
@@ -45,7 +49,7 @@ export const LandingFeatures: React.FC = () => {
         </h2>
       </div>
       <div className="flex flex-col gap-2.5">
-        {CARDS.map((card) => (
+        {visibleCards.map((card) => (
           <article
             key={card.title}
             className={`flex flex-col gap-2 rounded-card p-6 ${toneClass[card.tone]}`}

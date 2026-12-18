@@ -1,8 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { OrderDetail } from '@/features/orders/types';
 import { CancelOrderDialog } from '../components/CancelOrderDialog/CancelOrderDialog';
+import { OrderCancellation } from '../components/OrderCancellation/OrderCancellation';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const order: OrderDetail = {
   id: 'order-1', shopId: 'shop-1', orderNumber: 1048, userId: null, customerName: 'Maya Cohen',
@@ -58,4 +63,47 @@ it('previews the actual receipts as the full refund and dismisses without a subm
   await user.keyboard('{Escape}');
   expect(close).toHaveBeenCalledOnce();
   expect(confirm).not.toHaveBeenCalled();
+});
+
+it('hides inventory restock controls and still submits stockItems: [] when VITE_ENABLE_INVENTORY is false', async () => {
+  vi.stubEnv('VITE_ENABLE_INVENTORY', 'false');
+  const user = userEvent.setup();
+  const confirm = vi.fn();
+  render(<CancelOrderDialog order={order} currency="USD" onConfirm={confirm} onCancel={vi.fn()} />);
+  const dialog = within(screen.getByRole('dialog', { name: 'Cancel order' }));
+
+  await user.click(dialog.getByRole('radio', { name: 'Yes' }));
+  expect(dialog.queryByText('Add finished items to inventory?')).not.toBeInTheDocument();
+  expect(dialog.queryByRole('checkbox', { name: 'Add Honey Cake' })).not.toBeInTheDocument();
+  expect(dialog.queryByText('No stock will be added.')).not.toBeInTheDocument();
+  expect(dialog.getByText('The order stays in history as Canceled.')).toBeInTheDocument();
+
+  await user.click(dialog.getByRole('button', { name: 'Cancel order' }));
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(confirm).toHaveBeenCalledWith({ madeItems: true, stockItems: [] });
+});
+
+it('hides stock-added summaries in OrderCancellation when VITE_ENABLE_INVENTORY is false', () => {
+  vi.stubEnv('VITE_ENABLE_INVENTORY', 'false');
+  const cancelledWithStock: OrderDetail = {
+    ...order,
+    status: 'cancelled',
+    cancellationMadeItems: true,
+    cancelledAt: '2026-11-22T10:00:00.000Z',
+    stockAdded: [{
+      id: 'stock-1',
+      recipeId: 'cake',
+      sourceOrderItemId: 'cake-line',
+      quantityAdded: 2,
+      quantityRemaining: 2,
+      costComplete: true,
+      createdAt: '2026-11-22T10:00:00.000Z',
+    }],
+  };
+  const { rerender } = render(<OrderCancellation order={cancelledWithStock} />);
+  expect(screen.getByText('Items were made for this order.')).toBeInTheDocument();
+  expect(screen.queryByText('Added to inventory')).not.toBeInTheDocument();
+
+  rerender(<OrderCancellation order={{ ...cancelledWithStock, stockAdded: [] }} />);
+  expect(screen.queryByText('No finished stock added.')).not.toBeInTheDocument();
 });

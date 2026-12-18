@@ -4,7 +4,7 @@ import { renderWithRouter } from "@/test/render";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The worker hands an extracted receipt over as `unverified` and stops, so the
@@ -281,6 +281,23 @@ describe("ReceiptDetailPage correction controls", () => {
       screen.getByText("No line items were extracted."),
     ).toBeInTheDocument();
     expect(screen.getByText("No original scan is available.")).toBeInTheDocument();
+  });
+});
+
+describe("ReceiptDetailPage when VITE_ENABLE_INVENTORY is false", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("removes inventory wording from the unverified screen-reader description", async () => {
+    vi.stubEnv("VITE_ENABLE_INVENTORY", "false");
+    mockApi();
+    renderDetail();
+
+    expect(
+      await screen.findByText(/These numbers have not been confirmed yet\./i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/inventory/i)).toBeNull();
   });
 });
 

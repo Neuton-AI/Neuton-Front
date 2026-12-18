@@ -2,7 +2,11 @@ import { LandingPage } from "@/pages/LandingPage/LandingPage";
 import { renderWithRouter } from "@/test/render";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("LandingPage", () => {
   it("renders hero headline, eyebrow and value proposition", () => {
@@ -162,5 +166,33 @@ describe("LandingPage", () => {
 
     await user.click(menuButton);
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("omits inventory and stock marketing copy when VITE_ENABLE_INVENTORY is false", () => {
+    vi.stubEnv("VITE_ENABLE_INVENTORY", "false");
+    renderWithRouter(<LandingPage />);
+
+    expect(
+      screen.getByText(
+        "Snap a receipt, drop in a recipe, log an order. Neuton turns them into unit costs, margins, and profit.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Unit costs, order margins, and profit in one place."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 3, name: "Stock that updates itself" }),
+    ).toBeNull();
+    expect(screen.queryByText(/\bstock\b/i)).toBeNull();
+    expect(screen.queryByText(/\binventory\b/i)).toBeNull();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "True cost per recipe" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Margin before you say yes" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Revenue, expenses, profit" }),
+    ).toBeInTheDocument();
   });
 });
