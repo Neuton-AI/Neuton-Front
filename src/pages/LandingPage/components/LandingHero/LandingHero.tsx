@@ -1,7 +1,11 @@
 import type React from "react";
 import { Link } from "react-router-dom";
+import { isInventoryEnabled } from "@/lib/featureFlags";
 
 export const LandingHero: React.FC = () => {
+  const subtitle = isInventoryEnabled()
+    ? "Snap a receipt, drop in a recipe, log an order. Neuton turns them into unit costs, stock, and profit."
+    : "Snap a receipt, drop in a recipe, log an order. Neuton turns them into unit costs, margins, and profit.";
   return (
     <section className="flex flex-col gap-5 px-6 pt-9">
       <span className="font-sans text-12 font-medium uppercase tracking-caps text-brand-primary-active">
@@ -11,8 +15,7 @@ export const LandingHero: React.FC = () => {
         Just upload. Neuton takes care of the numbers.
       </h1>
       <p className="font-sans text-16 leading-25 text-ink-body">
-        Snap a receipt, drop in a recipe, log an order. Neuton turns them into
-        unit costs, stock, and profit.
+        {subtitle}
       </p>
       <div className="flex flex-col items-center gap-3 pt-1">
         <Link
