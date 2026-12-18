@@ -15,6 +15,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   CAMERA_VIDEO_CONSTRAINTS,
   capturePhoto,
+  supportsStillImageCapture,
 } from "./components/CaptureViewport/cameraCapture";
 import {
   enableContinuousFocus,
@@ -226,6 +227,12 @@ export function useCapturePage() {
       setError(
         "You can include up to 4 files or photos. Remove one to add another.",
       );
+      return;
+    }
+    if (!supportsStillImageCapture() && nativeCameraInputRef.current) {
+      replaceId.current = null;
+      nativeCameraInputRef.current.value = "";
+      nativeCameraInputRef.current.click();
       return;
     }
     const video = videoRef.current;

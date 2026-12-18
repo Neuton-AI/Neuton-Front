@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { capturePhoto } from "../components/CaptureViewport/cameraCapture";
+import {
+  CAMERA_VIDEO_CONSTRAINTS,
+  capturePhoto,
+  photoFile,
+  supportsStillImageCapture,
+} from "../components/CaptureViewport/cameraCapture";
 
 const drawImage = vi.fn();
 const takePhoto = vi.fn();
@@ -46,6 +51,47 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("CAMERA_VIDEO_CONSTRAINTS and supportsStillImageCapture", () => {
+  it("requests full 4:3 high-resolution rear camera video constraints", () => {
+    expect(CAMERA_VIDEO_CONSTRAINTS).toEqual({
+      facingMode: { ideal: "environment" },
+      aspectRatio: { ideal: 4 / 3 },
+      width: { ideal: 4096 },
+      height: { ideal: 3072 },
+    });
+  });
+
+  it("detects whether ImageCapture is supported on globalThis", () => {
+    expect(supportsStillImageCapture()).toBe(true);
+    vi.stubGlobal("ImageCapture", undefined);
+    expect(supportsStillImageCapture()).toBe(false);
+  });
+});
+
+describe("photoFile", () => {
+  it("normalizes image/jpg and strips MIME parameters", () => {
+    const jpgFile = photoFile(new Blob(["photo"], { type: "image/jpg" }));
+    expect(jpgFile?.type).toBe("image/jpeg");
+    expect(jpgFile?.name).toBe("capture.jpg");
+
+    const paramFile = photoFile(
+      new Blob(["photo"], { type: "image/png; charset=utf-8" }),
+    );
+    expect(paramFile?.type).toBe("image/png");
+    expect(paramFile?.name).toBe("capture.png");
+  });
+
+  it("returns null for empty blob.type unless a fallback type is provided", () => {
+    expect(photoFile(new Blob(["photo"], { type: "" }))).toBeNull();
+    const withFallback = photoFile(
+      new Blob(["photo"], { type: "" }),
+      "image/jpeg",
+    );
+    expect(withFallback?.type).toBe("image/jpeg");
+    expect(withFallback?.name).toBe("capture.jpg");
+  });
+});
+
 describe("capturePhoto", () => {
   it("prefers native still capture and requests the largest available photo dimensions", async () => {
     const file = await capturePhoto(cameraVideo());
@@ -65,6 +111,22 @@ describe("capturePhoto", () => {
       const file = await capturePhoto(cameraVideo());
       expect(file?.type).toBe(type);
       expect(file?.name).toBe(`capture.${type.slice(6)}`);
+    },
+  );
+
+  it.each([
+    ["image/jpg", "image/jpeg", "capture.jpg"],
+    ["image/jpeg; charset=utf-8", "image/jpeg", "capture.jpg"],
+    ["", "image/jpeg", "capture.jpg"],
+  ])(
+    "accepts takePhoto() blob with type %j as %s (%s)",
+    async (rawType, expectedType, expectedName) => {
+      takePhoto.mockResolvedValue(new Blob(["photo"], { type: rawType }));
+      const file = await capturePhoto(cameraVideo());
+      expect(file?.type).toBe(expectedType);
+      expect(file?.name).toBe(expectedName);
+      expect(file?.size).toBe(5);
+      expect(drawImage).not.toHaveBeenCalled();
     },
   );
 

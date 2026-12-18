@@ -32,7 +32,7 @@ export const CaptureSourcePicker: React.FC<ICaptureSourcePicker> = ({
         Browse files
       </button>
       <button type="button" onClick={() => chooseSource("camera")}>
-        Take a photo
+        Native camera (best quality)
       </button>
       <button
         type="button"
