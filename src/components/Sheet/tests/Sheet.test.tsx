@@ -3,10 +3,10 @@ import { useState } from "react";
 import { Sheet, SheetBadge, SheetSection } from "@/components/Sheet/Sheet";
 import { useSheetClose } from "@/components/Sheet/Sheet.module";
 import { renderWithRouter } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Every detail screen in the app is a Sheet. Two things it promises are worth
@@ -16,6 +16,11 @@ import { describe, expect, it, vi } from "vitest";
  */
 
 describe("Sheet", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   function swipe(target: Element, x = 0, y = window.innerHeight * 0.1 + 1) {
     fireEvent.touchStart(target, {
       touches: [{ identifier: 1, clientX: 100, clientY: 100 }],
@@ -31,7 +36,7 @@ describe("Sheet", () => {
 
   function renderDraggable() {
     const onClose = vi.fn();
-    renderWithRouter(
+    const view = renderWithRouter(
       <Sheet open onClose={onClose} label="Details">
         <div style={{ overflowY: "auto" }} data-testid="scroll-content">
           <p>Details content</p>
@@ -39,7 +44,11 @@ describe("Sheet", () => {
         </div>
       </Sheet>,
     );
-    return { onClose, content: screen.getByTestId("scroll-content") };
+    return {
+      onClose,
+      content: screen.getByTestId("scroll-content"),
+      container: view.container,
+    };
   }
 
   it.each([
@@ -53,21 +62,61 @@ describe("Sheet", () => {
     [1200, 121, true],
   ])(
     "uses more than 10%% of a %ipx viewport for a %ipx pull",
-    (height, distance, dismiss) => {
+    async (height, distance, dismiss) => {
       vi.stubGlobal("innerHeight", height);
-      const { onClose, content } = renderDraggable();
+      const { onClose, content, container } = renderDraggable();
       swipe(content, 0, distance);
-      expect(onClose).toHaveBeenCalledTimes(dismiss ? 1 : 0);
-      expect(
-        screen.getByRole("dialog").style.getPropertyValue("--sheet-drag-y"),
-      ).toBe("0px");
+      const sheet = container.querySelector<HTMLElement>('[role="dialog"]');
+      if (dismiss) {
+        // The sheet hands off from its current drag offset into the exit.
+        expect(onClose).not.toHaveBeenCalled();
+        expect(sheet).toHaveAttribute("data-exiting", "true");
+        expect(sheet?.style.getPropertyValue("--sheet-drag-y")).toBe(`${distance}px`);
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      } else {
+        expect(onClose).not.toHaveBeenCalled();
+        expect(sheet?.style.getPropertyValue("--sheet-drag-y")).toBe("0px");
+      }
     },
   );
 
-  it("dismisses when content is swiped down from the top", () => {
+  it("dismisses when content is swiped down from the top", async () => {
     const { onClose } = renderDraggable();
     swipe(screen.getByText("Details content"));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("snaps back a slow short pull and dismisses a fast short flick", async () => {
+    vi.stubGlobal("innerHeight", 400);
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    const { onClose, content, container } = renderDraggable();
+    const sheet = container.querySelector<HTMLElement>('[role="dialog"]')!;
+
+    fireEvent.touchStart(content, {
+      touches: [{ identifier: 1, clientX: 100, clientY: 100 }],
+    });
+    fireEvent.touchMove(content, {
+      touches: [{ identifier: 1, clientX: 100, clientY: 139 }],
+    });
+    now.mockReturnValue(2_000); // 39px over 1000ms: below both thresholds.
+    fireEvent.touchEnd(content);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(sheet).not.toHaveAttribute("data-exiting");
+    expect(sheet.style.getPropertyValue("--sheet-drag-y")).toBe("0px");
+
+    now.mockReturnValue(3_000);
+    fireEvent.touchStart(content, {
+      touches: [{ identifier: 1, clientX: 100, clientY: 100 }],
+    });
+    fireEvent.touchMove(content, {
+      touches: [{ identifier: 1, clientX: 100, clientY: 130 }],
+    });
+    now.mockReturnValue(3_100); // 30px over 100ms: 0.3px/ms dismisses.
+    fireEvent.touchEnd(content);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(sheet).toHaveAttribute("data-exiting", "true");
+    expect(sheet.style.getPropertyValue("--sheet-drag-y")).toBe("30px");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("preserves scrolling when the content starts below the top", () => {
@@ -77,13 +126,13 @@ describe("Sheet", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("dismisses from the handle even when content is scrolled", () => {
+  it("dismisses from the handle even when content is scrolled", async () => {
     const { onClose, content } = renderDraggable();
     content.scrollTop = 100;
     swipe(
       screen.getByRole("dialog").querySelector("[data-sheet-drag-handle]")!,
     );
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it.each([
@@ -174,13 +223,13 @@ describe("Sheet", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("dismisses with a mouse drag released outside the sheet", () => {
+  it("dismisses with a mouse drag released outside the sheet", async () => {
     const { onClose, content } = renderDraggable();
     const endY = 100 + window.innerHeight * 0.1 + 1;
     fireEvent.mouseDown(content, { button: 0, clientX: 100, clientY: 100 });
     fireEvent.mouseMove(window, { clientX: 100, clientY: endY });
     fireEvent.mouseUp(window, { clientX: 100, clientY: endY });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("is a labelled modal dialog", () => {
@@ -242,10 +291,10 @@ describe("Sheet", () => {
     expect(screen.queryByText("Body")).toBeNull();
   });
 
-  it("closes on Escape", async () => {
+  it("closes on Escape after its exit", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    renderWithRouter(
+    const { container } = renderWithRouter(
       <Sheet open onClose={onClose} label="Receipt details">
         <button type="button">Inside</button>
       </Sheet>,
@@ -253,7 +302,18 @@ describe("Sheet", () => {
 
     await user.keyboard("{Escape}");
 
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(container.querySelector('[role="dialog"]')).toHaveAttribute(
+      "data-exiting",
+      "true",
+    );
+    expect(
+      container.querySelector('[role="dialog"]')?.parentElement,
+    ).toHaveAttribute("aria-hidden", "true");
+    // Focus trap and scroll lock release as soon as the exit starts.
+    expect(document.body.style.overflow).not.toBe("hidden");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("closes when the scrim is tapped", async () => {
@@ -267,7 +327,40 @@ describe("Sheet", () => {
 
     await user.click(screen.getByRole("button", { name: "Close" }));
 
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("finishes the exit early on a transitionend from the panel", () => {
+    const onClose = vi.fn();
+    const { container } = renderWithRouter(
+      <Sheet open onClose={onClose} label="Receipt details">
+        <p>Body</p>
+      </Sheet>,
+    );
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    const panel = container.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(panel).toHaveAttribute("data-exiting", "true");
+    fireEvent.transitionEnd(panel);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores duplicate close requests while exiting", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { container } = renderWithRouter(
+      <Sheet open onClose={onClose} label="Receipt details">
+        <p>Body</p>
+      </Sheet>,
+    );
+
+    await user.keyboard("{Escape}");
+    await user.keyboard("{Escape}");
+    await user.click(
+      container.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!,
+    );
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("locks background scroll while open and restores it on unmount", () => {

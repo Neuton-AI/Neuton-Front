@@ -6,7 +6,7 @@ import { buildRecipe } from "@/test/factories/recipes.factory";
 import { apiPath } from "@/test/mocks/handlers/context";
 import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -145,8 +145,10 @@ it("closes a directly opened editor through details to the recipes catalog", asy
     "/catalog/recipes/rp-1",
   );
   await user.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.getByLabelText("Route").textContent).toBe(
-    "/catalog?tab=recipes",
+  await waitFor(() =>
+    expect(screen.getByLabelText("Route").textContent).toBe(
+      "/catalog?tab=recipes",
+    ),
   );
   await user.click(screen.getByRole("button", { name: "Browser back" }));
   expect(screen.getByLabelText("Route").textContent).toBe("/dashboard");
@@ -166,7 +168,9 @@ it("saves real editor changes, closes details to the catalog, and never reopens 
   ).toBeInTheDocument();
   expect(save).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.getByLabelText("Route").textContent).toBe(catalog);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Route").textContent).toBe(catalog),
+  );
   await user.click(screen.getByRole("button", { name: "Browser back" }));
   expect(screen.getByLabelText("Route").textContent).toBe(catalog);
 });
@@ -192,7 +196,9 @@ it("cancels and completes ingredient linking through the real pages without accu
   ).toBeInTheDocument();
   expect(save).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.getByLabelText("Route").textContent).toBe(catalog);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Route").textContent).toBe(catalog),
+  );
   await user.click(screen.getByRole("button", { name: "Browser back" }));
   expect(screen.getByLabelText("Route").textContent).toBe(catalog);
 });

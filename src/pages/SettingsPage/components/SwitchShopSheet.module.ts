@@ -1,5 +1,7 @@
 import type { ShopMembership } from "@/features/shops/types";
-import { useEffect, useId, useRef, useState } from "react";
+import { MOTION_EXIT_MS } from "@/lib/motion";
+import { usePresence } from "@/lib/usePresence";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 export function formatRoleLabel(role: ShopMembership["role"]): string {
   if (!role) return "";
@@ -33,16 +35,26 @@ export function useSwitchShopSheet({
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const titleId = useId();
+  const { rendered, exiting, requestClose, finishExit } = usePresence(
+    open,
+    MOTION_EXIT_MS.sheet,
+  );
+  const close = useCallback(
+    () => requestClose(() => closeRef.current()),
+    [requestClose],
+  );
+  const active = open && rendered && !exiting;
 
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
-    if (!open) {
-      setShowCreateForm(false);
-      return;
-    }
+    if (!open) setShowCreateForm(false);
+  }, [open]);
+
+  useEffect(() => {
+    if (!active) return;
 
     const trigger = document.activeElement;
     sheetRef.current?.focus();
@@ -52,7 +64,7 @@ export function useSwitchShopSheet({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented) {
-        closeRef.current();
+        close();
       }
     }
 
@@ -64,18 +76,22 @@ export function useSwitchShopSheet({
         trigger.focus();
       }
     };
-  }, [open]);
+  }, [active, close]);
 
   function handleSelectShop(shopId: string, name: string) {
     if (shopId !== activeShopId) {
       onSelectShop(shopId, name);
     }
-    onClose();
+    close();
   }
 
   return {
     sheetRef,
     titleId,
+    rendered,
+    exiting,
+    requestClose: close,
+    finishExit,
     showCreateForm,
     openCreateForm: () => setShowCreateForm(true),
     closeCreateForm: () => setShowCreateForm(false),

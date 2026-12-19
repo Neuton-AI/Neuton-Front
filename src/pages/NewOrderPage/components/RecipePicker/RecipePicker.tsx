@@ -37,12 +37,16 @@ export function RecipePicker({ recipes, loading, error, disabled, scrollArea, it
       disabled={disabled} onClick={picker.toggle}>
       <IconPlus className='h-4 w-4' /> Add item
     </button>
-    {picker.open && scrollArea.current ? createPortal(
-      <div ref={picker.panel} id={picker.panelId} className={styles.panel}>
+    {picker.rendered && scrollArea.current ? createPortal(
+      <div ref={picker.panel} id={picker.panelId} className={styles.panel}
+        aria-hidden={picker.exiting || undefined}
+        data-exiting={picker.exiting ? 'true' : undefined}
+        onTransitionEnd={picker.finishExit}>
         <div className={styles.search}>
           <IconSearch className='h-4.5 w-4.5 shrink-0' />
           <input ref={picker.input} role='combobox' aria-label='Search recipes' type='text'
-            aria-expanded='true' aria-autocomplete='list' aria-controls={picker.listId}
+            aria-expanded={picker.open} aria-autocomplete='list' aria-controls={picker.listId}
+            tabIndex={picker.exiting ? -1 : undefined}
             aria-activedescendant={picker.activeId ? picker.optionId(picker.activeId) : undefined}
             placeholder='Search recipes' autoComplete='off' value={picker.query}
             onChange={event => picker.changeQuery(event.target.value)} onKeyDown={picker.onKeyDown} />

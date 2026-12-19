@@ -179,6 +179,9 @@ describe("OrderDetailPage payments", () => {
     await user.clear(amount);
     await user.type(amount, "20.00");
     await user.click(within(dialog).getByRole("button", { name: "Record payment" }));
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"][aria-labelledby="confirm-dialog-title"]')).toBeNull(),
+    );
     const payments = await screen.findByRole("region", { name: "Payments" });
     expect(await within(payments).findByText("Deposited")).toBeInTheDocument();
     expect(within(payments).getByText("$42.12")).toBeInTheDocument();
@@ -272,6 +275,9 @@ describe("OrderDetailPage refunds", () => {
     await user.click(dialog.getByRole("button", { name: "Back" }));
     expect(action).toHaveFocus();
     expect(submissions).toHaveLength(0);
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"][aria-labelledby="confirm-dialog-title"]')).toBeNull(),
+    );
 
     await user.click(action);
     dialog = within(await screen.findByRole("dialog", { name: "Record refund" }));
@@ -284,6 +290,9 @@ describe("OrderDetailPage refunds", () => {
     expect(within(payments).getByText("Pending refund")).toBeInTheDocument();
     expect(date).toHaveValue("2026-09-29");
     await user.click(dialog.getByRole("button", { name: "Record refund" }));
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"][aria-labelledby="confirm-dialog-title"]')).toBeNull(),
+    );
     expect(await within(payments).findAllByText("Refunded")).toHaveLength(2);
     const history = within(payments).getByRole("list", { name: "Payment history" });
     expect(within(history).getByText("-$20.00")).toBeInTheDocument();
@@ -376,6 +385,9 @@ describe("OrderDetailPage delivery", () => {
     await user.click(within(dialog).getByRole("button", { name: "Keep delivered" }));
     expect(current.status).toBe("delivered");
     expect(action).toHaveFocus();
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"][aria-labelledby="confirm-dialog-title"]')).toBeNull(),
+    );
     await user.click(action);
     dialog = screen.getByRole("dialog", { name: "Undo delivery?" });
     const confirm = within(dialog).getByRole("button", { name: "Undo delivery" });

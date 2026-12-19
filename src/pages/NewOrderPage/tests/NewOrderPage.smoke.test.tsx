@@ -126,6 +126,8 @@ it('confirms discarding edits, keeps the draft on cancel and restores focus to X
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByLabelText('Customer name')).toHaveValue('Ada');
   expect(close).toHaveFocus();
+  // Wait for the exit transition to unmount before opening it again.
+  await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   await user.click(close);
   await user.click(screen.getByRole('button', { name: 'Discard order' }));
   expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
@@ -222,6 +224,7 @@ it('keeps unavailable rows and both warnings, and submits exclusions only on con
   expect(save).toHaveFocus();
   expect(writes).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Customer name')).toHaveValue('Ada');
+  await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   await user.click(save);
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save order' }));
   expect(await screen.findByRole('heading', { name: 'Saved order' })).toBeInTheDocument();

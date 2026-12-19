@@ -18,15 +18,24 @@ export const Sheet: React.FC<ISheet> = ({
   children,
   fillHeight = false,
 }) => {
-  const { sheetRef } = useSheet({ open, onClose, label, children });
-  if (!open) return null;
+  const { sheetRef, rendered, exiting, requestClose, finishExit } = useSheet({
+    open,
+    onClose,
+    label,
+    children,
+  });
+  if (!rendered) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center">
+    <div
+      className={`fixed inset-0 z-40 flex items-end justify-center ${exiting ? "pointer-events-none" : ""}`}
+      aria-hidden={exiting || undefined}
+    >
       <button
         type="button"
         aria-label="Close"
-        onClick={onClose}
-        className="absolute inset-0 bg-surface-dark/45 animate-fade-in"
+        onClick={() => requestClose()}
+        data-exiting={exiting ? "true" : undefined}
+        className="overlay-scrim absolute inset-0 bg-surface-dark/45 animate-fade-in"
       />
       <div
         ref={sheetRef}
@@ -34,6 +43,8 @@ export const Sheet: React.FC<ISheet> = ({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
+        data-exiting={exiting ? "true" : undefined}
+        onTransitionEnd={finishExit}
         // The dialog is a programmatic focus target, not a control; the next
         // Tab lands on a real control and shows the global focus ring there.
         className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in focus:outline-none ${fillHeight ? "h-[calc(100dvh-56px)] rounded-t-2xl" : "max-h-[88dvh] rounded-t-sheet"}`}

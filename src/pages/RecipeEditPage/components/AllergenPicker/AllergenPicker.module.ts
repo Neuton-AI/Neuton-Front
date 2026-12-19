@@ -6,6 +6,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
+import { MOTION_EXIT_MS } from "@/lib/motion";
+import { usePresence } from "@/lib/usePresence";
 
 // Temporary autocomplete catalog; replaced by the database catalog in Neuton-Back #184.
 const ALLERGENS = [
@@ -28,6 +30,10 @@ export function useAllergenPicker(
   // Keep every badge shown during this edit, even when it is pending removal on save.
   const [allergens, setAllergens] = useState(selected);
   const [open, setOpen] = useState(false);
+  const { rendered, exiting, requestClose, finishExit } = usePresence(
+    open,
+    MOTION_EXIT_MS.allergen,
+  );
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
@@ -46,7 +52,7 @@ export function useAllergenPicker(
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!open || !dialog) return;
+    if (!open || !rendered || exiting || !dialog) return;
     const trigger = triggerRef.current;
     function position() {
       const section = sectionRef.current;
@@ -76,7 +82,7 @@ export function useAllergenPicker(
       window.visualViewport?.removeEventListener("scroll", position);
       trigger?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, rendered, exiting]);
 
   useLayoutEffect(() => {
     if (open)
@@ -94,7 +100,14 @@ export function useAllergenPicker(
     setOpen(true);
   }
   function dismiss() {
+    // Close the modal first so the page (and trigger) stops being inert while
+    // the dialog finishes its visual exit; then restore focus before the commit
+    // so React does not restore it to the still-mounted exiting input.
+    const dialog = dialogRef.current;
+    if (dialog?.open) dialog.close?.();
     setOpen(false);
+    requestClose();
+    triggerRef.current?.focus({ preventScroll: true });
   }
   function choose(name: string) {
     setAllergens((current) =>
@@ -136,6 +149,9 @@ export function useAllergenPicker(
   return {
     allergens,
     open,
+    rendered,
+    exiting,
+    finishExit,
     query,
     search,
     activeIndex,

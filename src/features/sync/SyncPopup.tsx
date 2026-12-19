@@ -5,6 +5,8 @@ import type { SyncError } from "./errors";
 import { useSyncPopup } from "./SyncPopup.module";
 interface ISyncPopup {
   rootRef?: Ref<HTMLElement>;
+  exiting?: boolean;
+  onExitEnd?: React.TransitionEventHandler<HTMLElement>;
   tone: "error" | "success";
   title: string;
   message: string;
@@ -21,6 +23,8 @@ interface ISyncPopup {
 
 export const SyncPopup: React.FC<ISyncPopup> = ({
   rootRef,
+  exiting = false,
+  onExitEnd,
   tone,
   title,
   message,
@@ -50,18 +54,24 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
     recoveryLabel,
     canExportDeniedWork,
   } = popup;
+  const expanded = opened && !exiting;
   return (
     <aside
       ref={rootRef}
       className={`sync-popup sync-popup--${tone}`}
       aria-label="Sync status"
+      aria-hidden={exiting || undefined}
+      data-exiting={exiting ? "true" : undefined}
+      onTransitionEnd={onExitEnd}
     >
       <button
         type="button"
-        className={`sync-popup__pill ${opened ? "sync-popup__pill--opened" : ""}`}
-        aria-expanded={opened}
+        className={`sync-popup__pill ${expanded ? "sync-popup__pill--opened" : ""}`}
+        aria-expanded={expanded}
         aria-label={text}
-        onClick={() => setOpened((value) => !value)}
+        onClick={() => {
+          if (!exiting) setOpened((value) => !value);
+        }}
       >
         <span className="sync-popup__disc" aria-hidden="true">
           {tone === "error" ? (
@@ -86,20 +96,20 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
             </svg>
           )}
         </span>
-        {opened && (
+        {expanded && (
           <>
             <strong>{context}</strong>
             <span className="sync-popup__message">{text}</span>
           </>
         )}
-        {!opened && errors.length > 1 && (
+        {!expanded && errors.length > 1 && (
           <span className="sync-popup__count">{errors.length}</span>
         )}
       </button>
       <span className="sr-only" role="status">
         {text}
       </span>
-      {opened && selected && (
+      {expanded && selected && (
         <div className="sync-popup__actions">
           {errors.length > 1 && (
             <button

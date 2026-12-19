@@ -28,6 +28,10 @@ export function SwitchShopSheet({
   const {
     sheetRef,
     titleId,
+    rendered,
+    exiting,
+    requestClose,
+    finishExit,
     showCreateForm,
     openCreateForm,
     closeCreateForm,
@@ -39,15 +43,19 @@ export function SwitchShopSheet({
     onClose,
   });
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div
+      className={`fixed inset-0 z-50 flex items-end justify-center ${exiting ? "pointer-events-none" : ""}`}
+      aria-hidden={exiting || undefined}
+    >
       <div
         data-testid="switch-shop-scrim"
         aria-hidden="true"
-        onClick={onClose}
-        className="absolute inset-0 bg-surface-dark/45 animate-fade-in"
+        onClick={() => requestClose()}
+        data-exiting={exiting ? "true" : undefined}
+        className="overlay-scrim absolute inset-0 bg-surface-dark/45 animate-fade-in"
       />
       <div
         ref={sheetRef}
@@ -55,6 +63,8 @@ export function SwitchShopSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        data-exiting={exiting ? "true" : undefined}
+        onTransitionEnd={finishExit}
         className="sheet relative flex max-h-[88dvh] w-full max-w-shell flex-col rounded-t-sheet bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in focus:outline-none"
       >
         <div className="flex shrink-0 justify-center pb-2 pt-3" aria-hidden="true">
@@ -73,7 +83,7 @@ export function SwitchShopSheet({
           <button
             type="button"
             aria-label="Close"
-            onClick={onClose}
+            onClick={() => requestClose()}
             className="pressable flex size-8 shrink-0 items-center justify-center rounded-pill bg-surface-card text-surface-dark"
           >
             <IconClose className="size-4" />

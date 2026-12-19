@@ -1,5 +1,5 @@
 import type { ShopMembership } from "@/features/shops/types";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SwitchShopSheet } from "../components/SwitchShopSheet";
@@ -91,7 +91,7 @@ describe("SwitchShopSheet", () => {
     expect(thirdButton).toHaveTextContent("Member · GBP");
   });
 
-  it("switches to another shop and closes the sheet", async () => {
+  it("switches to another shop and closes the sheet after its exit", async () => {
     const user = userEvent.setup();
     const onSelectShop = vi.fn();
     const onClose = vi.fn();
@@ -111,7 +111,11 @@ describe("SwitchShopSheet", () => {
 
     expect(onSelectShop).toHaveBeenCalledTimes(1);
     expect(onSelectShop).toHaveBeenCalledWith("shop-2", "Flour & Co");
-    expect(onClose).toHaveBeenCalledTimes(1);
+    // The sheet is hidden from assistive tech immediately, then reports close
+    // after its 220ms exit.
+    expect(screen.queryByRole("dialog", { name: "Switch shop" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("closes without calling onSelectShop when tapping the already active shop", async () => {
@@ -133,14 +137,44 @@ describe("SwitchShopSheet", () => {
     await user.click(screen.getByRole("button", { name: /Sunrise Bakery/ }));
 
     expect(onSelectShop).not.toHaveBeenCalled();
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("dismisses on Escape key, close button click, and scrim click", async () => {
+    const triggers: Array<[string, (user: ReturnType<typeof userEvent.setup>) => Promise<void>]> = [
+      ["Escape", async (user) => user.keyboard("{Escape}")],
+      ["close button", async (user) => user.click(screen.getByRole("button", { name: "Close" }))],
+      ["scrim", async (user) => user.click(screen.getByTestId("switch-shop-scrim"))],
+    ];
+
+    for (const [name, dismiss] of triggers) {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      const view = render(
+        <SwitchShopSheet
+          open
+          memberships={memberships}
+          activeShopId="shop-1"
+          onSelectShop={vi.fn()}
+          onCreateShop={vi.fn()}
+          onClose={onClose}
+        />,
+      );
+
+      await dismiss(user);
+
+      expect(onClose, name).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog", { name: "Switch shop" }), name).toBeNull();
+      await waitFor(() => expect(onClose, name).toHaveBeenCalledTimes(1));
+      view.unmount();
+    }
+  });
+
+  it("ignores duplicate close requests while the exit is running", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
 
-    render(
+    const { container } = render(
       <SwitchShopSheet
         open
         memberships={memberships}
@@ -152,13 +186,12 @@ describe("SwitchShopSheet", () => {
     );
 
     await user.keyboard("{Escape}");
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(onClose).toHaveBeenCalledTimes(2);
-
+    await user.click(
+      container.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!,
+    );
     await user.click(screen.getByTestId("switch-shop-scrim"));
-    expect(onClose).toHaveBeenCalledTimes(3);
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("toggles CreateShopForm inside the sheet and submits via onCreateShop", async () => {

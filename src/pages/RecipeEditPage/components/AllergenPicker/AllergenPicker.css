@@ -1,7 +1,73 @@
+.allergen-popover {
+  transform-origin: top center;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity var(--motion-duration-popover-in) var(--motion-ease-out),
+    transform var(--motion-duration-popover-in) var(--motion-ease-out),
+    display var(--motion-duration-popover-in) allow-discrete,
+    overlay var(--motion-duration-popover-in) allow-discrete;
+}
+
 .allergen-popover::backdrop {
   background: linear-gradient(
     to bottom,
     transparent var(--allergen-scrim-top),
     rgb(var(--color-surface-canvas) / 0.82) var(--allergen-scrim-top)
   );
+  opacity: 1;
+  transition:
+    opacity var(--motion-duration-popover-in) var(--motion-ease-out),
+    display var(--motion-duration-popover-in) allow-discrete,
+    overlay var(--motion-duration-popover-in) allow-discrete;
+}
+
+@starting-style {
+  .allergen-popover {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+
+  .allergen-popover::backdrop {
+    opacity: 0;
+  }
+}
+
+.allergen-popover[data-exiting='true'] {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity var(--motion-duration-allergen-out) var(--motion-ease-out),
+    transform var(--motion-duration-allergen-out) var(--motion-ease-out),
+    display var(--motion-duration-allergen-out) allow-discrete,
+    overlay var(--motion-duration-allergen-out) allow-discrete;
+}
+
+.allergen-popover[data-exiting='true']::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--motion-duration-allergen-out) var(--motion-ease-out),
+    display var(--motion-duration-allergen-out) allow-discrete,
+    overlay var(--motion-duration-allergen-out) allow-discrete;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .allergen-popover {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .allergen-popover,
+  .allergen-popover[data-exiting='true'] {
+    transform: none !important;
+    transition: opacity var(--motion-duration-reduced) linear !important;
+  }
+
+  .allergen-popover::backdrop,
+  .allergen-popover[data-exiting='true']::backdrop {
+    transition: opacity var(--motion-duration-reduced) linear !important;
+  }
 }

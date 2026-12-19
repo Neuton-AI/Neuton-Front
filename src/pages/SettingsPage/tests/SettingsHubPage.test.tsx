@@ -373,6 +373,10 @@ describe("SettingsHubPage", () => {
     expect(setActiveShopIdMock).toHaveBeenCalledWith("shop-2");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByText("Switched to Flour & Co.")).toBeInTheDocument();
+    // Wait for the exit transition to finish before reopening.
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).toBeNull(),
+    );
 
     // Reopen and create a new shop
     await user.click(within(hero).getByRole("button", { name: /Switch/i }));

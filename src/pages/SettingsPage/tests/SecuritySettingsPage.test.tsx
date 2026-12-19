@@ -2,7 +2,7 @@ import { restoreSession, type DeviceSession } from '@/features/auth/auth';
 import { apiPath } from '@/test/mocks/handlers/context';
 import { server } from '@/test/mocks/server';
 import { renderWithRouter } from '@/test/render';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -223,6 +223,9 @@ describe('SecuritySettingsPage', () => {
     ).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
     expect(unlinkSpy).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).toBeNull(),
+    );
 
     await user.click(unlinkButton);
     await user.click(
