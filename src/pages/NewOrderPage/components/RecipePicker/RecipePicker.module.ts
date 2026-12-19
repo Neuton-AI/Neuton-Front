@@ -1,4 +1,6 @@
 import type { Recipe } from '@/features/recipes/types';
+import { MOTION_EXIT_MS } from '@/lib/motion';
+import { usePresence } from '@/lib/usePresence';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
 const viewportInset = 8;
@@ -11,6 +13,10 @@ export function useRecipePicker(
   itemsSection: RefObject<HTMLElement | null>,
 ) {
   const [open, setOpen] = useState(false);
+  const { rendered, exiting, requestClose, finishExit } = usePresence(
+    open,
+    MOTION_EXIT_MS.picker,
+  );
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -32,7 +38,7 @@ export function useRecipePicker(
     const popup = panel.current;
     const area = scrollArea.current;
     const items = itemsSection.current;
-    if (!open || !button || !popup || !area || !items) return;
+    if (!open || !rendered || exiting || !button || !popup || !area || !items) return;
     const position = () => {
       const section = items.getBoundingClientRect();
       const bounds = area.getBoundingClientRect();
@@ -50,8 +56,7 @@ export function useRecipePicker(
     };
     const dismissOutside = (event: MouseEvent) => {
       if (event.target instanceof Node && (popup.contains(event.target) || button.contains(event.target))) return;
-      setOpen(false);
-      button.focus({ preventScroll: true });
+      dismiss();
     };
     position();
     updatePosition.current = position;
@@ -73,7 +78,7 @@ export function useRecipePicker(
       window.visualViewport?.removeEventListener('resize', position);
       window.visualViewport?.removeEventListener('scroll', position);
     };
-  }, [open, scrollArea, itemsSection]);
+  }, [open, rendered, exiting, scrollArea, itemsSection]);
 
   useLayoutEffect(() => {
     updatePosition.current?.();
@@ -81,6 +86,7 @@ export function useRecipePicker(
 
   function dismiss() {
     setOpen(false);
+    requestClose();
     trigger.current?.focus({ preventScroll: true });
   }
 
@@ -115,9 +121,9 @@ export function useRecipePicker(
   }
 
   return {
-    open, query, trigger, panel, input, panelId, listId, matches, term, optionId,
+    open, rendered, exiting, query, trigger, panel, input, panelId, listId, matches, term, optionId,
     activeId: selectable[activeIndex]?.id,
-    list, selectableIds, choose, onKeyDown,
+    list, selectableIds, choose, onKeyDown, finishExit,
     toggle: () => {
       if (open) {
         dismiss();

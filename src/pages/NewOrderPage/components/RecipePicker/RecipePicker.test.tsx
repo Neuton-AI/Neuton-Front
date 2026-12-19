@@ -1,5 +1,5 @@
 import { buildRecipe } from '@/test/factories/recipes.factory';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, type ComponentProps } from 'react';
 import { expect, it, vi } from 'vitest';
@@ -70,4 +70,60 @@ it('restores focus to Add item without scrolling after a selection', async () =>
   expect(screen.queryByRole('listbox')).toBeNull();
   expect(reveal).not.toHaveBeenCalled();
   expect(trigger).toHaveFocus();
+});
+
+
+it('keeps the exiting panel mounted at its last position until the 120ms exit finishes', async () => {
+  const user = userEvent.setup();
+  const { container } = render(<PickerWithItems {...defaults} />);
+  const section = container.querySelector('section')!;
+  const area = section.parentElement!;
+  const rect = (left: number, top: number, width: number, height: number) => ({
+    left, top, width, height, right: left + width, bottom: top + height, x: left, y: top,
+    toJSON: () => ({}),
+  }) as DOMRect;
+  vi.spyOn(section, 'getBoundingClientRect').mockReturnValue(rect(12, 40, 320, 200));
+  vi.spyOn(area, 'getBoundingClientRect').mockReturnValue(rect(0, 0, 360, 640));
+  const trigger = screen.getByRole('button', { name: 'Add item' });
+  await user.click(trigger);
+  const panel = screen.getByRole('listbox').parentElement!;
+  expect(panel.style.left).toBe('12px');
+  expect(panel.style.top).toBe('40px');
+  expect(panel.style.width).toBe('320px');
+
+  await user.keyboard('{Escape}');
+
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole('listbox')).toBeNull();
+  expect(panel).toHaveAttribute('data-exiting', 'true');
+  expect(panel).toHaveAttribute('aria-hidden', 'true');
+  expect(panel.style.left).toBe('12px');
+  expect(panel.style.top).toBe('40px');
+  expect(panel.style.width).toBe('320px');
+  // Positioning listeners are removed on logical close, so a resize no longer moves the exiting panel.
+  vi.spyOn(section, 'getBoundingClientRect').mockReturnValue(rect(99, 140, 180, 200));
+  fireEvent(window, new Event('resize'));
+  expect(panel.style.left).toBe('12px');
+  await waitFor(() => expect(container.querySelector('[data-exiting="true"]')).toBeNull());
+});
+
+it('finishes the picker exit early on transitionend and cancels an exit when reopened', async () => {
+  const user = userEvent.setup();
+  const { container } = render(<PickerWithItems {...defaults} />);
+  const trigger = screen.getByRole('button', { name: 'Add item' });
+  await user.click(trigger);
+  const panel = screen.getByRole('listbox').parentElement!;
+  await user.keyboard('{Escape}');
+  expect(panel).toHaveAttribute('data-exiting', 'true');
+  fireEvent.transitionEnd(panel);
+  expect(container.querySelector('[data-exiting="true"]')).toBeNull();
+  expect(screen.queryByRole('listbox')).toBeNull();
+
+  await user.click(trigger);
+  const reopened = screen.getByRole('listbox').parentElement!;
+  await user.keyboard('{Escape}');
+  expect(reopened).toHaveAttribute('data-exiting', 'true');
+  await user.click(trigger);
+  expect(screen.getByRole('listbox').parentElement).not.toHaveAttribute('data-exiting');
 });

@@ -1,7 +1,12 @@
 import { useEffect, type RefObject } from "react";
 
 const DISMISS_VIEWPORT_FRACTION = 0.1;
+const DISMISS_VELOCITY_PX_PER_MS = 0.11;
 const DIRECTION_DISTANCE = 8;
+// Synthetic events in tests can fire within the same millisecond, and real
+// touch streams sample at most once per frame. Require a frame of elapsed time
+// before trusting the velocity calculation.
+const MIN_VELOCITY_ELAPSED_MS = 16;
 
 /** Keep native scrolling until a deliberate downward pull claims the gesture. */
 export function useSheetDrag(
@@ -17,6 +22,7 @@ export function useSheetDrag(
       y: number;
       distance: number;
       dragging: boolean;
+      startedAt: number;
     } | null = null;
     let suppressClick = false;
 
@@ -50,7 +56,7 @@ export function useSheetDrag(
           if (node.scrollTop > 0) return;
         }
       }
-      gesture = { x, y, distance: 0, dragging: false };
+      gesture = { x, y, distance: 0, dragging: false, startedAt: Date.now() };
     };
     const move = (x: number, y: number, event: Event) => {
       if (!gesture) return;
@@ -71,12 +77,25 @@ export function useSheetDrag(
       sheet.style.setProperty("--sheet-drag-y", `${gesture.distance}px`);
     };
     const finish = () => {
+      if (!gesture) return;
+      const { dragging, distance, startedAt } = gesture;
+      gesture = null;
+      if (!dragging) return;
+      const elapsed = Date.now() - startedAt;
+      const velocity =
+        elapsed >= MIN_VELOCITY_ELAPSED_MS ? distance / elapsed : 0;
       const dismiss =
-        gesture &&
-        gesture.dragging &&
-        gesture.distance > window.innerHeight * DISMISS_VIEWPORT_FRACTION;
-      reset();
-      if (dismiss) onClose();
+        distance > window.innerHeight * DISMISS_VIEWPORT_FRACTION ||
+        velocity > DISMISS_VELOCITY_PX_PER_MS;
+      sheet.removeAttribute("data-dragging");
+      if (dismiss) {
+        // Hand off to the exit transition from the current drag offset. The
+        // offset is intentionally preserved until the sheet unmounts.
+        onClose();
+      } else {
+        // No dismiss: let the base `.sheet` transition snap the offset back.
+        sheet.style.setProperty("--sheet-drag-y", "0px");
+      }
     };
     const touchStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) {
@@ -116,7 +135,10 @@ export function useSheetDrag(
     window.addEventListener("blur", reset);
     sheet.addEventListener("click", click, true);
     return () => {
-      reset();
+      // Preserve any drag offset so a past-threshold release can transition
+      // from its current position; only clear the in-progress bookkeeping.
+      gesture = null;
+      sheet.removeAttribute("data-dragging");
       sheet.removeEventListener("touchstart", touchStart);
       sheet.removeEventListener("touchmove", touchMove);
       sheet.removeEventListener("touchend", finish);

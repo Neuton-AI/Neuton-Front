@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { OrderDetail } from '@/features/orders/types';
@@ -61,7 +61,8 @@ it('previews the actual receipts as the full refund and dismisses without a subm
   expect(dialog.getByText('Refund due · $50.00')).toBeInTheDocument();
   expect(dialog.queryByRole('button', { name: 'Delete order' })).not.toBeInTheDocument();
   await user.keyboard('{Escape}');
-  expect(close).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(confirm).not.toHaveBeenCalled();
 });
 

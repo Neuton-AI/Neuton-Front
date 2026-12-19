@@ -1,6 +1,7 @@
 import { ConfirmDialog } from "@/components/ConfirmDialog/ConfirmDialog";
+import { useState } from "react";
 import { renderWithRouter } from "@/test/render";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -55,13 +56,19 @@ describe("ConfirmDialog", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
-  it("cancels without confirming", async () => {
+  it("cancels without confirming after its exit", async () => {
     const user = userEvent.setup();
-    const { onConfirm, onCancel } = renderDialog();
+    const { onConfirm, onCancel, container } = renderDialog();
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog).toHaveAttribute("data-exiting", "true");
+    expect(dialog?.parentElement).toHaveAttribute("aria-hidden", "true");
+    expect(document.body.style.overflow).not.toBe("hidden");
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -71,7 +78,8 @@ describe("ConfirmDialog", () => {
 
     await user.keyboard("{Escape}");
 
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -81,7 +89,100 @@ describe("ConfirmDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Close" }));
 
+    expect(onCancel).not.toHaveBeenCalled();
+    await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
+  });
+
+  it("ignores cancel requests while pending", async () => {
+    const user = userEvent.setup();
+    const { onCancel } = renderDialog({ pending: true });
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("exits without calling onCancel when the parent closes it", async () => {
+    const onCancel = vi.fn();
+    const { rerender, container } = renderWithRouter(
+      <ConfirmDialog
+        open
+        title="Delete this order?"
+        description="It stays on your records."
+        confirmLabel="Delete order"
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    rerender(
+      <ConfirmDialog
+        open={false}
+        title="Delete this order?"
+        description="It stays on your records."
+        confirmLabel="Delete order"
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(container.querySelector('[role="dialog"]')).toHaveAttribute(
+      "data-exiting",
+      "true",
+    );
+    await waitFor(() =>
+      expect(container.querySelector('[role="dialog"]')).toBeNull(),
+    );
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("finishes the exit early on a transitionend from the panel", async () => {
+    const { onCancel, container } = renderDialog();
+
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    const panel = container.querySelector<HTMLElement>('[role="dialog"]')!;
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.transitionEnd(panel);
+
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores trigger focus and scroll lock as soon as the exit starts", async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open confirmation
+          </button>
+          <ConfirmDialog
+            open={open}
+            title="Delete this order?"
+            description="It stays on your records."
+            confirmLabel="Delete order"
+            onConfirm={() => setOpen(false)}
+            onCancel={() => setOpen(false)}
+          />
+        </>
+      );
+    }
+    renderWithRouter(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Open confirmation" });
+    await user.click(trigger);
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.keyboard("{Escape}");
+
+    expect(trigger).toHaveFocus();
+    expect(document.body.style.overflow).not.toBe("hidden");
   });
 
   it("lands focus on Cancel so the destructive button is not a stray Enter away", () => {

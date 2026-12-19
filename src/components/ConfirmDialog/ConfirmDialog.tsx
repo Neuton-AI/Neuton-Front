@@ -35,16 +35,18 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
   onConfirm,
   onCancel,
 }) => {
-  const { dialogRef, cancelRef } = useConfirmDialog({
-    open,
-    title,
-    description,
-    confirmLabel,
-    cancelLabel,
-    onConfirm,
-    onCancel,
-  });
-  if (!open) return null;
+  const { dialogRef, cancelRef, rendered, exiting, requestCancel, finishExit } =
+    useConfirmDialog({
+      open,
+      title,
+      description,
+      confirmLabel,
+      cancelLabel,
+      pending,
+      onConfirm,
+      onCancel,
+    });
+  if (!rendered) return null;
   const standard = variant === "standard";
   const surfaceClass = standard ? "bg-surface-canvas" : "bg-white";
   const titleClass = standard ? "font-display text-28 font-semibold" : "text-20 font-bold";
@@ -52,14 +54,18 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
   if (standard) confirmClass = "bg-brand-primary text-ink hover:bg-brand-primary/90";
   if (confirmTone === "danger") confirmClass = "bg-semantic-danger text-white hover:bg-semantic-danger-hover";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-6 ${exiting ? "pointer-events-none" : ""}`}
+      aria-hidden={exiting || undefined}
+    >
       <button
         type="button"
         aria-label={standard ? undefined : "Close"}
         aria-hidden={standard ? true : undefined}
         tabIndex={standard ? -1 : undefined}
-        onClick={onCancel}
-        className="absolute inset-0 bg-surface-dark/45 animate-fade-in"
+        onClick={() => requestCancel()}
+        data-exiting={exiting ? "true" : undefined}
+        className="overlay-scrim absolute inset-0 bg-surface-dark/45 animate-fade-in"
       />
       <div
         ref={dialogRef}
@@ -68,7 +74,9 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
         aria-busy={pending}
-        className={`relative flex max-h-[calc(100dvh-48px)] w-full max-w-dialog flex-col gap-4 rounded-dialog border border-hairline p-6 shadow-dialog motion-safe:animate-sheet-in-fast ${surfaceClass}`}
+        data-exiting={exiting ? "true" : undefined}
+        onTransitionEnd={finishExit}
+        className={`dialog-panel relative flex max-h-[calc(100dvh-48px)] w-full max-w-dialog flex-col gap-4 rounded-dialog border border-hairline p-6 shadow-dialog ${surfaceClass}`}
       >
         {!standard && (
           <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-semantic-warning-soft text-ink">
@@ -79,7 +87,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
           <div className="flex items-center justify-between gap-2">
             <h2 id="confirm-dialog-title" className={`leading-1.2 text-ink ${titleClass}`}>{title}</h2>
             {standard && (
-              <button type="button" aria-label="Close confirmation" onClick={onCancel} disabled={pending}
+              <button type="button" aria-label="Close confirmation" onClick={() => requestCancel()} disabled={pending}
                 className="pressable flex size-9 shrink-0 items-center justify-center rounded-pill bg-surface-card text-ink">
                 <IconClose className="size-4" />
               </button>
@@ -97,7 +105,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
           <button
             ref={cancelRef}
             type="button"
-            onClick={onCancel}
+            onClick={() => requestCancel()}
             disabled={pending}
             className="pressable inline-flex h-11 flex-1 items-center justify-center rounded-control border border-hairline bg-transparent text-14 font-semibold text-ink transition-colors hover:bg-surface-soft"
           >

@@ -64,6 +64,24 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
     --bottom-nav-height: calc(60px + max(12px, var(--safe-bottom)));
+
+    /* Motion. Exit durations are mirrored in src/lib/motion.ts for the JS
+       fallback timers used when transitionend is unavailable. */
+    --motion-duration-fade: 200ms;
+    --motion-duration-picker-in: 160ms;
+    --motion-duration-picker-out: 120ms;
+    --motion-duration-popover-in: 180ms;
+    --motion-duration-popover-out: 140ms;
+    --motion-duration-dialog: 180ms;
+    --motion-duration-sheet-in: 260ms;
+    --motion-duration-sheet-out: 220ms;
+    --motion-duration-scrim-out: 180ms;
+    --motion-duration-allergen-out: 180ms;
+    --motion-duration-reduced: 120ms;
+    --motion-duration-reduced-fast: 100ms;
+    --motion-ease-fade: ease-out;
+    --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --motion-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   html {
@@ -134,24 +152,6 @@
   .pressable {
     @apply transition-transform duration-150 active:scale-[0.97];
   }
-
-  .sheet {
-    translate: 0 var(--sheet-drag-y, 0px);
-    transition: translate 180ms ease-out;
-    overscroll-behavior-y: contain;
-  }
-
-  .sheet[data-dragging] {
-    transition: none;
-    user-select: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .sheet {
-      animation: none;
-      transition: none;
-    }
-  }
 }
 
 @layer utilities {
@@ -188,6 +188,71 @@
   }
 }
 
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Bottom-sheet motion. Drag offset lives in --sheet-drag-y so a past-threshold
+   release can hand off to the exit from the current position. */
+.sheet {
+  translate: 0 var(--sheet-drag-y, 0px);
+  opacity: 1;
+  transition:
+    translate var(--motion-duration-sheet-out) var(--motion-ease-out),
+    opacity var(--motion-duration-scrim-out) var(--motion-ease-out);
+  overscroll-behavior-y: contain;
+}
+
+.sheet[data-dragging] {
+  transition: none;
+  user-select: none;
+}
+
+.sheet[data-exiting='true'] {
+  animation: none;
+  translate: 0 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate var(--motion-duration-sheet-out) var(--motion-ease-sheet),
+    opacity var(--motion-duration-sheet-out) var(--motion-ease-sheet);
+}
+
+.overlay-scrim {
+  opacity: 1;
+}
+
+.overlay-scrim[data-exiting='true'] {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-scrim-out) var(--motion-ease-out);
+}
+
+.dialog-panel {
+  opacity: 1;
+  scale: 1;
+  animation: dialog-in var(--motion-duration-dialog) var(--motion-ease-out);
+}
+
+.dialog-panel[data-exiting='true'] {
+  animation: none;
+  opacity: 0;
+  scale: 0.97;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-duration-dialog) var(--motion-ease-out),
+    scale var(--motion-duration-dialog) var(--motion-ease-out);
+}
+
 .recipe-cost-warning {
   /* Match Verify's width; the arrow tip is the bottom-center anchor. */
   transform-origin: 50% 100%;
@@ -222,6 +287,42 @@
   .recipe-cost-warning[data-exiting='true'] {
     transform: none;
   }
+
+  .sheet {
+    animation: fade-in var(--motion-duration-reduced) linear !important;
+    translate: none !important;
+    transition: opacity var(--motion-duration-reduced) linear !important;
+  }
+
+  .sheet[data-dragging] {
+    transition: none !important;
+  }
+
+  .sheet[data-exiting='true'] {
+    animation: none !important;
+    opacity: 0;
+  }
+
+  .overlay-scrim {
+    animation: fade-in var(--motion-duration-reduced) linear !important;
+    transition: opacity var(--motion-duration-reduced) linear !important;
+  }
+
+  .overlay-scrim[data-exiting='true'] {
+    animation: none !important;
+    opacity: 0;
+  }
+
+  .dialog-panel {
+    animation: fade-in var(--motion-duration-reduced) linear !important;
+    scale: none !important;
+    transition: opacity var(--motion-duration-reduced) linear !important;
+  }
+
+  .dialog-panel[data-exiting='true'] {
+    animation: none !important;
+    opacity: 0;
+  }
 }
 
 /* Keep offline feedback in document flow, clear of the fixed capture controls. */
@@ -229,11 +330,55 @@
   position: fixed;
   top: calc(22px + env(safe-area-inset-top, 0px));
   left: 50%;
+  /* Keep horizontal centering on transform; animate individual translate/scale. */
   transform: translateX(-50%);
   z-index: 90;
   max-width: calc(100vw - 32px);
   font: 11px/14px Inter, sans-serif;
   color: rgb(var(--color-ink));
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    opacity var(--motion-duration-popover-in) var(--motion-ease-out),
+    translate var(--motion-duration-popover-in) var(--motion-ease-out),
+    scale var(--motion-duration-popover-in) var(--motion-ease-out);
+}
+
+@starting-style {
+  .sync-popup {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.96;
+  }
+}
+
+.sync-popup[data-exiting='true'] {
+  opacity: 0;
+  translate: 0 -6px;
+  scale: 0.96;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-duration-popover-out) var(--motion-ease-out),
+    translate var(--motion-duration-popover-out) var(--motion-ease-out),
+    scale var(--motion-duration-popover-out) var(--motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .sync-popup {
+      opacity: 0;
+      translate: none;
+      scale: none;
+    }
+  }
+
+  .sync-popup,
+  .sync-popup[data-exiting='true'] {
+    translate: none !important;
+    scale: none !important;
+    transition: opacity var(--motion-duration-reduced-fast) linear !important;
+  }
 }
 
 .sync-popup__pill {

@@ -242,9 +242,9 @@ export default {
         '1.5': '1.5px',
       },
       animation: {
-        'fade-in': 'fade-in 200ms ease-out',
-        'sheet-in': 'sheet-in 260ms cubic-bezier(0.32, 0.72, 0, 1)',
-        'sheet-in-fast': 'sheet-in 220ms cubic-bezier(0.32, 0.72, 0, 1)',
+        'fade-in': 'fade-in var(--motion-duration-fade) var(--motion-ease-fade)',
+        'sheet-in': 'sheet-in var(--motion-duration-sheet-in) var(--motion-ease-sheet)',
+        'sheet-in-fast': 'sheet-in var(--motion-duration-dialog) var(--motion-ease-sheet)',
       },
       screens: {
         xs: '360px',

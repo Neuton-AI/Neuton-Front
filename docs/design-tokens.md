@@ -210,8 +210,32 @@ The same single-source rule applies to size. `tailwind.config.js` defines the on
 | Spacing | Quarter-rem numeric steps (`h-18` = 72px), fractional steps (`h-4.5` = 18px), plus `nav` | Fractional keys preserve the exact pre-migration pixel value. |
 | Max width | `max-w-shell`, `max-w-dialog`, `max-w-dialog-sm`, `max-w-popover`, `max-w-frame`, `max-w-stage`, `max-w-card` | |
 | Grid | `grid-cols-nav`, `grid-cols-summary`, `grid-cols-cancel-option` | |
-| Motion | `animate-fade-in`, `animate-sheet-in`, `animate-sheet-in-fast` | |
+| Motion | `animate-fade-in`, `animate-sheet-in`, `animate-sheet-in-fast` | Durations and easings resolve from the `--motion-*` tokens below. |
 | Breakpoints | `xs` = 360px | |
+
+### Motion tokens
+
+Motion timing lives in `:root` in `src/index.css` so CSS transitions and animations share one scale. `src/lib/motion.ts` mirrors the exit durations for the JS fallback timers used when `transitionend` is unavailable (for example in jsdom tests).
+
+| Token | Value | Used for |
+|---|---|---|
+| `--motion-duration-fade` | `200ms` | Generic scrim fade-in |
+| `--motion-duration-picker-in` | `160ms` | Recipe picker entry |
+| `--motion-duration-picker-out` | `120ms` | Recipe picker exit |
+| `--motion-duration-popover-in` | `180ms` | Sync popup and allergen popover entry |
+| `--motion-duration-popover-out` | `140ms` | Sync popup exit |
+| `--motion-duration-dialog` | `180ms` | ConfirmDialog entry/exit and `animate-sheet-in-fast` |
+| `--motion-duration-sheet-in` | `260ms` | Sheet entry |
+| `--motion-duration-sheet-out` | `220ms` | Sheet and drag-dismiss exit |
+| `--motion-duration-scrim-out` | `180ms` | Sheet/ConfirmDialog scrim exit |
+| `--motion-duration-allergen-out` | `180ms` | Allergen popover exit |
+| `--motion-duration-reduced` | `120ms` | Gentle reduced-motion opacity fade (sheets, dialogs, allergens) |
+| `--motion-duration-reduced-fast` | `100ms` | Gentle reduced-motion opacity fade (picker, sync popup) |
+| `--motion-ease-fade` | `ease-out` | Generic scrim fade-in |
+| `--motion-ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | Standard enter/exit, snap-back, reduced-motion replacement |
+| `--motion-ease-sheet` | `cubic-bezier(0.32, 0.72, 0, 1)` | Bottom-sheet entry and exit |
+
+Reduced motion never removes feedback completely: the global rule shortens durations to `0.01ms`, and each animated surface overrides it with an unlayered `@media (prefers-reduced-motion: reduce)` rule that keeps a ~100-120ms linear opacity fade and disables transforms.
 
 ### Arbitrary values
 

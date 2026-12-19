@@ -9,6 +9,39 @@
   border-radius: 10px;
   padding: 8px;
   box-shadow: 0 6px 24px rgb(var(--color-ink) / 0.14);
+  transform-origin: bottom center;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity var(--motion-duration-picker-in) var(--motion-ease-out),
+    transform var(--motion-duration-picker-in) var(--motion-ease-out);
+}
+@starting-style {
+  .panel {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+.panel[data-exiting='true'] {
+  opacity: 0;
+  transform: scale(0.98);
+  pointer-events: none;
+  transition:
+    opacity var(--motion-duration-picker-out) var(--motion-ease-out),
+    transform var(--motion-duration-picker-out) var(--motion-ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .panel {
+      opacity: 0;
+      transform: none;
+    }
+  }
+  .panel,
+  .panel[data-exiting='true'] {
+    transform: none !important;
+    transition: opacity var(--motion-duration-reduced-fast) linear !important;
+  }
 }
 .search {
   @apply border-hairline text-ink-muted;

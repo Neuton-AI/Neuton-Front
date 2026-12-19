@@ -133,6 +133,9 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   scrollTo.mockClear();
   Object.defineProperty(HTMLElement.prototype, "scrollTo", {
     configurable: true,
@@ -286,6 +289,72 @@ it("supports clearing, no matches, keyboard selection and cancellation without s
     "aria-pressed",
     "true",
   );
+});
+
+it("prevents native cancel and keeps the exiting allergen dialog mounted until the fallback exit completes", async () => {
+  const user = userEvent.setup();
+  renderEditor();
+  await user.click(await screen.findByRole("tab", { name: "Preparation" }));
+  const trigger = screen.getByRole("button", { name: "Add allergen" });
+  await user.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Add allergen" });
+
+  const cancel = new Event("cancel", { cancelable: true });
+  fireEvent(dialog, cancel);
+
+  expect(cancel.defaultPrevented).toBe(true);
+  expect(dialog).not.toHaveAttribute("open");
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(dialog).toHaveAttribute("data-exiting", "true");
+  expect(dialog).toHaveAttribute("aria-hidden", "true");
+  expect(dialog.isConnected).toBe(true);
+  await waitFor(() =>
+    expect(document.querySelector("dialog.allergen-popover")).toBeNull(),
+  );
+});
+
+it("reopens an exiting allergen dialog with search focus and finishes its exit early on transitionend", async () => {
+  const user = userEvent.setup();
+  renderEditor();
+  await user.click(await screen.findByRole("tab", { name: "Preparation" }));
+  const trigger = screen.getByRole("button", { name: "Add allergen" });
+  await user.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Add allergen" });
+
+  await user.click(screen.getByRole("option", { name: "Dairy" }));
+
+  expect(screen.getByRole("button", { name: "Dairy" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(dialog).toHaveAttribute("data-exiting", "true");
+  expect(dialog).toHaveAttribute("aria-hidden", "true");
+
+  await user.click(trigger);
+  expect(dialog).toHaveAttribute("open");
+  expect(screen.getByRole("dialog", { name: "Add allergen" })).toBe(dialog);
+  expect(dialog).not.toHaveAttribute("data-exiting");
+  expect(dialog).not.toHaveAttribute("aria-hidden");
+  expect(screen.getByRole("combobox", { name: "Search allergens" })).toHaveFocus();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 220));
+  });
+  expect(screen.getByRole("dialog", { name: "Add allergen" })).toBeInTheDocument();
+
+  fireEvent.click(dialog, { clientX: 1, clientY: 1 });
+  expect(screen.getByRole("button", { name: "Dairy" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(trigger).toHaveFocus();
+  expect(dialog).toHaveAttribute("data-exiting", "true");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.transitionEnd(dialog);
+  expect(document.querySelector("dialog.allergen-popover")).toBeNull();
 });
 
 it("saves additions and removals while preserving existing values outside the suggestions", async () => {

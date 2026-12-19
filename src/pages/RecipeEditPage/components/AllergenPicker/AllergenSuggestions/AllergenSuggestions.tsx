@@ -11,15 +11,23 @@ interface IAllergenSuggestions {
 export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
   picker,
 }) => {
-  if (!picker.open) return null;
+  if (!picker.rendered) return null;
   return (
     <dialog
       ref={picker.dialogRef}
       aria-label="Add allergen"
       aria-modal="true"
-      onCancel={picker.dismiss}
-      onClose={picker.dismiss}
+      aria-hidden={picker.exiting || undefined}
+      data-exiting={picker.exiting ? "true" : undefined}
+      onCancel={(event) => {
+        event.preventDefault();
+        picker.dismiss();
+      }}
+      onClose={() => {
+        if (!picker.exiting) picker.dismiss();
+      }}
       onClick={picker.onBackdropClick}
+      onTransitionEnd={picker.finishExit}
       className="allergen-popover fixed m-0 max-w-none overflow-auto rounded-panel border border-hairline bg-white p-3 text-ink shadow-menu"
     >
       <div className="flex h-11 shrink-0 items-center gap-2.5 rounded-input border-1.5 border-brand-primary pl-3.5 pr-3">
@@ -29,8 +37,9 @@ export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
           role="combobox"
           aria-label="Search allergens"
           aria-autocomplete="list"
-          aria-expanded="true"
+          aria-expanded={picker.open}
           aria-controls={picker.listId}
+          tabIndex={picker.exiting ? -1 : undefined}
           aria-activedescendant={
             picker.suggestions.length
               ? `${picker.listId}-${picker.activeIndex}`

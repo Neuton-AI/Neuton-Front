@@ -1,4 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { MOTION_EXIT_MS } from "@/lib/motion";
+import { usePresence } from "@/lib/usePresence";
 type Props = {
   open: boolean;
   /** Question shown as the dialog heading, e.g. "Delete this order?". */
@@ -9,22 +11,34 @@ type Props = {
    *  truthful about a soft delete instead of always warning "forever". */
   confirmLabel: string;
   cancelLabel?: string;
+  pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 export function useConfirmDialog({
   open,
-
+  pending = false,
   onCancel,
 }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
-
   const cancelRef = useRef<HTMLButtonElement>(null);
   const cancelAction = useRef(onCancel);
+  const pendingRef = useRef(pending);
   useEffect(() => { cancelAction.current = onCancel; }, [onCancel]);
+  useEffect(() => { pendingRef.current = pending; }, [pending]);
+
+  const { rendered, exiting, requestClose, finishExit } = usePresence(
+    open,
+    MOTION_EXIT_MS.dialog,
+  );
+  const requestCancel = useCallback(() => {
+    if (pendingRef.current) return;
+    requestClose(() => cancelAction.current());
+  }, [requestClose]);
+  const active = open && rendered && !exiting;
 
   useEffect(() => {
-    if (!open) return;
+    if (!active) return;
 
     const trigger = document.activeElement;
     cancelRef.current?.focus();
@@ -34,7 +48,7 @@ export function useConfirmDialog({
         // Own the key while open: without this the Sheet behind the dialog
         // hears the same Escape and closes out from under the confirmation.
         event.stopImmediatePropagation();
-        cancelAction.current();
+        requestCancel();
         return;
       }
       // Keep focus inside the dialog while it owns the screen.
@@ -69,7 +83,7 @@ export function useConfirmDialog({
       document.body.style.overflow = previousOverflow;
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
-  }, [open]);
-  return { dialogRef, cancelRef };
+  }, [active, requestCancel]);
+  return { dialogRef, cancelRef, rendered, exiting, requestCancel, finishExit };
 }
 export type ConfirmDialogModel = ReturnType<typeof useConfirmDialog>;
