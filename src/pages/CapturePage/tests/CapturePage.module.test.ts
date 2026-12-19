@@ -260,6 +260,54 @@ describe("capture collection", () => {
     expect(result.current.current?.file.name).toBe("capture.jpg");
     expect(result.current.total).toBe(1);
   });
+  it("opens native camera input on shutter when ImageCapture is unavailable", async () => {
+    vi.stubGlobal("ImageCapture", undefined);
+    const { result } = renderHookWithProviders(() => useCapturePage());
+    const input = document.createElement("input");
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
+    Object.defineProperty(result.current.nativeCameraInputRef, "current", {
+      value: input,
+    });
+    await act(async () => {
+      await result.current.handleShutter();
+    });
+    expect(click).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+  it("uses in-app capture instead of native camera input when ImageCapture is available", async () => {
+    const takePhoto = vi
+      .fn()
+      .mockResolvedValue(new Blob(["still"], { type: "image/jpeg" }));
+    vi.stubGlobal(
+      "ImageCapture",
+      class {
+        takePhoto = takePhoto;
+      },
+    );
+    const { result } = renderHookWithProviders(() => useCapturePage());
+    const input = document.createElement("input");
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
+    Object.defineProperty(result.current.nativeCameraInputRef, "current", {
+      value: input,
+    });
+    const video = document.createElement("video");
+    Object.defineProperties(video, {
+      readyState: { value: 2 },
+      videoWidth: { value: 640 },
+      videoHeight: { value: 480 },
+      srcObject: {
+        value: { getVideoTracks: () => [{ readyState: "live" }] },
+      },
+    });
+    Object.defineProperty(result.current.videoRef, "current", { value: video });
+    await act(async () => {
+      await result.current.handleShutter();
+    });
+    expect(click).not.toHaveBeenCalled();
+    expect(takePhoto).toHaveBeenCalledOnce();
+    expect(result.current.current?.file.name).toBe("capture.jpg");
+    vi.unstubAllGlobals();
+  });
   it.each(["receipt", "recipe"])(
     "sends %s sources in order exactly once including current",
     async (kind) => {

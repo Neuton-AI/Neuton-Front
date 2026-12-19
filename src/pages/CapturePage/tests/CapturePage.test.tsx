@@ -229,7 +229,9 @@ it("offers gallery, file explorer and camera and accepts multiple files", async 
   const user = userEvent.setup();
   await user.click(dialog.getByRole("button", { name: "Photo gallery" }));
   await user.click(dialog.getByRole("button", { name: "Browse files" }));
-  await user.click(dialog.getByRole("button", { name: "Take a photo" }));
+  await user.click(
+    dialog.getByRole("button", { name: "Native camera (best quality)" }),
+  );
   expect(
     vi.mocked(state.chooseSource).mock.calls.map(([value]) => value),
   ).toEqual(["gallery", "file", "camera"]);
