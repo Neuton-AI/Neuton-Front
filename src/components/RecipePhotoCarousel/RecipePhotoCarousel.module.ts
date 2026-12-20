@@ -43,11 +43,6 @@ export function useRecipePhotoCarousel({
     controls.step(delta);
   }
 
-  function jumpTo(targetIndex: number) {
-    setInstant(false);
-    setSelectedIndex(targetIndex);
-  }
-
   return {
     orderedPhotos,
     index,
@@ -56,6 +51,5 @@ export function useRecipePhotoCarousel({
     instant,
     controls,
     step,
-    jumpTo,
   };
 }

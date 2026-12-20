@@ -1,7 +1,7 @@
 import type { Recipe, RecipeStatus } from "@/features/recipes/types";
 import { buildRecipe } from "@/test/factories/recipes.factory";
 import { renderWithRouter } from "@/test/render";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -569,19 +569,21 @@ describe("RecipeDetailPage product photo carousel", () => {
     expect(await screen.findByText("2 of 3")).toBeInTheDocument();
     expect(screen.getByText("Original scans")).toBeInTheDocument();
 
-    // Activate current photo to open fullscreen at photo 2.
+    // Activate current photo to open fullscreen at photo 2 with recipe title and Done action.
     const opener = screen.getByRole("button", { name: "View Brioche photo 2 full screen" });
     await user.click(opener);
     const dialog = await screen.findByRole("dialog", { name: "Fullscreen product photos" });
     expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Brioche" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Done" })).toBeInTheDocument();
 
     // Navigate forward inside fullscreen to photo 3.
     const nextButtons = screen.getAllByRole("button", { name: "Next photo" });
     await user.click(nextButtons.at(-1)!);
     expect(screen.getAllByText("3 of 3").length).toBeGreaterThan(0);
 
-    // Closing fullscreen retains photo 3 in the recipe view and returns focus to the opener.
-    await user.click(screen.getByRole("button", { name: "Close fullscreen photos" }));
+    // Closing fullscreen via Done retains photo 3 in the recipe view and returns focus to the opener.
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Fullscreen product photos" })).toBeNull(),
     );
@@ -589,6 +591,39 @@ describe("RecipeDetailPage product photo carousel", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "View Brioche photo 3 full screen" }),
     );
+  });
+
+  it("shows the unavailable state when a product photo download fails", async () => {
+    const recipe = buildRecipe({
+      id: "rp-1",
+      name: "Honey Cake",
+      status: "verified",
+      previewPhotoId: "photo-broken",
+      photos: [
+        {
+          id: "photo-broken",
+          contentType: "image/webp",
+          width: 1200,
+          height: 900,
+          byteSize: 15_000,
+          position: 0,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+    api.apiFetch.mockImplementation(async (path: string) => {
+      if (path.endsWith("/download-url")) {
+        throw new Error("Network error");
+      }
+      return { recipe };
+    });
+
+    renderDetail();
+    expect(await screen.findByText("Loading photo…")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Photo unavailable", {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Try again in a moment.")).toBeInTheDocument();
   });
 
   it("hides prev/next navigation when a recipe has a single product photo", async () => {

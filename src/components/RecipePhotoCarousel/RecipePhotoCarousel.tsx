@@ -14,7 +14,7 @@ import {
   useFullscreenPhotoDialog,
   useRecipePhotoCarousel,
 } from './RecipePhotoCarousel.module';
-import '@/components/DocumentSourceCarousel/DocumentSourceCarousel.css';
+import './RecipePhotoCarousel.css';
 
 interface IRecipePhotoCarousel {
   userId: UserId;
@@ -25,13 +25,18 @@ interface IRecipePhotoCarousel {
   previewPhotoId?: string | null;
 }
 
-const iconButton =
-  'pressable flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40';
+const overlayArrowButton =
+  'pointer-events-auto pressable absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface-dark/80 text-ink-on-dark disabled:opacity-40';
+
+const fullscreenArrowButton =
+  'pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-dark-elevated/80 text-ink-on-dark disabled:opacity-40';
 
 function FullscreenPhotoDialog({
+  recipeName,
   children,
   onClose,
 }: {
+  recipeName: string;
   children: ReactNode;
   onClose: () => void;
 }) {
@@ -41,22 +46,36 @@ function FullscreenPhotoDialog({
       ref={ref}
       role="dialog"
       aria-label="Fullscreen product photos"
-      className="document-source-fullscreen"
+      className="recipe-photo-fullscreen"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
-      <div className="flex h-full min-h-0 flex-col">
-        <button
-          type="button"
-          aria-label="Close fullscreen photos"
-          onClick={onClose}
-          className={`${iconButton} mb-2 self-end`}
-        >
-          <IconClose className="size-5" />
-        </button>
+      <div className="recipe-photo-fullscreen-shell">
+        <header className="relative mx-4 mb-4 flex h-9 shrink-0 items-center justify-center">
+          <button
+            type="button"
+            aria-label="Close fullscreen photos"
+            onClick={onClose}
+            className="pressable absolute left-0 flex size-9 items-center justify-center rounded-full bg-surface-dark-elevated text-ink-on-dark"
+          >
+            <IconClose className="size-4.5" strokeWidth={1.5} />
+          </button>
+          <h2 className="truncate px-12 text-18 font-medium leading-140 text-ink-on-dark">
+            {recipeName}
+          </h2>
+        </header>
         {children}
+        <div className="mt-auto px-4 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="pressable flex h-14 w-full items-center justify-center rounded-input bg-brand-primary text-16 font-semibold leading-16 text-ink-on-primary"
+          >
+            Done
+          </button>
+        </div>
       </div>
     </dialog>
   );
@@ -78,76 +97,130 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
     instant,
     controls,
     step,
-    jumpTo,
   } = useRecipePhotoCarousel({ photos, previewPhotoId });
 
   const activePhoto = orderedPhotos[index];
   if (!activePhoto) return null;
 
-  function renderViewer(expanded: boolean) {
-    return (
-      <>
-        <Carousel
-          label="Finished-product photos"
-          className={
-            expanded
-              ? 'min-h-0 flex-1'
-              : 'h-45 rounded-card bg-surface-cream-strong'
-          }
-          items={orderedPhotos}
-          index={index}
-          itemKey={(photo) => photo.id}
-          controls={controls}
-          instant={instant}
-          renderSlide={(photo, slideIndex) => (
-            <RecipePhotoImage
-              userId={userId}
-              shopId={shopId}
-              recipeId={recipeId}
-              photo={photo}
-              alt={`${recipeName} photo ${slideIndex + 1} of ${orderedPhotos.length}`}
-              className={
-                expanded
-                  ? 'h-full w-full select-none object-contain'
-                  : 'h-full w-full select-none object-cover'
-              }
-              loading={slideIndex === index ? 'eager' : 'lazy'}
-            />
-          )}
-          overlay={
-            !expanded && (
-              <button
-                type="button"
-                aria-label={`View ${recipeName} photo ${index + 1} full screen`}
-                aria-haspopup="dialog"
-                onClick={() => setFullscreen(true)}
-                className="absolute inset-0 flex cursor-zoom-in items-start justify-end p-2 focus-visible:-outline-offset-2"
+  const hasMultiple = orderedPhotos.length > 1;
+
+  return (
+    <div className="flex flex-col">
+      <Carousel
+        label="Finished-product photos"
+        className="h-44 rounded-input bg-surface-soft"
+        items={orderedPhotos}
+        index={index}
+        itemKey={(photo) => photo.id}
+        controls={controls}
+        instant={instant}
+        renderSlide={(photo, slideIndex) => (
+          <RecipePhotoImage
+            userId={userId}
+            shopId={shopId}
+            recipeId={recipeId}
+            photo={photo}
+            alt={`${recipeName} photo ${slideIndex + 1} of ${orderedPhotos.length}`}
+            className="h-full w-full select-none object-cover"
+            loading={slideIndex === index ? 'eager' : 'lazy'}
+            variant="hero"
+          />
+        )}
+        overlay={
+          <>
+            <button
+              type="button"
+              aria-label={`View ${recipeName} photo ${index + 1} full screen`}
+              aria-haspopup="dialog"
+              onClick={() => setFullscreen(true)}
+              className="absolute inset-0 z-0 cursor-zoom-in focus-visible:-outline-offset-2"
+            >
+              <span className="pressable absolute right-2 top-2 flex size-11 items-center justify-center rounded-full bg-surface-dark/80 text-ink-on-primary">
+                <IconExpand className="size-4.5" strokeWidth={1.8} />
+              </span>
+            </button>
+            {hasMultiple ? (
+              <nav
+                aria-label="Navigate product photos"
+                className="pointer-events-none absolute inset-0 z-10"
               >
-                <span className="rounded-full bg-surface-dark/70 p-2 text-ink-on-dark">
-                  <IconExpand className="size-4" />
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  disabled={index === 0}
+                  className={`${overlayArrowButton} left-2`}
+                  onClick={() => step(-1)}
+                >
+                  <IconChevronLeft className="size-5" strokeWidth={1.8} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  disabled={index === orderedPhotos.length - 1}
+                  className={`${overlayArrowButton} right-2`}
+                  onClick={() => step(1)}
+                >
+                  <IconChevronRight className="size-5" strokeWidth={1.8} />
+                </button>
+                <span
+                  aria-live="polite"
+                  className="absolute bottom-2 left-1/2 flex min-w-13 -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-pill bg-surface-dark/80 px-3 py-1 text-12 font-semibold leading-17 text-ink-on-primary tabular-nums"
+                >
+                  {index + 1} of {orderedPhotos.length}
                 </span>
-              </button>
-            )
-          }
-        />
-        {orderedPhotos.length > 1 ? (
-          <nav
-            aria-label="Navigate product photos"
-            className="mt-1.5 flex items-center justify-between gap-2"
-          >
-            <div className="flex items-center">
+              </nav>
+            ) : null}
+          </>
+        }
+      />
+
+      {fullscreen ? (
+        <FullscreenPhotoDialog
+          recipeName={recipeName}
+          onClose={() => setFullscreen(false)}
+        >
+          <Carousel
+            label="Finished-product photos"
+            className={
+              hasMultiple
+                ? 'recipe-photo-fullscreen-carousel'
+                : 'recipe-photo-fullscreen-carousel--single'
+            }
+            items={orderedPhotos}
+            index={index}
+            itemKey={(photo) => photo.id}
+            controls={controls}
+            instant={instant}
+            renderSlide={(photo, slideIndex) => (
+              <RecipePhotoImage
+                userId={userId}
+                shopId={shopId}
+                recipeId={recipeId}
+                photo={photo}
+                alt={`${recipeName} photo ${slideIndex + 1} of ${orderedPhotos.length}`}
+                className="h-full w-full select-none object-contain"
+                loading={slideIndex === index ? 'eager' : 'lazy'}
+                variant="fullscreen"
+              />
+            )}
+          />
+          {hasMultiple ? (
+            <nav
+              aria-label="Navigate product photos"
+              className="my-4 flex shrink-0 items-center justify-center gap-6"
+            >
               <button
                 type="button"
                 aria-label="Previous photo"
                 disabled={index === 0}
-                className={iconButton}
+                className={fullscreenArrowButton}
                 onClick={() => step(-1)}
               >
-                <IconChevronLeft className="size-4" />
+                <IconChevronLeft className="size-5" strokeWidth={1.8} />
               </button>
               <span
                 aria-live="polite"
-                className="whitespace-nowrap text-label tabular-nums"
+                className="whitespace-nowrap text-14 font-semibold leading-20 text-ink-on-primary tabular-nums"
               >
                 {index + 1} of {orderedPhotos.length}
               </span>
@@ -155,46 +228,13 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
                 type="button"
                 aria-label="Next photo"
                 disabled={index === orderedPhotos.length - 1}
-                className={iconButton}
+                className={fullscreenArrowButton}
                 onClick={() => step(1)}
               >
-                <IconChevronRight className="size-4" />
+                <IconChevronRight className="size-5" strokeWidth={1.8} />
               </button>
-            </div>
-            <div className="flex items-center gap-1.5 pr-1">
-              {orderedPhotos.map((photo, dotIndex) => {
-                let dotClass = 'bg-ink-muted-soft opacity-50';
-                if (dotIndex === index && expanded) {
-                  dotClass = 'bg-ink-on-dark opacity-100';
-                } else if (dotIndex === index) {
-                  dotClass = 'bg-brand-primary opacity-100';
-                } else if (expanded) {
-                  dotClass = 'bg-ink-on-dark opacity-40';
-                }
-                return (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    aria-label={`Show photo ${dotIndex + 1}`}
-                    aria-current={dotIndex === index ? 'true' : undefined}
-                    onClick={() => jumpTo(dotIndex)}
-                    className={`h-2 w-2 rounded-full transition-opacity ${dotClass}`}
-                  />
-                );
-              })}
-            </div>
-          </nav>
-        ) : null}
-      </>
-    );
-  }
-
-  return (
-    <div className="flex flex-col">
-      {renderViewer(false)}
-      {fullscreen ? (
-        <FullscreenPhotoDialog onClose={() => setFullscreen(false)}>
-          {renderViewer(true)}
+            </nav>
+          ) : null}
         </FullscreenPhotoDialog>
       ) : null}
     </div>
