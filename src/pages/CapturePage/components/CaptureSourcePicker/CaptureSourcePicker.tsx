@@ -1,10 +1,11 @@
 import type React from "react";
 import { CaptureDialog } from "../CaptureDialog/CaptureDialog";
 import type { CapturePageModel } from "../../CapturePage.module";
+import { formatUploadSize } from "@/features/uploads/uploadSources";
 
 interface ICaptureSourcePicker extends Pick<
   CapturePageModel,
-  "sourcePickerOpen" | "closeSourcePicker" | "chooseSource"
+  "sourcePickerOpen" | "closeSourcePicker" | "chooseSource" | "policy"
 > {
   instant: boolean;
 }
@@ -13,6 +14,7 @@ export const CaptureSourcePicker: React.FC<ICaptureSourcePicker> = ({
   sourcePickerOpen,
   closeSourcePicker,
   chooseSource,
+  policy,
   instant,
 }) => {
   return (
@@ -24,7 +26,7 @@ export const CaptureSourcePicker: React.FC<ICaptureSourcePicker> = ({
       onClose={closeSourcePicker}
     >
       <h2>Add a photo or file</h2>
-      <p>Up to 4 sources · 10 MB each · 40 MB total</p>
+      <p>Up to {policy.maxFiles} sources · {formatUploadSize(policy.maxFileBytes)} each · {formatUploadSize(policy.maxFiles * policy.maxFileBytes)} total</p>
       <button type="button" onClick={() => chooseSource("gallery")}>
         Photo gallery
       </button>

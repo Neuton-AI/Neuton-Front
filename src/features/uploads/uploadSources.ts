@@ -8,9 +8,7 @@ import {
 import type { UploadContext } from './types';
 import { apiFetch, ApiError, requestScopeSignal } from '@/lib/api';
 
-export const MAX_UPLOAD_SOURCES = 4;
-export const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
-export const MAX_UPLOAD_TOTAL_BYTES = 40 * 1024 * 1024;
+import { legacyCapturePolicy, type UploadPolicy } from '@/features/shops/uploadPolicy';
 
 export type UploadSourceState = {
   file: File;
@@ -35,6 +33,7 @@ export type UploadSession = {
 type UploadSourcesOptions = {
   signal?: AbortSignal;
   context: UploadContext;
+  policy?: UploadPolicy;
   session?: UploadSession | null;
   onProgress?: (session: UploadSession) => void;
   persistProgress?: (session: UploadSession) => Promise<void>;
@@ -57,9 +56,12 @@ export class UploadSourcesError extends Error {
   }
 }
 
-export function validateUploadFiles(files: readonly File[]): string | null {
+export function validateUploadFiles(
+  files: readonly File[],
+  policy = legacyCapturePolicy,
+): string | null {
   if (files.length === 0) return 'Add files';
-  if (files.length > MAX_UPLOAD_SOURCES) return '4 files maximum';
+  if (files.length > policy.maxFiles) return `${policy.maxFiles} files maximum. Remove files and try again.`;
   for (const file of files) {
     if (
       !ALLOWED_CONTENT_TYPES.some((contentType) => contentType === file.type)
@@ -67,14 +69,17 @@ export function validateUploadFiles(files: readonly File[]): string | null {
       return 'Unsupported format';
     }
     if (file.size === 0) return 'Empty file';
-    if (file.size > MAX_UPLOAD_FILE_BYTES) return 'File oversized';
-  }
-  if (
-    files.reduce((total, file) => total + file.size, 0) > MAX_UPLOAD_TOTAL_BYTES
-  ) {
-    return 'Document oversized';
+    if (file.size > policy.maxFileBytes) {
+      return `File oversized. Choose a file no larger than ${formatUploadSize(policy.maxFileBytes)}.`;
+    }
   }
   return null;
+}
+
+export function formatUploadSize(bytes: number): string {
+  const mebibytes = bytes / (1024 * 1024);
+  if (Number.isInteger(mebibytes)) return `${mebibytes} MiB`;
+  return `${bytes.toLocaleString()} bytes`;
 }
 
 /** Upload an ordered document; retrying its session preserves all successful PUTs. */
@@ -83,6 +88,7 @@ export async function uploadSources(
   kind: MediaKind,
   {
     context,
+    policy,
     session: previous,
     onProgress,
     persistProgress,
@@ -91,7 +97,7 @@ export async function uploadSources(
 ): Promise<UploadCompleteResponse> {
   const signal = requestScopeSignal(context.userId, context.shopId, callerSignal);
   signal?.throwIfAborted();
-  const validationError = validateUploadFiles(files);
+  const validationError = validateUploadFiles(files, policy);
   if (validationError) throw new Error(validationError);
   if (
     previous &&

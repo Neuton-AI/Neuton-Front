@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { isShopPermission, type SessionShop, type ShopMembership, type ShopPermission } from '@/features/shops/types';
+import { cacheUploadPolicy } from '@/features/shops/uploadPolicy';
 import { orderCacheAccess, setOrderCacheAccess } from '@/features/orders/cacheProjection';
 import { dropUnlistedShopPartitions, logoutCleanup, reconcileOrderCache } from '@/features/sync/store';
+import { scopeFor } from '@/features/sync/types';
 import { ApiError, apiFetch, requestScopeRevision, requestScopeSignal, resetCsrf, setRequestSession, setRequestShop } from '@/lib/api';
 import type { GooglePurpose } from './google-return';
 
@@ -18,6 +20,7 @@ type SessionMembership = Pick<ShopMembership, 'role'> & { shop: SessionShop; per
 type Session = {
   user: { id: string; email: string; fullName: string | null; avatarUrl: string | null };
   memberships: SessionMembership[];
+  uploadPolicy?: unknown;
   session: SessionMetadata;
   hasPassword: boolean;
   googleLinked: boolean;
@@ -126,6 +129,7 @@ async function acceptSession(session: Session | null) {
   const formerUser = snapshot.session?.user.id;
   update({ status: 'authenticated', session });
   await Promise.allSettled([
+    cacheUploadPolicy(session.memberships.map(({ shop }) => scopeFor(session.user.id, shop.id)), session.uploadPolicy),
     dropUnlistedShopPartitions(session.user.id, session.memberships.map(({ shop }) => shop.id)),
     reconcileOrderCache(cacheAccess(session)),
     formerUser && formerUser !== session.user.id ? logoutCleanup(formerUser) : undefined,

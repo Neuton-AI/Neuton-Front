@@ -9,9 +9,11 @@ import {
   type BarcodePrice,
   type BarcodePriceInput,
   type Recipe,
+  type RecipeGalleryDraftSave,
   type RecipeUpdate,
 } from '@/features/recipes/types';
 import { documentFetch as apiFetch } from '@/features/sync/documentsApi';
+import { saveRecipeWithPhotos } from '@/features/sync/recipePhotosSync';
 import type { ShopId, UserId } from '@/lib/queryTypes';
 import { enabled } from '@/lib/queryTypes';
 import {
@@ -121,13 +123,29 @@ export function useUpdateRecipe(userId: UserId, shopId: ShopId) {
   return useMutation({
     // documentFetch saves to IndexedDB first; its sync engine owns network retries.
     networkMode: 'always',
-    mutationFn: ({ id, body }: { id: string; body: Partial<RecipeUpdate> }) =>
-      apiFetch<{ recipe: Omit<Recipe, 'costing'> }>(`/recipes/${id}`, {
+    mutationFn: ({
+      id,
+      body,
+      gallery,
+    }: {
+      id: string;
+      body?: Partial<RecipeUpdate>;
+      gallery?: RecipeGalleryDraftSave;
+    }) => {
+      if (gallery) {
+        return saveRecipeWithPhotos(
+          id,
+          { recipePatch: body, gallery },
+          { userId, shopId },
+        );
+      }
+      return apiFetch<{ recipe: Omit<Recipe, 'costing'> }>(`/recipes/${id}`, {
         method: 'PATCH',
         userId,
         shopId,
         body,
-      }),
+      });
+    },
     onSuccess: (_data, { id }) => {
       void queryClient.invalidateQueries({
         queryKey: recipesKeys.recipe(shopId, id),

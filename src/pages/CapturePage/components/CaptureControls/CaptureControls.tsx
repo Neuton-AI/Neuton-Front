@@ -9,6 +9,7 @@ interface ICaptureControls extends Pick<
   | "current"
   | "stacked"
   | "total"
+  | "policy"
   | "busy"
   | "adding"
   | "locked"
@@ -41,6 +42,7 @@ interface ICapturedControls extends Pick<
   | "current"
   | "stacked"
   | "total"
+  | "policy"
   | "busy"
   | "adding"
   | "locked"
@@ -55,6 +57,7 @@ interface ICapturedControls extends Pick<
 
 const CapturedControls: React.FC<ICapturedControls> = ({
   total,
+  policy,
   locked,
   busy,
   adding,
@@ -76,7 +79,7 @@ const CapturedControls: React.FC<ICapturedControls> = ({
       <CaptureAction
         label="Add"
         variant="capture-action--add"
-        disabled={locked || total >= 4}
+        disabled={locked || total >= policy.maxFiles}
         onClick={() => void addCurrent(instant)}
       >
         <CaptureIcon kind="plus" />
@@ -99,6 +102,7 @@ interface ILiveControls extends Pick<
   | "current"
   | "stacked"
   | "total"
+  | "policy"
   | "busy"
   | "adding"
   | "locked"
@@ -114,6 +118,7 @@ interface ILiveControls extends Pick<
 const LiveControls: React.FC<ILiveControls> = ({
   stacked,
   total,
+  policy,
   locked,
   busy,
   adding,
@@ -127,7 +132,7 @@ const LiveControls: React.FC<ILiveControls> = ({
         type="button"
         className="capture-shutter"
         aria-label="Take photo"
-        disabled={locked || total >= 4}
+        disabled={locked || total >= policy.maxFiles}
         onClick={handleShutter}
       >
         <span />

@@ -55,6 +55,8 @@ export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
               recipe={recipe}
               currency={currency}
               incomplete={incomplete}
+              userId={model.userId}
+              shopId={model.activeShopId}
             />
             {recipe.isActive === false && (
               <div><SheetBadge>Archived</SheetBadge></div>

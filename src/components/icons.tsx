@@ -24,6 +24,13 @@ export const IconExpand: React.FC<IIconProps> = ({ className, strokeWidth }) => 
   </svg>
 );
 
+export const IconImage: React.FC<IIconProps> = ({ className, strokeWidth }) => (
+  <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth={strokeWidth ?? 1.8} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 6h16v12H4z M4 15l4-4 4 4 3-3 5 5 M15 9h.01" />
+  </svg>
+);
+
 interface IIconProductLink {
   className?: string;
   strokeWidth?: number;

@@ -2,19 +2,15 @@ import type React from "react";
 import { IconUpload } from "../IconUpload/IconUpload";
 import type { CapturePageModel } from "../../CapturePage.module";
 
-interface ICaptureDropzone extends Pick<
+type ICaptureDropzone = Pick<
   CapturePageModel,
-  "locked" | "total" | "handleBrowse" | "handleDrop"
-> {
-  locked: Pick<
-    CapturePageModel,
-    "locked" | "total" | "handleBrowse" | "handleDrop"
-  >["locked"];
-}
+  "locked" | "total" | "policy" | "handleBrowse" | "handleDrop"
+>;
 
 export const CaptureDropzone: React.FC<ICaptureDropzone> = ({
   locked,
   total,
+  policy,
   handleBrowse,
   handleDrop,
 }) => {
@@ -23,7 +19,7 @@ export const CaptureDropzone: React.FC<ICaptureDropzone> = ({
       type="button"
       className="capture-action capture-upload"
       aria-label="Upload"
-      disabled={locked || total >= 4}
+      disabled={locked || total >= policy.maxFiles}
       onClick={handleBrowse}
       onDragOver={(event) => event.preventDefault()}
       onDrop={handleDrop}

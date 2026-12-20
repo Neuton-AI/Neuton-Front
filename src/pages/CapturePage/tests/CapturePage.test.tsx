@@ -45,6 +45,7 @@ const model = (): CapturePageModel => ({
   current: null,
   stacked: [],
   total: 0,
+  policy: { maxFiles: 4, maxFileBytes: 10 * 1024 * 1024 },
   adding: false,
   busy: false,
   locked: false,

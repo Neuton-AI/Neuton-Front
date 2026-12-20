@@ -2,6 +2,7 @@ import { apiFetch, ApiError, requestScopeSignal, type RequestOptions } from '@/l
 import type { ReceiptDetail } from '@/features/receipts/types';
 import { type MediaKind } from '@/features/uploads/types';
 import { validateUploadFiles } from '@/features/uploads/uploadSources';
+import { readCapturePolicy } from '@/features/shops/uploadPolicy';
 import { syncDocuments } from './engine';
 import { optimisticRecipe } from './optimisticRecipe';
 import * as store from './store';
@@ -225,10 +226,10 @@ export async function saveScan(
   kind: MediaKind,
   context: RequestOptions,
 ) {
-  const error = validateUploadFiles(files);
-  if (error) throw new Error(error);
   const scope = scopeFor(context.userId, context.shopId);
   const signal = requestScopeSignal(context.userId, context.shopId, context.signal);
+  const error = validateUploadFiles(files, await readCapturePolicy(scope));
+  if (error) throw new Error(error);
   const id = crypto.randomUUID();
   const key = documentKey(scope, kind, id);
   const createdAt = Date.now();

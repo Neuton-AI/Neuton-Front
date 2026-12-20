@@ -1,10 +1,25 @@
 import { apiFetch, ApiError, requestScopeSignal, type RequestOptions } from '@/lib/api';
 import { isQuotaRejection } from '@/features/billing/usage';
+import { readCapturePolicy } from '@/features/shops/uploadPolicy';
+import {
+  resolveRecipePreviewPhotoId,
+  sortRecipePhotos,
+} from '@/features/recipes/photoModel';
+import {
+  recipePhotoBlobKey,
+  stagePendingRecipePhoto,
+} from '@/features/recipes/recipePhotosApi';
+import type { RecipePhoto } from '@/features/recipes/types';
 import {
   uploadSources,
   UploadSourcesError,
   type UploadSession,
 } from '@/features/uploads/uploadSources';
+import {
+  extractGalleryPatch,
+  isGalleryFullError,
+  recordBlockedGalleryUpload,
+} from './recipePhotosSync';
 import * as store from './store';
 import { readChanges, type DocumentChange as Meta, type SyncCheckpoint } from './changes';
 import { mergeDraft } from './merge';
@@ -310,20 +325,47 @@ async function transfer(
       const identity = writeContext(scope, write);
       // Replay versioned mutations by ID to recover a lost acknowledgement.
       let conflicted = false;
+      let galleryFullError: ApiError | null = null;
+      let committedRecipe: Record<string, unknown> | undefined;
+      const galleryPatch = write.operation === 'gallery' ? extractGalleryPatch(write.body) : null;
       const pushed = await attempt(identity, async () => {
         attemptedWrite = true;
-        const response = await apiFetch<{ syncConflict?: boolean }>(write.path, {
-          ...context,
-          method: write.method,
-          body: write.body,
-          sync: {
-            id: write.id,
-            updatedAt: write.updatedAt,
-            baseVersion: write.baseVersion,
-          },
-        });
-        conflicted = response.syncConflict === true;
+        if (write.operation === 'gallery' && galleryPatch && document) {
+          for (const photoId of galleryPatch.addPhotoIds) {
+            await stagePendingRecipePhoto(scope, document.id, photoId, context);
+          }
+          if (!write.attempted) {
+            await store.transaction(['writes'], (tx) => {
+              context.signal?.throwIfAborted();
+              tx.objectStore('writes').put({ ...write, attempted: true } satisfies PendingWrite);
+            });
+          }
+        }
+        try {
+          const response = await apiFetch<{ syncConflict?: boolean; recipe?: Record<string, unknown> }>(write.path, {
+            ...context,
+            method: write.method,
+            body: write.body,
+            sync: {
+              id: write.id,
+              updatedAt: write.updatedAt,
+              baseVersion: write.baseVersion,
+            },
+          });
+          conflicted = response.syncConflict === true;
+          committedRecipe = response.recipe;
+        } catch (error) {
+          if (write.operation === 'gallery' && isGalleryFullError(error)) {
+            galleryFullError = error;
+          }
+          throw error;
+        }
       }, { rejectWork: (signal) => store.rejectDocumentWrite(write, signal) });
+      if (galleryFullError) {
+        await recordBlockedGalleryUpload(scope, write, galleryFullError);
+        rerun.add(scope.key);
+        continue;
+      }
       if (conflicted || !pushed) {
         failedDocuments.add(write.documentKey);
         if (!pushed && write.operation === 'archive') {
@@ -336,7 +378,7 @@ async function transfer(
         { ...identity, phase: 'local-persistence' },
         async () => {
           await store.transaction(
-            ['writes', 'documents', 'pulls'],
+            ['writes', 'documents', 'pulls', 'blobs'],
             async (tx) => {
               const current = (await store.result(
                 tx.objectStore('documents').get(write.documentKey),
@@ -344,24 +386,61 @@ async function transfer(
               context.signal?.throwIfAborted();
               if (current) {
                 const latestWrite = current.updatedAt === write.updatedAt;
+                const nextData =
+                  write.operation === 'gallery' && committedRecipe
+                    ? {
+                        ...current.data,
+                        photos: committedRecipe.photos ?? current.data.photos,
+                        previewPhotoId: committedRecipe.previewPhotoId ?? null,
+                      }
+                    : current.data;
+                const nextServerData =
+                  write.operation === 'gallery' && committedRecipe && current.serverData
+                    ? {
+                        ...current.serverData,
+                        photos: committedRecipe.photos ?? current.serverData.photos,
+                        previewPhotoId: committedRecipe.previewPhotoId ?? null,
+                      }
+                    : current.serverData;
+                let nextBlockedGallery = current.blockedGallery;
+                if (write.operation === 'gallery' && nextBlockedGallery) {
+                  const committedPhotos = Array.isArray(committedRecipe?.photos)
+                    ? (committedRecipe.photos as RecipePhoto[])
+                    : [];
+                  const committedIds = new Set(committedPhotos.map((photo) => photo.id));
+                  if (
+                    nextBlockedGallery.addPhotoIds.length > 0 &&
+                    nextBlockedGallery.addPhotoIds.every((photoId) => committedIds.has(photoId))
+                  ) {
+                    nextBlockedGallery = undefined;
+                  }
+                }
                 tx.objectStore('documents').put({
                   ...current,
+                  data: nextData,
+                  serverData: nextServerData,
                   serverVersion: write.updatedAt,
+                  blockedGallery: nextBlockedGallery,
                   ...(latestWrite ? { syncStatus: 'synced', lastSyncedAt: Date.now() } : {}),
                 });
+                if (write.operation === 'gallery' && galleryPatch) {
+                  for (const photoId of galleryPatch.addPhotoIds) {
+                    tx.objectStore('blobs').delete(recipePhotoBlobKey(scope.key, current.id, photoId));
+                  }
+                }
               }
               // Recipe PATCH returns the saved row without calculated ingredient costs.
               // Fetch the enriched detail even when revision negotiation now reports equality.
               if (current?.kind === 'recipe' && !current.deleted &&
                 write.method === 'PATCH') {
-              tx.objectStore('pulls').put({
-                key: current.key,
-                scope: scope.key,
-                kind: current.kind,
-                id: current.id,
-                updatedAt: write.updatedAt,
-              } satisfies PendingPull);
-            }
+                tx.objectStore('pulls').put({
+                  key: current.key,
+                  scope: scope.key,
+                  kind: current.kind,
+                  id: current.id,
+                  updatedAt: write.updatedAt,
+                } satisfies PendingPull);
+              }
               tx.objectStore('writes').delete(write.key);
             },
           );
@@ -462,9 +541,10 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
   }
   let updated = false;
   await store.transaction(
-    ['documents', 'writes', 'pulls', 'syncErrors'],
+    ['documents', 'writes', 'pulls', 'syncErrors', 'blobs'],
     async (tx) => {
       const docs = tx.objectStore('documents');
+      const blobs = tx.objectStore('blobs');
       const current = (await store.result(docs.get(key))) as
         LocalDocument | undefined;
       tx.objectStore('pulls').delete(key);
@@ -473,20 +553,101 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         tx.objectStore('writes').index('scope').getAll(scope.key),
       )) as PendingWrite[];
       context.signal?.throwIfAborted();
-      const pending = writes.filter((write) => write.documentKey === key);
+      const incomingPhotos = Array.isArray(data.photos)
+        ? sortRecipePhotos(data.photos as RecipePhoto[])
+        : [];
+      const incomingPhotoIds = new Set(incomingPhotos.map((photo) => photo.id));
+      const allPending = writes.filter((write) => write.documentKey === key);
+
+      // Reconcile any gallery writes that are already reflected in the server snapshot.
+      const pending: PendingWrite[] = [];
+      for (const write of allPending) {
+        if (!deleted && write.operation === 'gallery') {
+          const patch = extractGalleryPatch(write.body);
+          const alreadyApplied =
+            patch !== null &&
+            patch.addPhotoIds.every((photoId) => incomingPhotoIds.has(photoId)) &&
+            patch.removePhotoIds.every((photoId) => !incomingPhotoIds.has(photoId)) &&
+            (patch.previewPhotoId === undefined ||
+              data.previewPhotoId === patch.previewPhotoId);
+          if (alreadyApplied) {
+            tx.objectStore('writes').delete(write.key);
+            for (const photoId of patch.addPhotoIds) {
+              blobs.delete(recipePhotoBlobKey(scope.key, meta.id, photoId));
+            }
+            continue;
+          }
+        }
+        pending.push(write);
+      }
+
+      let nextBlockedGallery = current?.blockedGallery;
+      if (
+        nextBlockedGallery &&
+        !deleted &&
+        nextBlockedGallery.addPhotoIds.length > 0 &&
+        nextBlockedGallery.addPhotoIds.every((photoId) => incomingPhotoIds.has(photoId))
+      ) {
+        for (const photoId of nextBlockedGallery.addPhotoIds) {
+          blobs.delete(recipePhotoBlobKey(scope.key, meta.id, photoId));
+        }
+        nextBlockedGallery = undefined;
+      }
+
       if (current && pending.length) {
+        const hasPendingGallery = pending.some((write) => write.operation === 'gallery');
         const base = current.serverData;
         const merged = base
           ? mergeDraft(base, current.data, data)
           : { data: current.data, conflicts: ['$document'] };
         const conflicts = new Set([
           ...(current.conflicts ?? []),
-          ...merged.conflicts.filter((field) => field !== 'updatedAt'),
+          ...merged.conflicts.filter((field) => {
+            if (field === 'updatedAt') return false;
+            if (hasPendingGallery && (field === 'photos' || field === 'previewPhotoId')) {
+              return false;
+            }
+            return true;
+          }),
         ]);
         if (deleted) conflicts.add('$deleted');
         // Complex domain commands must be reviewed rather than replayed against a changed document.
-        if (pending.some((write) => write.operation !== 'edit')) {
+        if (pending.some((write) => write.operation !== 'edit' && write.operation !== 'gallery')) {
           conflicts.add('$document');
+        }
+        if (hasPendingGallery && !deleted) {
+          const localPhotosById = new Map(
+            (Array.isArray(current.data.photos) ? (current.data.photos as RecipePhoto[]) : []).map(
+              (photo) => [photo.id, photo],
+            ),
+          );
+          let projectedPhotos = [...incomingPhotos];
+          let projectedPreview =
+            typeof data.previewPhotoId === 'string' ? data.previewPhotoId : null;
+          for (const write of pending
+            .filter((row) => row.operation === 'gallery')
+            .sort((a, b) => a.updatedAt - b.updatedAt)) {
+            const patch = extractGalleryPatch(write.body);
+            if (!patch) continue;
+            const removeSet = new Set(patch.removePhotoIds);
+            projectedPhotos = projectedPhotos.filter((photo) => !removeSet.has(photo.id));
+            for (const addId of patch.addPhotoIds) {
+              if (projectedPhotos.some((photo) => photo.id === addId)) continue;
+              const localMeta = localPhotosById.get(addId);
+              if (localMeta) {
+                projectedPhotos.push(localMeta);
+              }
+            }
+            projectedPhotos = projectedPhotos.map((photo, index) => ({ ...photo, position: index }));
+            const previewCandidate =
+              patch.previewPhotoId !== undefined ? patch.previewPhotoId : projectedPreview;
+            projectedPreview = resolveRecipePreviewPhotoId(projectedPhotos, previewCandidate);
+          }
+          merged.data = {
+            ...merged.data,
+            photos: projectedPhotos,
+            previewPhotoId: projectedPreview,
+          };
         }
         // A changed server document is rebased atomically with the durable queue.
         let rebasedVersion = current.updatedAt;
@@ -500,7 +661,8 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
           for (const write of pending.sort(
             (a, b) => a.updatedAt - b.updatedAt,
           )) {
-            const body = rebaseBody(write.body, merged.data);
+            const body =
+              write.operation === 'gallery' ? write.body : rebaseBody(write.body, merged.data);
             tx.objectStore('writes').delete(write.key);
             const id = crypto.randomUUID();
             tx.objectStore('writes').put({
@@ -510,6 +672,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
               body,
               updatedAt: revision,
               baseVersion,
+              attempted: false,
             });
             baseVersion = revision++;
           }
@@ -524,6 +687,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
           updatedAt: rebasedVersion,
           conflicts: [...conflicts],
           remoteDeleted: deleted,
+          blockedGallery: deleted ? undefined : nextBlockedGallery,
           syncStatus: 'pending-push',
         };
         docs.put(draft.kind === 'order' ? store.projectStoredOrder(draft) : draft);
@@ -557,6 +721,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         lastSyncedAt: Date.now(),
         serverVersion: meta.updatedAt,
         serverData: data,
+        ...(deleted ? {} : { blockedGallery: nextBlockedGallery }),
       };
       docs.put(snapshot.kind === 'order' ? store.projectStoredOrder(snapshot) : snapshot);
       const queue = tx.objectStore('writes');
@@ -657,6 +822,7 @@ async function pushScan(
       })),
     };
     await uploadSources(files, scan.kind, {
+      policy: await readCapturePolicy(scope),
       context: { userId: context.userId ?? null, shopId: scope.shopId },
       signal: context.signal,
       session,

@@ -1,4 +1,10 @@
 import { useAuth, useShopMemberships } from "@/features/auth/auth";
+import { prepareRecipePhotoFile } from "@/features/recipes/heicPreview";
+import {
+  resolveRecipePreviewPhotoId,
+  sortRecipePhotos,
+  validateRecipePhotoBatch,
+} from "@/features/recipes/photoModel";
 import {
   useBarcodePrice,
   useManualProduct,
@@ -8,10 +14,25 @@ import {
 } from "@/features/recipes/recipesApi";
 import { useRecipeNavigation } from "@/features/recipes/recipeNavigation";
 import type {
+  PendingRecipePhotoFile,
   Recipe,
+  RecipeGalleryDraftSave,
+  RecipePhoto,
   RecipeUpdate,
   ManualProductInput,
 } from "@/features/recipes/types";
+import { readUploadPolicy, type UploadPolicy } from "@/features/shops/uploadPolicy";
+import {
+  abandonBlockedGalleryUpload,
+  retryBlockedGalleryUpload,
+} from "@/features/sync/recipePhotosSync";
+import * as syncStore from "@/features/sync/store";
+import {
+  documentKey,
+  scopeFor,
+  type BlockedGalleryUpload,
+  type LocalDocument,
+} from "@/features/sync/types";
 import {
   useEffect,
   useRef,
@@ -47,6 +68,34 @@ function ingredientUpdate(
   { key: _key, linked: _linked, quantity, ...ingredient }: IngredientDraft,
 ): RecipeUpdate["ingredients"][number] {
   return { ...ingredient, quantity: Number(quantity) };
+}
+
+type PhotoDraft = {
+  photos: RecipePhoto[];
+  previewPhotoId: string | null;
+  removedPhotoIds: string[];
+  addedFiles: Record<string, PendingRecipePhotoFile>;
+  addedPreviewUrls: Record<string, string>;
+  previewChanged: boolean;
+};
+
+function initialPhotoDraft(recipe: Recipe): PhotoDraft {
+  const photos = sortRecipePhotos(recipe.photos);
+  return {
+    photos,
+    previewPhotoId: resolveRecipePreviewPhotoId(photos, recipe.previewPhotoId),
+    removedPhotoIds: [],
+    addedFiles: {},
+    addedPreviewUrls: {},
+    previewChanged: false,
+  };
+}
+
+function revokePreviewUrls(urls: Record<string, string>) {
+  if (typeof URL === "undefined" || typeof URL.revokeObjectURL !== "function") return;
+  for (const url of Object.values(urls)) {
+    URL.revokeObjectURL(url);
+  }
 }
 
 function recipeDraft(recipe: Recipe): Draft {
@@ -91,6 +140,13 @@ export function useRecipeEditPage() {
   const barcode = useBarcodePrice(userId, activeShopId);
   const manual = useManualProduct(userId, activeShopId);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [photoDraft, setPhotoDraft] = useState<PhotoDraft | null>(null);
+  const [uploadPolicy, setUploadPolicy] = useState<UploadPolicy | undefined>(undefined);
+  const [blockedGallery, setBlockedGallery] = useState<BlockedGalleryUpload | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
+  const [galleryActionBusy, setGalleryActionBusy] = useState(false);
+  const [galleryActionMessage, setGalleryActionMessage] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -99,6 +155,7 @@ export function useRecipeEditPage() {
   const [allergenResetKey, setAllergenResetKey] = useState(0);
   const initialized = useRef("");
   const baseDraft = useRef<Draft | null>(null);
+  const photoUrlsRef = useRef<Record<string, string>>({});
   const [conflicts, setConflicts] = useState<string[]>([]);
   const nextKey = useRef(0);
   const scanRequest = useRef(0);
@@ -107,13 +164,51 @@ export function useRecipeEditPage() {
   const linkIngredient = params.get("linkIngredient");
   const scanKey = linkIngredient ?? editorScanKey;
   const focusedContext = useRef("");
-  const busy = update.isPending || archiveMutation.isPending;
+  const busy = update.isPending || archiveMutation.isPending || preparingPhotos || galleryActionBusy;
   const editorReady =
     Boolean(draft && recipe && canManage) &&
     !authLoading &&
     !membershipsLoading &&
     !query.isLoading;
   const { showDetails } = useRecipeNavigation();
+
+  useEffect(() => {
+    if (!userId || !activeShopId || !id) {
+      setUploadPolicy(undefined);
+      setBlockedGallery(null);
+      return;
+    }
+    let active = true;
+    const scope = scopeFor(userId, activeShopId);
+    const key = documentKey(scope, "recipe", id);
+    const loadSyncMetadata = () => {
+      void Promise.all([
+        readUploadPolicy(scope).catch(() => undefined),
+        syncStore.get<LocalDocument>("documents", key).catch(() => undefined),
+      ]).then(([policy, localDoc]) => {
+        if (!active) return;
+        setUploadPolicy(policy);
+        setBlockedGallery(localDoc?.blockedGallery ?? null);
+      });
+    };
+    loadSyncMetadata();
+    const unsubscribe = syncStore.subscribe(loadSyncMetadata);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [userId, activeShopId, id]);
+
+  useEffect(() => {
+    photoUrlsRef.current = photoDraft?.addedPreviewUrls ?? {};
+  }, [photoDraft]);
+
+  useEffect(
+    () => () => {
+      revokePreviewUrls(photoUrlsRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     carouselRef.current
@@ -146,11 +241,26 @@ export function useRecipeEditPage() {
           return merged.data;
         });
       baseDraft.current = incoming;
+      setPhotoDraft((current) => {
+        if (!current) return initialPhotoDraft(recipe);
+        const hasLocalEdits =
+          Object.keys(current.addedFiles).length > 0 ||
+          current.removedPhotoIds.length > 0 ||
+          current.previewChanged;
+        if (hasLocalEdits) return current;
+        return initialPhotoDraft(recipe);
+      });
       return;
     }
     initialized.current = context;
     baseDraft.current = incoming;
     setDraft(incoming);
+    setPhotoDraft((previous) => {
+      if (previous) revokePreviewUrls(previous.addedPreviewUrls);
+      return initialPhotoDraft(recipe);
+    });
+    setPhotoError(null);
+    setGalleryActionMessage(null);
     setConflicts([]);
     setPage(0);
     setError(null);
@@ -402,6 +512,177 @@ export function useRecipeEditPage() {
     }
   }
 
+  async function addPhotos(fileList: FileList | readonly File[]) {
+    if (!photoDraft || !canManage || busy) return;
+    const files = Array.from(fileList);
+    if (!files.length) return;
+    setPhotoError(null);
+
+    if (!uploadPolicy) {
+      setPhotoError("Reconnect once to load your shop photo limit before adding photos.");
+      return;
+    }
+
+    const validationError = validateRecipePhotoBatch(files, photoDraft.photos.length, uploadPolicy);
+    if (validationError) {
+      setPhotoError(validationError);
+      return;
+    }
+
+    setPreparingPhotos(true);
+    const createdUrls: Record<string, string> = {};
+    try {
+      const prepared: PendingRecipePhotoFile[] = [];
+      for (const file of files) {
+        const item = await prepareRecipePhotoFile(file);
+        prepared.push(item);
+        if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+          const previewSource = item.previewBlob ?? item.file;
+          createdUrls[item.id] = URL.createObjectURL(previewSource);
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      setPhotoDraft((current) => {
+        if (!current) {
+          revokePreviewUrls(createdUrls);
+          return current;
+        }
+        const nextPhotos = [
+          ...current.photos,
+          ...prepared.map((item, idx) => ({
+            id: item.id,
+            contentType: item.previewBlob ? item.previewBlob.type : item.contentType,
+            width: item.width,
+            height: item.height,
+            byteSize: item.byteSize,
+            position: current.photos.length + idx,
+            createdAt: nowIso,
+            localOnly: true,
+            originalFilename: item.filename,
+          })),
+        ];
+        const nextAddedFiles = { ...current.addedFiles };
+        for (const item of prepared) {
+          nextAddedFiles[item.id] = item;
+        }
+        const nextPreviewPhotoId = resolveRecipePreviewPhotoId(
+          nextPhotos,
+          current.previewPhotoId,
+        );
+        return {
+          ...current,
+          photos: nextPhotos,
+          previewPhotoId: nextPreviewPhotoId,
+          addedFiles: nextAddedFiles,
+          addedPreviewUrls: { ...current.addedPreviewUrls, ...createdUrls },
+        };
+      });
+    } catch (cause) {
+      revokePreviewUrls(createdUrls);
+      setPhotoError(
+        cause instanceof Error
+          ? cause.message
+          : "This photo could not be read. Choose a valid JPEG, PNG, WebP, or HEIC photo.",
+      );
+    } finally {
+      setPreparingPhotos(false);
+    }
+  }
+
+  function removePhoto(photoId: string) {
+    if (!canManage || busy) return;
+    setPhotoError(null);
+    setPhotoDraft((current) => {
+      if (!current) return current;
+      const nextPhotos = current.photos
+        .filter((photo) => photo.id !== photoId)
+        .map((photo, index) => ({ ...photo, position: index }));
+      const nextAddedFiles = { ...current.addedFiles };
+      const nextAddedPreviewUrls = { ...current.addedPreviewUrls };
+      const isUnsavedNew = photoId in nextAddedFiles;
+      if (isUnsavedNew) {
+        delete nextAddedFiles[photoId];
+        const objectUrl = nextAddedPreviewUrls[photoId];
+        if (objectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+          URL.revokeObjectURL(objectUrl);
+        }
+        delete nextAddedPreviewUrls[photoId];
+      }
+      const nextRemovedPhotoIds = isUnsavedNew
+        ? current.removedPhotoIds
+        : [...new Set([...current.removedPhotoIds, photoId])];
+      const nextPreviewPhotoId = resolveRecipePreviewPhotoId(
+        nextPhotos,
+        current.previewPhotoId === photoId ? null : current.previewPhotoId,
+      );
+      return {
+        ...current,
+        photos: nextPhotos,
+        previewPhotoId: nextPreviewPhotoId,
+        addedFiles: nextAddedFiles,
+        addedPreviewUrls: nextAddedPreviewUrls,
+        removedPhotoIds: nextRemovedPhotoIds,
+      };
+    });
+  }
+
+  function selectPreviewPhoto(photoId: string) {
+    if (!canManage || busy) return;
+    setPhotoDraft((current) => {
+      if (!current || !current.photos.some((photo) => photo.id === photoId)) {
+        return current;
+      }
+      return {
+        ...current,
+        previewPhotoId: photoId,
+        previewChanged: true,
+      };
+    });
+  }
+
+  async function retryBlockedGallery() {
+    if (!userId || !activeShopId || !id || galleryActionBusy) return;
+    setGalleryActionBusy(true);
+    setGalleryActionMessage(null);
+    try {
+      const result = await retryBlockedGalleryUpload(
+        scopeFor(userId, activeShopId),
+        id,
+        { userId, shopId: activeShopId },
+      );
+      if (result.status === "synced") {
+        setGalleryActionMessage("Pending photo synced.");
+        void query.refetch();
+      } else if (result.message) {
+        setGalleryActionMessage(result.message);
+      }
+    } finally {
+      setGalleryActionBusy(false);
+    }
+  }
+
+  async function abandonBlockedGallery() {
+    if (!userId || !activeShopId || !id || galleryActionBusy) return;
+    setGalleryActionBusy(true);
+    setGalleryActionMessage(null);
+    try {
+      const result = await abandonBlockedGalleryUpload(
+        scopeFor(userId, activeShopId),
+        id,
+        { userId, shopId: activeShopId },
+      );
+      setGalleryActionMessage(
+        result.outcome === "reconciled"
+          ? "Your photo was already saved on the server and has been restored."
+          : "Pending photo upload discarded.",
+      );
+      void query.refetch();
+    } finally {
+      setGalleryActionBusy(false);
+    }
+  }
+
   async function save() {
     if (!draft || !canManage || !userId || !activeShopId || busy) return;
     if (conflicts.length) {
@@ -446,8 +727,41 @@ export function useRecipeEditPage() {
         })),
       ingredients: draft.ingredients.map(ingredientUpdate),
     };
+
+    let gallery: RecipeGalleryDraftSave | undefined;
+    if (photoDraft && recipe) {
+      const addedPhotos = photoDraft.photos
+        .map((photo) => photoDraft.addedFiles[photo.id])
+        .filter((item): item is PendingRecipePhotoFile => Boolean(item));
+      const basePreview = resolveRecipePreviewPhotoId(
+        sortRecipePhotos(recipe.photos),
+        recipe.previewPhotoId,
+      );
+      const previewChanged =
+        photoDraft.previewChanged && photoDraft.previewPhotoId !== basePreview;
+      const hasGalleryDelta =
+        addedPhotos.length > 0 ||
+        photoDraft.removedPhotoIds.length > 0 ||
+        previewChanged;
+      if (hasGalleryDelta) {
+        gallery = {
+          addPhotos: addedPhotos,
+          removePhotoIds: photoDraft.removedPhotoIds,
+          ...(previewChanged ? { previewPhotoId: photoDraft.previewPhotoId } : {}),
+        };
+      }
+    }
+
+    const base = baseDraft.current;
+    const ordinaryChanged =
+      !base || JSON.stringify(draft) !== JSON.stringify(base);
+
     try {
-      await update.mutateAsync({ id, body });
+      await update.mutateAsync({
+        id,
+        body: !gallery || ordinaryChanged ? body : undefined,
+        gallery,
+      });
       showDetails();
     } catch (cause) {
       setError(
@@ -481,6 +795,11 @@ export function useRecipeEditPage() {
     closeScanner();
     setDraft(recipeDraft(recipe));
     baseDraft.current = recipeDraft(recipe);
+    setPhotoDraft((previous) => {
+      if (previous) revokePreviewUrls(previous.addedPreviewUrls);
+      return initialPhotoDraft(recipe);
+    });
+    setPhotoError(null);
     setConflicts([]);
     setAllergenResetKey((current) => current + 1);
     setError(null);
@@ -581,6 +900,21 @@ export function useRecipeEditPage() {
     linkBarcode,
     editingPhoto,
     setEditingPhoto,
+    userId,
+    activeShopId,
+    recipeId: id,
+    photoDraft,
+    uploadPolicy,
+    photoError,
+    preparingPhotos,
+    addPhotos,
+    removePhoto,
+    selectPreviewPhoto,
+    blockedGallery,
+    galleryActionBusy,
+    galleryActionMessage,
+    retryBlockedGallery,
+    abandonBlockedGallery,
   };
 }
 

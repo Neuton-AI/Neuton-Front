@@ -234,7 +234,7 @@ describe('uploadSources', () => {
     ).toBe('Unsupported format');
     const tooLarge = new File(['x'], 'large.jpg', { type: 'image/jpeg' });
     Object.defineProperty(tooLarge, 'size', { value: 10 * 1024 * 1024 + 1 });
-    expect(validateUploadFiles([tooLarge])).toBe('File oversized');
+    expect(validateUploadFiles([tooLarge])).toContain('10 MiB');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

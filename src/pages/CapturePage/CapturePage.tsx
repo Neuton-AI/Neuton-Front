@@ -56,8 +56,8 @@ function CaptureContent() {
         )}
         <div className="capture-feedback" aria-live="polite">
           {model.error && <ErrorState message={model.error} />}
-          {model.total >= 4 && !model.busy && (
-            <p>4 of 4 sources. Send your document or review to make changes.</p>
+          {model.total >= model.policy.maxFiles && !model.busy && (
+            <p>{model.total} of {model.policy.maxFiles} sources. Send your document or review to make changes.</p>
           )}
         </div>
       </div>

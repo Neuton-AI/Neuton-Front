@@ -5,6 +5,33 @@ import type { OrderCacheAccess } from '@/features/orders/cacheProjection';
 export type Kind = 'receipt' | 'recipe' | 'order';
 export type Scope = { userId: string; shopId: string; key: string };
 export type DocumentData = Record<string, unknown> & { id: string };
+export type BlockedGalleryUpload = {
+  mutationId: string;
+  addPhotoIds: string[];
+  removePhotoIds: string[];
+  previewPhotoId?: string | null;
+  maxFiles: number;
+  currentCount: number;
+  detectedAt: number;
+  retryError?: string | null;
+};
+
+export type StoredRecipePhotoBlob = {
+  key: string;
+  scope: string;
+  recipeId: string;
+  photoId: string;
+  file: Blob;
+  previewBlob: Blob | null;
+  filename: string;
+  contentType: string;
+  byteSize: number;
+  width: number;
+  height: number;
+  staged?: boolean;
+  createdAt: number;
+};
+
 export type LocalDocument = {
   key: string;
   scope: string;
@@ -21,9 +48,10 @@ export type LocalDocument = {
   orderCacheAccess?: OrderCacheAccess;
   conflicts?: string[];
   remoteDeleted?: boolean;
+  blockedGallery?: BlockedGalleryUpload;
 };
 export type PendingWrite = {
-  operation: 'edit' | 'verify' | 'archive';
+  operation: 'edit' | 'gallery' | 'verify' | 'archive';
   key: string;
   scope: string;
   documentKey: string;
@@ -33,6 +61,7 @@ export type PendingWrite = {
   method: Extract<RequestOptions['method'], 'PATCH' | 'POST'>;
   body?: unknown;
   baseVersion: number;
+  attempted?: boolean;
 };
 export type PendingScan = {
   upload?: {
