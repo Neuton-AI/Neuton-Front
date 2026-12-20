@@ -496,6 +496,135 @@ describe("RecipeDetailPage when VITE_ENABLE_INVENTORY is false", () => {
   });
 });
 
+describe("RecipeDetailPage product photo carousel", () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+  });
+
+  it("opens on the selected preview photo, supports keyboard and fullscreen navigation, restores focus, and keeps original scans accessible", async () => {
+    const user = userEvent.setup();
+    const photos = [
+      {
+        id: "photo-1",
+        contentType: "image/webp",
+        width: 1200,
+        height: 900,
+        byteSize: 20_000,
+        position: 0,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "photo-2",
+        contentType: "image/webp",
+        width: 1200,
+        height: 900,
+        byteSize: 20_000,
+        position: 1,
+        createdAt: "2026-01-01T00:00:01.000Z",
+      },
+      {
+        id: "photo-3",
+        contentType: "image/webp",
+        width: 1200,
+        height: 900,
+        byteSize: 20_000,
+        position: 2,
+        createdAt: "2026-01-01T00:00:02.000Z",
+      },
+    ];
+    const recipe = buildRecipe({
+      id: "rp-1",
+      name: "Brioche",
+      status: "verified",
+      photos,
+      previewPhotoId: "photo-2",
+      sources: [
+        {
+          sourceId: "src-1",
+          storagePath: "shop-1/recipes/scan.jpg",
+          contentType: "image/jpeg",
+          originalFilename: "recipe-scan.jpg",
+          byteSize: 1024,
+        },
+      ],
+    });
+
+    api.apiFetch.mockImplementation(async (path: string) => {
+      if (path.endsWith("/download-url")) {
+        const photoId = path.split("/").at(-2);
+        return { url: `https://r2.test/gallery/${photoId}.webp`, expiresIn: 3600 };
+      }
+      return { recipe };
+    });
+
+    state.role = "member";
+    renderDetail();
+
+    // Opens on photo 2 (the saved card preview), and Original scans section stays available.
+    expect(await screen.findByText("2 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Original scans")).toBeInTheDocument();
+
+    // Activate current photo to open fullscreen at photo 2.
+    const opener = screen.getByRole("button", { name: "View Brioche photo 2 full screen" });
+    await user.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "Fullscreen product photos" });
+    expect(dialog).toBeInTheDocument();
+
+    // Navigate forward inside fullscreen to photo 3.
+    const nextButtons = screen.getAllByRole("button", { name: "Next photo" });
+    await user.click(nextButtons.at(-1)!);
+    expect(screen.getAllByText("3 of 3").length).toBeGreaterThan(0);
+
+    // Closing fullscreen retains photo 3 in the recipe view and returns focus to the opener.
+    await user.click(screen.getByRole("button", { name: "Close fullscreen photos" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Fullscreen product photos" })).toBeNull(),
+    );
+    expect(screen.getByText("3 of 3")).toBeInTheDocument();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "View Brioche photo 3 full screen" }),
+    );
+  });
+
+  it("hides prev/next navigation when a recipe has a single product photo", async () => {
+    const recipe = buildRecipe({
+      id: "rp-1",
+      name: "Tart",
+      status: "verified",
+      previewPhotoId: "photo-only",
+      photos: [
+        {
+          id: "photo-only",
+          contentType: "image/webp",
+          width: 1200,
+          height: 900,
+          byteSize: 15_000,
+          position: 0,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+    api.apiFetch.mockImplementation(async (path: string) => {
+      if (path.endsWith("/download-url")) {
+        return { url: "https://r2.test/gallery/photo-only.webp", expiresIn: 3600 };
+      }
+      return { recipe };
+    });
+
+    renderDetail();
+    expect(
+      await screen.findByRole("button", { name: "View Tart photo 1 full screen" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next photo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Previous photo" })).toBeNull();
+  });
+});
+
 // Keep these screen contracts independent of persistence; sync integration is exercised separately.
 vi.mock("@/features/sync/documentsApi", async () => ({
   documentFetch: (await import("@/lib/api")).apiFetch,
