@@ -137,9 +137,10 @@ export async function removeUnreadableDocuments(scope: string, kinds: Kind[], si
 }
 
 export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSignal) {
-  await transaction(['writes', 'rejected', 'documents', 'pulls'], async (tx) => {
+  await transaction(['writes', 'rejected', 'documents', 'pulls', 'blobs'], async (tx) => {
     const queue = tx.objectStore('writes');
     const docs = tx.objectStore('documents');
+    const blobs = tx.objectStore('blobs');
     const pending = await result<PendingWrite[]>(queue.index('scope').getAll(write.scope));
     const current = await result<LocalDocument | undefined>(docs.get(write.documentKey));
     signal?.throwIfAborted();
@@ -151,6 +152,12 @@ export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSig
         reason: row.key === write.key ? 'permission_denied' : 'depends_on_denied_write',
       } satisfies RejectedSyncWork);
       queue.delete(row.key);
+      if (row.operation === 'gallery' && current) {
+        const galleryBody = (row.body as { gallery?: { addPhotoIds?: string[] } } | undefined)?.gallery;
+        for (const photoId of galleryBody?.addPhotoIds ?? []) {
+          blobs.delete(`photo:${row.scope}:${current.id}:${photoId}`);
+        }
+      }
     }
     if (!current || current.scope !== write.scope) return;
     const version = current.serverVersion;
@@ -158,7 +165,7 @@ export async function rejectDocumentWrite(write: PendingWrite, signal?: AbortSig
       const restored: LocalDocument = {
         ...current,
         data: current.serverData, updatedAt: version, deleted: current.remoteDeleted === true,
-        syncStatus: 'synced', remoteDeleted: undefined, conflicts: undefined,
+        syncStatus: 'synced', remoteDeleted: undefined, conflicts: undefined, blockedGallery: undefined,
       };
       docs.put(restored.kind === 'order' ? projectStoredOrder(restored) : restored);
     } else {

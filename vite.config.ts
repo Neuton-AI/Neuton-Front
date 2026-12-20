@@ -92,6 +92,8 @@ export default defineConfig({
       includeAssets: ['icons/*.png'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff,woff2}'],
+        // Include the offline HEIC WebAssembly worker bundle in PWA precaching.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Country flags load as needed by the shop picker.
         globIgnores: ['**/node_modules/**/*', 'flags/*.svg'],
         navigateFallback: 'index.html',

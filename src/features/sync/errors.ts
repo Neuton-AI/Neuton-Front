@@ -6,6 +6,7 @@ import type { Kind, PendingWrite, Scope } from './types';
 export type Operation =
   | 'create'
   | 'edit'
+  | 'gallery'
   | 'verify'
   | 'archive'
   | 'delete'
@@ -130,6 +131,7 @@ const approvedCodes: Record<string, string> = {
   UNSUPPORTED_CONTENT_TYPE: 'Unsupported format',
   FILE_TOO_LARGE: 'File oversized',
   PROCESSING_FAILED: 'Scan failed',
+  RECIPE_GALLERY_FULL: 'Gallery full',
 };
 
 /** Restrict diagnostics to scalar fields, redacting URLs, credentials and quoted payloads. */
@@ -201,13 +203,14 @@ export function normalizeError(
   const selected = policy[category];
   const now = Date.now();
   const attempts = (previous?.attempts ?? 0) + 1;
-  const message = quota ? quotaRejectionMessage(quota) :
-    category === 'validation' && api?.code && approvedCodes[api.code]
-      ? approvedCodes[api.code]
-      : (error instanceof Error || error instanceof DOMException) &&
-          error.name === 'QuotaExceededError'
-        ? 'Storage full'
-        : selected.message;
+  let message = selected.message;
+  if (quota) {
+    message = quotaRejectionMessage(quota);
+  } else if (api?.code && approvedCodes[api.code] && (category === 'validation' || category === 'conflict')) {
+    message = approvedCodes[api.code];
+  } else if ((error instanceof Error || error instanceof DOMException) && error.name === 'QuotaExceededError') {
+    message = 'Storage full';
+  }
   return {
     ...context,
     savedLocally: context.savedLocally ?? null,

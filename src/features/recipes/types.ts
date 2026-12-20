@@ -35,6 +35,42 @@ export type RecipeIngredient = {
   linked: boolean;
 };
 
+export type RecipePhoto = {
+  id: string;
+  contentType: string;
+  width: number;
+  height: number;
+  byteSize: number;
+  position: number;
+  createdAt: string;
+  /** Present only on locally-saved pending photos before server confirmation. */
+  localOnly?: boolean;
+  originalFilename?: string | null;
+};
+
+export type RecipeGalleryPatch = {
+  addPhotoIds: string[];
+  removePhotoIds: string[];
+  previewPhotoId?: string | null;
+};
+
+export type PendingRecipePhotoFile = {
+  id: string;
+  file: Blob;
+  previewBlob: Blob | null;
+  filename: string;
+  contentType: string;
+  byteSize: number;
+  width: number;
+  height: number;
+};
+
+export type RecipeGalleryDraftSave = {
+  addPhotos: PendingRecipePhotoFile[];
+  removePhotoIds: string[];
+  previewPhotoId?: string | null;
+};
+
 export type RecipeUpdate = {
   name: string;
   imageUrl: string | null;
@@ -51,6 +87,7 @@ export type RecipeUpdate = {
     inventoryItemId: string | null;
     generalPriceId: string | null;
   }[];
+  gallery?: RecipeGalleryPatch;
 };
 
 export type BarcodePriceInput = {
@@ -117,6 +154,8 @@ export type Recipe = RecipeOrderPricingResult & {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  previewPhotoId?: string | null;
+  photos?: RecipePhoto[];
   categoryId: string | null;
   prepTimeMinutes: number;
   yieldQuantity: string;
