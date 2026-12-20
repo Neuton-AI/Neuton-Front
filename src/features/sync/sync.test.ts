@@ -14,6 +14,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { buildRecipe } from '@/test/factories/recipes.factory';
 import { buildReceiptDetail } from '@/test/factories/receipts.factory';
 import type { Recipe } from '@/features/recipes/types';
+import { cacheUploadPolicy, readUploadPolicy } from '@/features/shops/uploadPolicy';
 
 vi.unmock('./documentsApi');
 const api = vi.hoisted(() => ({ fetch: vi.fn() }));
@@ -78,6 +79,20 @@ beforeEach(async () => {
 
 
 const accessKey = 'test-access';
+
+it('caches an authenticated upload policy separately from the sync checkpoint and other shops', async () => {
+  const policy = { maxFiles: 5, maxFileBytes: 10 * 1024 * 1024 };
+  await expect(readUploadPolicy(scope)).resolves.toBeUndefined();
+  await cacheUploadPolicy([scope], policy);
+  await cacheUploadPolicy([scope], undefined);
+  await cacheUploadPolicy([scope], { ...policy, maxFiles: 0 });
+  await expect(readUploadPolicy(scope)).resolves.toEqual(policy);
+  await expect(readUploadPolicy(scopeFor(userId, 'another-shop'))).resolves.toBeUndefined();
+  await expect(readUploadPolicy(scopeFor('another-user', context.shopId))).resolves.toBeUndefined();
+  await expect(store.get('settings', scope.key)).resolves.toBeUndefined();
+  await store.dropUnlistedShopPartitions(userId, []);
+  await expect(readUploadPolicy(scope)).resolves.toBeUndefined();
+});
 const changePage = (documents: unknown[], cursor = '42') => ({
   status: 'changes', kinds: ['recipe', 'receipt', 'order'], accessKey, cursor, page: null, documents,
 });
@@ -858,6 +873,26 @@ describe('local-first persistence and synchronization', () => {
     await expect(syncDocuments(scope, context)).rejects.toThrow('offline');
     expect(await store.scans(scope.key)).toHaveLength(1);
     expect(await store.get('blobs', scan.key)).toBeDefined();
+  });
+
+  it.each(['receipt', 'recipe'] as const)('queues and replays five %s inputs in order using the cached policy', async (kind) => {
+    await cacheUploadPolicy([scope], { maxFiles: 5, maxFileBytes: 10 * 1024 * 1024 });
+    const filenames = ['one.jpg', 'two.jpg', 'three.jpg', 'four.jpg', 'five.jpg'];
+    const files = filenames.map((name) => new File(['scan'], name, { type: 'image/jpeg' }));
+    await saveScan(files, kind, context);
+    const [scan] = await store.scans(scope.key);
+    expect(scan.filenames).toEqual(filenames);
+    online();
+    api.fetch.mockImplementation(async (path: string) => {
+      if (path === '/uploads/complete') return { queued: false };
+      if (path === '/uploads/presign') throw new ApiError('offline', 0);
+      if (path === '/sync/changes') return changePage([]);
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    await expect(syncDocuments(scope, context)).rejects.toThrow('Upload failed');
+    const presign = api.fetch.mock.calls.find(([path]) => path === '/uploads/presign');
+    expect(presign?.[1].body.sources.map((source: { originalFilename: string }) => source.originalFilename)).toEqual(filenames);
+    expect(await store.scans(scope.key)).toHaveLength(1);
   });
 
   it.each(['/uploads/complete', '/uploads/presign'])('removes a denied scan placeholder and never retries %s', async (deniedPath) => {

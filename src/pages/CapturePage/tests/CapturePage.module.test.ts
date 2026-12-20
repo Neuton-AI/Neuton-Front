@@ -1,8 +1,12 @@
+import "fake-indexeddb/auto";
 import { authState, resetAuth } from "@/test/auth";
 import { makeFile, renderHookWithProviders } from "@/test/render";
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCapturePage } from "../CapturePage.module";
+import { cacheUploadPolicy } from "@/features/shops/uploadPolicy";
+import { scopeFor } from "@/features/sync/types";
+import { transaction } from "@/features/sync/store";
 
 const boundary = vi.hoisted(() => ({ upload: vi.fn(), navigate: vi.fn() }));
 vi.mock(
@@ -18,7 +22,8 @@ const stop = vi.fn();
 const stream = { getTracks: () => [{ stop }] } as unknown as MediaStream;
 const getUserMedia = vi.fn<() => Promise<MediaStream>>();
 const photo = (name = "photo.jpg") => makeFile(name, "image/jpeg");
-beforeEach(() => {
+beforeEach(async () => {
+  await transaction(["settings"], (tx) => { tx.objectStore("settings").clear(); });
   resetAuth();
   authState.permissions.push("receipts.upload", "recipes.create");
   boundary.upload.mockReset().mockResolvedValue({});
@@ -102,8 +107,9 @@ describe("capture collection", () => {
     expect(result.current.stacked).toHaveLength(1);
     expect(cancel).toHaveBeenCalled();
   });
-  it("caps every append at four, keeps valid selections and frees capacity on deletion", async () => {
+  it("rejects the whole batch when it exceeds the legacy policy", () => {
     const { result } = renderHookWithProviders(() => useCapturePage());
+    act(() => result.current.onPick([photo("original")]));
     act(() =>
       result.current.onPick([
         photo("1"),
@@ -113,21 +119,29 @@ describe("capture collection", () => {
         photo("5"),
       ]),
     );
-    expect(result.current.total).toBe(4);
-    expect(result.current.current?.file.name).toBe("4");
+    expect(result.current.total).toBe(1);
+    expect(result.current.current?.file.name).toBe("original");
     expect(result.current.error).toMatch(/4/);
-    await act(async () => result.current.addCurrent());
-    expect(result.current.stacked).toHaveLength(3);
+  });
+  it.each(["receipt", "recipe"])("uses the cached policy to submit five %s sources after replacement at capacity", async (kind) => {
+    const { result } = renderHookWithProviders(() => useCapturePage(), { route: `/capture?kind=${kind}` });
+    expect(result.current.policy.maxFiles).toBe(4);
+    await act(async () => {
+      await cacheUploadPolicy([scopeFor(authState.userId, authState.activeShopId)], {
+        maxFiles: 5, maxFileBytes: 10 * 1024 * 1024,
+      });
+    });
+    await waitFor(() => expect(result.current.policy.maxFiles).toBe(5));
+    const files = [photo("1"), photo("2"), photo("3"), photo("4"), photo("5")];
+    act(() => result.current.onPick(files));
+    expect(result.current.total).toBe(5);
     act(() => result.current.onPick([photo("6")]));
-    expect(result.current.total).toBe(4);
-    act(() => result.current.deleteSource(result.current.stacked[1].id));
-    act(() => result.current.onPick([photo("7")]));
-    expect(result.current.total).toBe(4);
-    expect(result.current.stacked.map((source) => source.file.name)).toEqual([
-      "1",
-      "3",
-      "4",
-    ]);
+    expect(result.current.error).toMatch(/5 files maximum/);
+    const replacement = photo("replacement");
+    act(() => result.current.replaceSource(result.current.stacked[0].id));
+    act(() => result.current.onPick([replacement]));
+    await act(async () => result.current.submit());
+    expect(boundary.upload).toHaveBeenCalledWith([replacement, ...files.slice(1)], kind, expect.anything());
   });
   it("reviews every source from the stack, including the current fourth source", () => {
     const { result } = renderHookWithProviders(() => useCapturePage());

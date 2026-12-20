@@ -1,9 +1,9 @@
 import { useAuth, useShopMemberships } from "@/features/auth/auth";
-import {
-  MAX_UPLOAD_SOURCES,
-  validateUploadFiles,
-} from "@/features/uploads/uploadSources";
+import { validateUploadFiles } from "@/features/uploads/uploadSources";
+import { legacyCapturePolicy, readCapturePolicy, type UploadPolicy } from "@/features/shops/uploadPolicy";
 import { saveScan } from "@/features/sync/documentsApi";
+import { subscribe } from "@/features/sync/store";
+import { scopeFor } from "@/features/sync/types";
 import {
   useEffect,
   useRef,
@@ -38,6 +38,35 @@ export function useIsRetiredCapture() {
 export function useCapturePage() {
   const { user, userId } = useAuth();
   const { activeShopId, hasPermission, loading } = useShopMemberships(user?.id);
+  const [cachedPolicy, setCachedPolicy] = useState<{ key: string; policy: UploadPolicy }>();
+  const scopeKey = `${userId}:${activeShopId}`;
+  const policy = cachedPolicy?.key === scopeKey ? cachedPolicy.policy : legacyCapturePolicy;
+  const capacityError = `You can include up to ${policy.maxFiles} files or photos. Remove one to add another.`;
+  useEffect(() => {
+    if (!userId || !activeShopId || loading) return;
+    const scope = scopeFor(userId, activeShopId);
+    let revision = 0;
+    const refresh = () => {
+      const request = ++revision;
+      void readCapturePolicy(scope).then((value) => {
+        if (request !== revision) return;
+        setCachedPolicy((previous) => {
+          if (previous?.key === scope.key && previous.policy.maxFiles === value.maxFiles &&
+              previous.policy.maxFileBytes === value.maxFileBytes) {
+            return previous;
+          }
+          if (value === legacyCapturePolicy) return undefined;
+          return { key: scope.key, policy: value };
+        });
+      }, () => undefined);
+    };
+    const unsubscribe = subscribe(refresh);
+    refresh();
+    return () => {
+      revision += 1;
+      unsubscribe();
+    };
+  }, [userId, activeShopId, loading]);
   const [params] = useSearchParams();
   const requestedKind = params.get("kind");
   const availableKinds: CaptureKind[] = [];
@@ -131,7 +160,7 @@ export function useCapturePage() {
     });
   }, [collection]);
   useEffect(() => {
-    if (!canCapture || current || total >= MAX_UPLOAD_SOURCES) return;
+    if (!canCapture || current || total >= policy.maxFiles) return;
     let stream: MediaStream | null = null;
     let active = true;
     void (async () => {
@@ -161,7 +190,7 @@ export function useCapturePage() {
       streamRef.current = null;
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [canCapture, current, total]);
+  }, [canCapture, current, total, policy.maxFiles]);
 
   const makeSource = (file: File): CaptureSource => {
     const previewUrl = ["image/jpeg", "image/png", "image/webp"].includes(
@@ -180,7 +209,10 @@ export function useCapturePage() {
     const replacing = replaceId.current;
     replaceId.current = null;
     if (replacing) {
-      const validation = validateUploadFiles([files[0]]);
+      if (!previous.sources.some((source) => source.id === replacing)) return;
+      const validation = validateUploadFiles(previous.sources.map((source) =>
+        source.id === replacing ? files[0] : source.file,
+      ), policy);
       if (validation) {
         setError(validation);
         return;
@@ -198,35 +230,23 @@ export function useCapturePage() {
       setError(null);
       return;
     }
-    const accepted: CaptureSource[] = [];
-    let failure: string | null = null;
-    for (const file of files) {
-      const validation = validateUploadFiles([
-        ...previous.sources.map((source) => source.file),
-        ...accepted.map((source) => source.file),
-        file,
-      ]);
-      if (validation) {
-        failure = validation;
-        continue;
-      }
-      accepted.push(makeSource(file));
+    const validation = validateUploadFiles([...previous.sources.map((source) => source.file), ...files], policy);
+    if (validation) {
+      setError(validation);
+      return;
     }
-    if (accepted.length) {
-      updateKind(kind);
-      updateCollection({
-        sources: [...previous.sources, ...accepted],
-        currentId: accepted[accepted.length - 1].id,
-      });
-    }
-    setError(failure);
+    const accepted = files.map(makeSource);
+    updateKind(kind);
+    updateCollection({
+      sources: [...previous.sources, ...accepted],
+      currentId: accepted[accepted.length - 1].id,
+    });
+    setError(null);
   };
   const handleShutter = async () => {
     if (!canCapture || locked || current || capturingRef.current) return;
-    if (collectionRef.current.sources.length >= MAX_UPLOAD_SOURCES) {
-      setError(
-        "You can include up to 4 files or photos. Remove one to add another.",
-      );
+    if (collectionRef.current.sources.length >= policy.maxFiles) {
+      setError(capacityError);
       return;
     }
     if (!supportsStillImageCapture() && nativeCameraInputRef.current) {
@@ -285,7 +305,7 @@ export function useCapturePage() {
     if (
       editingLocked() ||
       !collectionRef.current.currentId ||
-      total >= MAX_UPLOAD_SOURCES
+      total >= policy.maxFiles
     )
       return;
     addingRef.current = true;
@@ -371,10 +391,8 @@ export function useCapturePage() {
   };
   const chooseSource = (source: "gallery" | "file" | "camera") => {
     if (editingLocked()) return;
-    if (!replaceId.current && total >= MAX_UPLOAD_SOURCES) {
-      setError(
-        "You can include up to 4 files or photos. Remove one to add another.",
-      );
+    if (!replaceId.current && total >= policy.maxFiles) {
+      setError(capacityError);
       return;
     }
     setSourcePickerOpen(false);
@@ -425,7 +443,7 @@ export function useCapturePage() {
   };
   const handleDrop = (event: DragEvent<HTMLButtonElement>) => {
     event.preventDefault();
-    if (!locked && total < 4) onPick(event.dataTransfer.files);
+    if (!locked) onPick(event.dataTransfer.files);
   };
   return {
     kind,
@@ -440,6 +458,7 @@ export function useCapturePage() {
     current,
     stacked,
     total,
+    policy,
     adding,
     busy,
     capturing,

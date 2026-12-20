@@ -1,5 +1,6 @@
 import { apiFetch, ApiError, requestScopeSignal, type RequestOptions } from '@/lib/api';
 import { isQuotaRejection } from '@/features/billing/usage';
+import { readCapturePolicy } from '@/features/shops/uploadPolicy';
 import {
   uploadSources,
   UploadSourcesError,
@@ -657,6 +658,7 @@ async function pushScan(
       })),
     };
     await uploadSources(files, scan.kind, {
+      policy: await readCapturePolicy(scope),
       context: { userId: context.userId ?? null, shopId: scope.shopId },
       signal: context.signal,
       session,
