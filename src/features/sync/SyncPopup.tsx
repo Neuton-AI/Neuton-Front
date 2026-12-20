@@ -19,6 +19,8 @@ interface ISyncPopup {
   retry: (quotaOperationId?: string) => void;
   exportPending: () => Promise<void>;
   onSignIn: () => void;
+  onRetryGallery?: (recipeId: string) => void;
+  onAbandonGallery?: (recipeId: string) => void;
 }
 
 export const SyncPopup: React.FC<ISyncPopup> = ({
@@ -34,6 +36,8 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
   retry,
   exportPending,
   onSignIn,
+  onRetryGallery,
+  onAbandonGallery,
 }) => {
   const popup = useSyncPopup({
     title,
@@ -42,6 +46,8 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
     retry,
     exportPending,
     onSignIn,
+    onRetryGallery,
+    onAbandonGallery,
   });
   const {
     index,
@@ -53,6 +59,9 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
     recover,
     recoveryLabel,
     canExportDeniedWork,
+    isGalleryFullConflict,
+    retryGallery,
+    abandonGallery,
   } = popup;
   const expanded = opened && !exiting;
   return (
@@ -131,6 +140,12 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
             <Link to={recoveryPath}>{recoveryLabel}</Link>
           ) : (
             <button onClick={recover}>{recoveryLabel}</button>
+          )}
+          {isGalleryFullConflict && (
+            <>
+              <button type="button" onClick={retryGallery}>Retry</button>
+              <button type="button" onClick={abandonGallery}>Abandon upload</button>
+            </>
           )}
           {selected.recovery === "review-usage" && <button type="button" onClick={recover}>Retry draft</button>}
           {canExportDeniedWork && (

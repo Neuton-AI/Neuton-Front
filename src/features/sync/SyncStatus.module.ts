@@ -7,6 +7,10 @@ import {
 } from '@/features/auth/auth';
 import { syncDocuments, syncActivity } from './engine';
 import { errorsFor, type SyncError } from './errors';
+import {
+  abandonBlockedGalleryUpload,
+  retryBlockedGalleryUpload,
+} from './recipePhotosSync';
 import * as store from './store';
 import { scopeFor } from './types';
 import { connectLiveSync, createSyncScheduler } from './liveSync';
@@ -215,23 +219,23 @@ export function useSyncStatus() {
         store.writes(scope.key),
         store.scans(scope.key),
         store.rejectedWork(scope.key),
-        store.rows<{ key: string; files: Blob[] }>('blobs', scope.key),
+        store.rows<{ key: string; files?: Blob[]; file?: Blob }>('blobs', scope.key),
       ]);
+      const blobToDataUrl = (blob: Blob) =>
+        new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
       const binary = await Promise.all(
-        blobs.map(async (row) => ({
-          key: row.key,
-          files: await Promise.all(
-            row.files.map(
-              (blob) =>
-                new Promise<string>((resolve, reject) => {
-                  const reader = new FileReader();
-                  reader.onload = () => resolve(String(reader.result));
-                  reader.onerror = reject;
-                  reader.readAsDataURL(blob);
-                }),
-            ),
-          ),
-        })),
+        blobs.map(async (row) => {
+          const items = row.files ?? (row.file ? [row.file] : []);
+          return {
+            key: row.key,
+            files: await Promise.all(items.map(blobToDataUrl)),
+          };
+        }),
       );
       signal?.throwIfAborted();
       const url = URL.createObjectURL(
@@ -250,6 +254,24 @@ export function useSyncStatus() {
       setLocalMessage('Export failed');
     }
   };
+  const onRetryGallery = (recipeId: string) => {
+    setLocalMessage('');
+    void retryBlockedGalleryUpload(scopeFor(userId, activeShopId), recipeId, {
+      userId,
+      shopId: activeShopId,
+    }).then((result) => {
+      if (result.status !== 'synced' && result.message) {
+        setLocalMessage(result.message);
+      }
+    });
+  };
+  const onAbandonGallery = (recipeId: string) => {
+    setLocalMessage('');
+    void abandonBlockedGalleryUpload(scopeFor(userId, activeShopId), recipeId, {
+      userId,
+      shopId: activeShopId,
+    }).catch(() => undefined);
+  };
   return {
     rootRef: popup,
     tone,
@@ -264,5 +286,7 @@ export function useSyncStatus() {
     retry,
     exportPending,
     onSignIn: () => void restoreSession(),
+    onRetryGallery,
+    onAbandonGallery,
   };
 }

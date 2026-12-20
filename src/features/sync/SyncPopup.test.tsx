@@ -279,4 +279,43 @@ describe('sync popup exit', () => {
     expect(container.querySelector('.sync-popup')).toBe(aside);
     expect(screen.getByRole('button', { name: 'Back online' })).toBeInTheDocument();
   });
+
+  it('surfaces a full-gallery conflict with Make room, Retry, and Abandon upload controls', () => {
+    const onRetryGallery = vi.fn();
+    const onAbandonGallery = vi.fn();
+    const galleryFullError = normalizeError(
+      new ApiError('A recipe can have at most 5 photos.', 409, 'RECIPE_GALLERY_FULL'),
+      { ...identity, operation: 'gallery', savedLocally: true },
+    )!;
+    render(
+      <MemoryRouter>
+        <SyncPopup
+          tone="error"
+          title="Recipe · Photos"
+          message={galleryFullError.message}
+          errors={[galleryFullError]}
+          pending={0}
+          processing={0}
+          online
+          opened
+          setOpened={() => {}}
+          retry={() => {}}
+          exportPending={async () => {}}
+          onSignIn={() => {}}
+          onRetryGallery={onRetryGallery}
+          onAbandonGallery={onAbandonGallery}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Recipe · Photos')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Gallery full');
+    expect(screen.getByRole('link', { name: 'Make room' })).toHaveAttribute(
+      'href',
+      '/catalog/recipes/recipe-one/edit',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryGallery).toHaveBeenCalledWith('recipe-one');
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon upload' }));
+    expect(onAbandonGallery).toHaveBeenCalledWith('recipe-one');
+  });
 });
