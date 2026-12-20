@@ -23,6 +23,16 @@ export const RecipeEditFooter: React.FC<IRecipeEditFooter> = ({ model }) => {
         </Button>
       )}
       <Button
+        type="button"
+        variant="outline"
+        radius="input"
+        disabled={model.busy}
+        onClick={model.close}
+        className="h-12 px-4 text-sm"
+      >
+        Cancel
+      </Button>
+      <Button
         type="submit"
         radius="input"
         disabled={model.busy}

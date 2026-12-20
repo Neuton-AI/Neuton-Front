@@ -119,20 +119,20 @@ export async function decodeHeicPreview(file: Blob): Promise<DecodedHeicResult> 
 }
 
 async function readNativeImageDimensions(file: Blob): Promise<{ width: number; height: number }> {
-  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof Image === 'undefined') {
-    return { width: 1200, height: 900 };
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const dimensions = {
+        width: bitmap.width || 1200,
+        height: bitmap.height || 900,
+      };
+      bitmap.close();
+      return dimensions;
+    } catch {
+      return { width: 1200, height: 900 };
+    }
   }
-  return new Promise((resolve) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    const done = (width: number, height: number) => {
-      URL.revokeObjectURL(objectUrl);
-      resolve({ width, height });
-    };
-    img.onload = () => done(img.naturalWidth || 1200, img.naturalHeight || 900);
-    img.onerror = () => done(1200, 900);
-    img.src = objectUrl;
-  });
+  return { width: 1200, height: 900 };
 }
 
 export async function prepareRecipePhotoFile(

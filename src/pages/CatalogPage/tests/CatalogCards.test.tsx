@@ -1,11 +1,24 @@
-import { act, fireEvent, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useLocation } from "react-router-dom";
+import { resetAuth } from "@/test/auth";
+import { apiPath } from "@/test/mocks/handlers/context";
+import { server } from "@/test/mocks/server";
 import { renderWithRouter } from "@/test/render";
 import { buildRecipe } from "@/test/factories/recipes.factory";
 import { buildReceiptDetail } from "@/test/factories/receipts.factory";
 import { RecipeCard } from "../components/RecipeCard/RecipeCard";
 import { ReceiptRow } from "../components/ReceiptRow/ReceiptRow";
+
+vi.mock(
+  "@/features/auth/auth",
+  async () => (await import("@/test/auth")).authMock,
+);
+
+beforeEach(() => {
+  resetAuth();
+});
 
 function Location() {
   return <output data-testid="location">{useLocation().pathname}</output>;
@@ -180,4 +193,58 @@ it("keeps an unavailable partial cost from being displayed as zero", () => {
   expect(screen.queryByText(/ingredients linked/)).toBeNull();
   expect(screen.queryByText("No price yet")).toBeNull();
   expect(screen.queryByText("$0.00")).toBeNull();
+});
+
+it("resolves the chosen gallery preview photo or earliest fallback on the catalog card", async () => {
+  server.use(
+    http.post(apiPath("/recipes/:id/photos/:photoId/download-url"), ({ params }) =>
+      HttpResponse.json({
+        url: `https://r2.test/cards/${String(params.photoId)}.webp`,
+        expiresIn: 3600,
+      }),
+    ),
+  );
+  const recipe = {
+    ...buildRecipe({
+      id: "rp-card",
+      imageUrl: null,
+      previewPhotoId: "photo-2",
+      photos: [
+        {
+          id: "photo-1",
+          contentType: "image/webp",
+          width: 800,
+          height: 600,
+          byteSize: 12_000,
+          position: 0,
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "photo-2",
+          contentType: "image/webp",
+          width: 800,
+          height: 600,
+          byteSize: 12_000,
+          position: 1,
+          createdAt: "2026-01-01T00:00:01.000Z",
+        },
+      ],
+    }),
+    total: 1,
+    linked: 1,
+    incomplete: false,
+  };
+  renderWithRouter(
+    <RecipeCard
+      recipe={recipe}
+      currency="USD"
+      state={{ recipeReturnTo: "/catalog" }}
+    />,
+  );
+  await waitFor(() => {
+    expect(document.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://r2.test/cards/photo-2.webp",
+    );
+  });
 });

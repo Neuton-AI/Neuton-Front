@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { CatalogPageModel } from "../../CatalogPage.module";
 import { RecipeStatusPill } from "../RecipeStatusPill/RecipeStatusPill";
 import { CatalogThumbnail } from "../CatalogThumbnail/CatalogThumbnail";
+import { useRecipeCardThumbnail } from "./RecipeCard.module";
 import "../CatalogCard.css";
 
 interface IRecipeCard {
@@ -17,6 +18,7 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
   currency,
   state,
 }) => {
+  const { thumbnailUrl, onImageError } = useRecipeCardThumbnail(recipe);
   const { incomplete } = recipe;
   const status = recipe.localUpload ? "uploading" : recipe.status;
   let recipeCost = recipe.costing.batchCost;
@@ -37,7 +39,10 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
         state={state}
         className="catalog-card__link"
       >
-        <CatalogThumbnail imageUrl={recipe.imageUrl} />
+        <CatalogThumbnail
+          imageUrl={thumbnailUrl}
+          onImageError={onImageError}
+        />
         <div className="catalog-card__body">
           <h2 dir="auto" className="catalog-card__title" title={recipe.name}>
             {recipe.name}

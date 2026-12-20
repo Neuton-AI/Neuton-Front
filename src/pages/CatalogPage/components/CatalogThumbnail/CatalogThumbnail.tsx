@@ -4,24 +4,37 @@ export function CatalogThumbnail({
   imageUrl,
   receipt = false,
   compact = false,
+  onImageError,
 }: {
   imageUrl?: string | null;
   receipt?: boolean;
   compact?: boolean;
+  onImageError?: () => void;
 }) {
-  return <Thumbnail key={imageUrl} imageUrl={imageUrl} receipt={receipt} compact={compact} />;
+  return (
+    <Thumbnail
+      key={imageUrl}
+      imageUrl={imageUrl}
+      receipt={receipt}
+      compact={compact}
+      onImageError={onImageError}
+    />
+  );
 }
 
 function Thumbnail({
   imageUrl,
   receipt,
   compact,
+  onImageError,
 }: {
   imageUrl?: string | null;
   receipt: boolean;
   compact: boolean;
+  onImageError?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const [retried, setRetried] = useState(false);
   const placeholder = receipt ? (
     <svg
       width="27"
@@ -63,7 +76,14 @@ function Thumbnail({
           alt=""
           loading="lazy"
           className="h-full w-full object-cover"
-          onError={() => setFailed(true)}
+          onError={() => {
+            if (onImageError && !retried) {
+              setRetried(true);
+              onImageError();
+              return;
+            }
+            setFailed(true);
+          }}
         />
       ) : (
         placeholder
