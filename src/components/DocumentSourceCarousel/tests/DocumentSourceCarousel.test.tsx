@@ -137,7 +137,6 @@ it("lets a nested fullscreen dialog handle Escape without closing the detail she
   });
 
   await user.keyboard("{Escape}");
-  // jsdom does not dispatch the native cancel event after Escape.
   fireEvent(dialog, new Event("cancel", { cancelable: true }));
 
   expect(closeSheet).not.toHaveBeenCalled();

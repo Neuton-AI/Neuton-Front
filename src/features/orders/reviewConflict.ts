@@ -30,7 +30,6 @@ function boundedArray<T>(value: unknown, check: (entry: unknown) => entry is T):
   return Array.isArray(value) && value.length <= 100 && value.every(check);
 }
 
-/** Only validated corrections may become authoritative draft state. */
 export function orderReviewDetails(error: unknown): OrderReviewDetails | undefined {
   if (!(error instanceof ApiError) || error.status !== 409 || error.code !== 'ORDER_REVIEW_REQUIRED') {
     return undefined;

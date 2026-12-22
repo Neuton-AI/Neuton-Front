@@ -16,7 +16,6 @@ function recipeReturnTo(state: unknown): string {
   const destination = state.recipeReturnTo;
   if (typeof destination !== 'string' || !destination.startsWith('/')) return CATALOG;
 
-  // Only app destinations outside the recipe flow can be used as an exit.
   try {
     const url = new URL(destination, 'https://neuton.local');
     if (url.origin !== 'https://neuton.local') return CATALOG;
@@ -37,8 +36,6 @@ export function useRecipeNavigation() {
   const options = { replace: true, state: { recipeReturnTo: returnTo } };
   const detailPath = `/catalog/recipes/${id}`;
 
-  // Detail and editor share one history entry, so Back never reopens an editor
-  // left behind by saving or cancelling. History state also survives a reload.
   return {
     close: () => navigate(returnTo, { replace: true }),
     edit: (ingredient?: number) =>

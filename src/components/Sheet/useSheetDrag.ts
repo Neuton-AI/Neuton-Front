@@ -3,12 +3,8 @@ import { useEffect, type RefObject } from "react";
 const DISMISS_VIEWPORT_FRACTION = 0.1;
 const DISMISS_VELOCITY_PX_PER_MS = 0.11;
 const DIRECTION_DISTANCE = 8;
-// Synthetic events in tests can fire within the same millisecond, and real
-// touch streams sample at most once per frame. Require a frame of elapsed time
-// before trusting the velocity calculation.
 const MIN_VELOCITY_ELAPSED_MS = 16;
 
-/** Keep native scrolling until a deliberate downward pull claims the gesture. */
 export function useSheetDrag(
   ref: RefObject<HTMLDivElement>,
   open: boolean,
@@ -47,7 +43,6 @@ export function useSheetDrag(
         return;
       const handle = target.closest("[data-sheet-drag-handle], header");
       if (!handle) {
-        // Check every ancestor: nested scrollers must also be at the top.
         for (
           let node: Element | null = target;
           node && node !== sheet;
@@ -89,11 +84,8 @@ export function useSheetDrag(
         velocity > DISMISS_VELOCITY_PX_PER_MS;
       sheet.removeAttribute("data-dragging");
       if (dismiss) {
-        // Hand off to the exit transition from the current drag offset. The
-        // offset is intentionally preserved until the sheet unmounts.
         onClose();
       } else {
-        // No dismiss: let the base `.sheet` transition snap the offset back.
         sheet.style.setProperty("--sheet-drag-y", "0px");
       }
     };
@@ -123,8 +115,6 @@ export function useSheetDrag(
       event.preventDefault();
       event.stopPropagation();
     };
-    // React touch handlers are passive; a native non-passive listener lets us
-    // cancel scrolling only for the pull-to-dismiss gesture, including on iOS.
     sheet.addEventListener("touchstart", touchStart, { passive: true });
     sheet.addEventListener("touchmove", touchMove, { passive: false });
     sheet.addEventListener("touchend", finish);
@@ -135,8 +125,6 @@ export function useSheetDrag(
     window.addEventListener("blur", reset);
     sheet.addEventListener("click", click, true);
     return () => {
-      // Preserve any drag offset so a past-threshold release can transition
-      // from its current position; only clear the in-progress bookkeeping.
       gesture = null;
       sheet.removeAttribute("data-dragging");
       sheet.removeEventListener("touchstart", touchStart);

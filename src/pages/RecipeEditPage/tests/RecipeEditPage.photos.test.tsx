@@ -123,21 +123,18 @@ describe('Edit Recipe product photo manager', () => {
 
     const fileInput = screen.getByLabelText('Add product photos') as HTMLInputElement;
 
-    // Selecting 3 files when only 2 slots remain rejects and leaves the 3-photo draft intact.
     fireEvent.change(fileInput, {
       target: { files: [makeFile('a.jpg'), makeFile('b.jpg'), makeFile('c.jpg')] },
     });
     expect(await screen.findByRole('alert')).toHaveTextContent(/only 2 slots left/i);
     expect(screen.getByText('3 of 5 photos · 2 slots left')).toBeInTheDocument();
 
-    // Selecting 2 valid files fills the gallery to 5 of 5.
     fireEvent.change(fileInput, {
       target: { files: [makeFile('dish-4.jpg'), makeFile('dish-5.png', 'image/png')] },
     });
     expect(await screen.findByText('5 of 5 photos · Gallery full')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add photos' })).toBeDisabled();
 
-    // Choose the 5th photo as the card preview.
     await user.click(screen.getByRole('button', { name: 'Set Photo 5 as card preview' }));
     expect(screen.getByRole('button', { name: 'Photo 5 is card preview' })).toHaveAttribute(
       'aria-pressed',
@@ -169,7 +166,6 @@ describe('Edit Recipe product photo manager', () => {
       'true',
     );
 
-    // Remove photo 2 (the selected preview) -> preview falls back to photo 1, and 1 slot opens.
     await user.click(screen.getByRole('button', { name: 'Remove Photo 2' }));
     expect(screen.getByText('4 of 5 photos · 1 slot left')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Photo 1 is card preview' })).toHaveAttribute(
@@ -177,7 +173,6 @@ describe('Edit Recipe product photo manager', () => {
       'true',
     );
 
-    // Add one replacement in the same save.
     const fileInput = screen.getByLabelText('Add product photos') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [makeFile('replacement.webp', 'image/webp')] } });
     expect(await screen.findByText('5 of 5 photos · Gallery full')).toBeInTheDocument();

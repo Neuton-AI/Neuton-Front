@@ -31,7 +31,6 @@ export function useInstallProvider() {
         display.matches || fullscreen.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone),
       );
     updateDisplay();
-    // iPadOS can identify itself as macOS. Other iOS browsers get Safari guidance.
     setIos(
       /iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
@@ -65,7 +64,7 @@ export function useInstallProvider() {
     try {
       localStorage.setItem(DISMISSED_KEY, String(Date.now()));
     } catch {
-      /* Session-only dismissal. */
+      void 0;
     }
   };
 
@@ -77,7 +76,6 @@ export function useInstallProvider() {
       setInstructions(true);
       return;
     }
-    // Native prompt events may only be used once.
     prompt.current = null;
     installing.current = true;
     setBusy(true);

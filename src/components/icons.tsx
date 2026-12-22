@@ -1,4 +1,3 @@
-/** Inline stroke icons matching the OpenPencil nav/measurement vectors. */
 
 import type React from "react";
 

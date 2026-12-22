@@ -15,7 +15,6 @@ export function signedDownloadOptions(userId: UserId, shopId: ShopId, storagePat
         signal,
         body: { path: storagePath },
       }),
-    // URLs expire after an hour. Refresh well before expiry, including on original clicks.
     staleTime: 50 * 60 * 1000,
     gcTime: 50 * 60 * 1000,
   };

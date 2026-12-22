@@ -6,12 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * An extracted recipe also rests at `unverified`, and while it sits there it is
- * invisible to GET /recipes/orderable - no order can contain it. These tests
- * pin that the detail sheet offers the publish step to owner/admin, sends a
- * valid body to the recipe verify endpoint, and drops the action afterwards.
- */
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 
@@ -55,7 +49,6 @@ function makeRecipe(status: RecipeStatus): Recipe {
   return buildRecipe({ status });
 }
 
-/** Answers GET /recipes/:id from a status the verify mock can move forward. */
 function mockApi() {
   function unlinkedRecipe(status: RecipeStatus) {
     const recipe = makeRecipe(status);
@@ -87,7 +80,6 @@ beforeEach(() => {
   state.role = "owner";
 });
 
-/** The sheet reads `:id` off the route, so it needs a real route to mount on. */
 function renderDetail() {
   return renderWithRouter(
     <Routes>
@@ -222,8 +214,6 @@ describe("RecipeDetailPage verification", () => {
         expect.objectContaining({
           method: "POST",
           shopId: "shop-1",
-          // Every field of the body is optional, but the endpoint still parses
-          // an object - a bodyless POST would come back as a 400.
           body: {},
         }),
       ),
@@ -565,11 +555,9 @@ describe("RecipeDetailPage product photo carousel", () => {
     state.role = "member";
     renderDetail();
 
-    // Opens on photo 2 (the saved card preview), and Original scans section stays available.
     expect(await screen.findByText("2 of 3")).toBeInTheDocument();
     expect(screen.getByText("Original scans")).toBeInTheDocument();
 
-    // Activate current photo to open fullscreen at photo 2 with recipe title and Done action.
     const opener = screen.getByRole("button", { name: "View Brioche photo 2 full screen" });
     await user.click(opener);
     const dialog = await screen.findByRole("dialog", { name: "Fullscreen product photos" });
@@ -577,12 +565,10 @@ describe("RecipeDetailPage product photo carousel", () => {
     expect(within(dialog).getByRole("heading", { name: "Brioche" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Done" })).toBeInTheDocument();
 
-    // Navigate forward inside fullscreen to photo 3.
     const nextButtons = screen.getAllByRole("button", { name: "Next photo" });
     await user.click(nextButtons.at(-1)!);
     expect(screen.getAllByText("3 of 3").length).toBeGreaterThan(0);
 
-    // Closing fullscreen via Done retains photo 3 in the recipe view and returns focus to the opener.
     await user.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Fullscreen product photos" })).toBeNull(),
@@ -660,7 +646,6 @@ describe("RecipeDetailPage product photo carousel", () => {
   });
 });
 
-// Keep these screen contracts independent of persistence; sync integration is exercised separately.
 vi.mock("@/features/sync/documentsApi", async () => ({
   documentFetch: (await import("@/lib/api")).apiFetch,
 }));

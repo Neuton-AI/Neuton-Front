@@ -282,12 +282,10 @@ describe("SettingsHubPage", () => {
       within(securityLink).getByText("Google · Password"),
     ).toBeInTheDocument();
 
-    // No Me|Shop segmented tabs, no password form, no Delete shop button
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Current password/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Delete shop/i)).not.toBeInTheDocument();
 
-    // Zero listSessions calls on the hub
     expect(listSessionsMock).not.toHaveBeenCalled();
     expect(sessionsHttpSpy).not.toHaveBeenCalled();
   });
@@ -373,12 +371,10 @@ describe("SettingsHubPage", () => {
     expect(setActiveShopIdMock).toHaveBeenCalledWith("shop-2");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByText("Switched to Flour & Co.")).toBeInTheDocument();
-    // Wait for the exit transition to finish before reopening.
     await waitFor(() =>
       expect(document.querySelector('[role="dialog"]')).toBeNull(),
     );
 
-    // Reopen and create a new shop
     await user.click(within(hero).getByRole("button", { name: /Switch/i }));
     const reopened = screen.getByRole("dialog", { name: "Switch shop" });
     await user.click(
@@ -439,7 +435,6 @@ describe("SettingsHubPage", () => {
     ).not.toBeInTheDocument();
     expect(shopApiSpy).not.toHaveBeenCalled();
 
-    // Account section and Sign out remain available
     expect(
       screen.getByRole("region", { name: "ACCOUNT" }),
     ).toBeInTheDocument();

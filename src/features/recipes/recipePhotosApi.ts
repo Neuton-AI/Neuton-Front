@@ -98,10 +98,6 @@ async function putBlobToPresignedUrl(
   });
 }
 
-/**
- * Idempotently presigns, uploads, and stages one pending recipe photo before gallery commit.
- * Handles expired presigned upload URLs (403) by renewing once.
- */
 export async function stagePendingRecipePhoto(
   scope: Scope,
   recipeId: string,
@@ -191,10 +187,6 @@ export type ResolvedPhotoUrl = {
   refresh: () => void;
 };
 
-/**
- * Resolves a recipe photo to an object URL (when saved locally) or a short-lived signed URL.
- * Supports on-demand refresh when a signed URL expires.
- */
 export function useRecipePhotoUrl(
   userId: UserId,
   shopId: ShopId,

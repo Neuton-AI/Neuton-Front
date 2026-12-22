@@ -65,8 +65,6 @@ export function useVerifyRecipe(
         method: 'POST',
         userId,
         shopId,
-        // Every field of the body is optional, but the endpoint still parses an
-        // object — a bodyless POST comes back as a 400.
         body: {},
       }),
     onSuccess: (data, { id }) => {
@@ -121,7 +119,6 @@ export function useArchiveRecipe(
 export function useUpdateRecipe(userId: UserId, shopId: ShopId) {
   const queryClient = useQueryClient();
   return useMutation({
-    // documentFetch saves to IndexedDB first; its sync engine owns network retries.
     networkMode: 'always',
     mutationFn: ({
       id,

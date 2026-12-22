@@ -22,7 +22,6 @@ const ownerMembership = { role: 'owner', shop, permissions: ['orders.view', 'ord
 const authorized = () => HttpResponse.json({ user, session, ...signInMethods, memberships: [ownerMembership] });
 
 beforeEach(() => {
-  // Each module reload represents a separate browser; do not broadcast across test cases.
   vi.stubGlobal('BroadcastChannel', undefined);
 });
 

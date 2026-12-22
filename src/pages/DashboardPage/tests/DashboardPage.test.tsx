@@ -8,16 +8,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `usePeriodSeries` is unit-tested on its own, but a correct series is worth
- * nothing if the page never puts it on screen. These tests mount the real
- * DashboardPage against a stubbed `/analytics/dashboard` and read the chart the
- * way a person does — the SVG that ends up on the dashboard.
- *
- * N-26 regression net: `trailingKeys` used to slice the wrong window of the ISO
- * string, so every non-month key was `''` and every bucket fell back to zero.
- * The symptom was a dead flat line on 7D/30D/90D while 1Y still looked right.
- */
 
 const auth = vi.hoisted(() => ({ role: "owner", shopId: "shop-1", shopLoading: false }));
 
@@ -43,7 +33,6 @@ vi.mock("@/features/auth/auth", () => ({
   useCurrentShop: () => ({ id: auth.shopId, name: "testShop", currency: "USD" }),
 }));
 
-/** Only the days that had orders, exactly as the backend reports them. */
 const GRAPH = [
   { date: "2026-03-01", revenue: 40, expenses: 10, netProfit: 30 },
   { date: "2026-03-02", revenue: 60, expenses: 20, netProfit: 40 },
@@ -86,11 +75,6 @@ function summary(
   };
 }
 
-/**
- * The chart is an inline SVG whose line is `M<x> <y>L<x> <y>…`, so the y values
- * sit at the odd indices of the number run. jsdom builds SVG elements as plain
- * `SVGElement`, hence the tag check rather than `instanceof SVGPathElement`.
- */
 function plottedHeights(chart: Element): number[] {
   const line = chart.querySelector("path[stroke]");
   if (line === null) throw new Error("profit chart line not rendered");
@@ -117,14 +101,12 @@ function stubDashboard(
   );
 }
 
-/** Renders the dashboard and waits for the summary headline to land. */
 async function renderDashboard() {
   const view = renderWithRouter(<DashboardPage />);
   await screen.findByText("$125.00");
   return view;
 }
 
-/** Clicks a period toggle and waits for the chart to re-plot. */
 async function showPeriod(tab: "7D" | "30D" | "90D" | "1Y", buckets: number) {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: tab }));
@@ -161,9 +143,6 @@ describe("DashboardPage profit chart", () => {
     ["90D", 13],
     ["1Y", 12],
   ] as const)("plots one bucket per %s tick", async (tab, buckets) => {
-    // Seven slots for a week, thirty for a month, thirteen ISO weeks for a
-    // quarter — so a wrong stride surfaces as the wrong number of plotted
-    // points instead of as an axis nobody can read.
     await renderDashboard();
     await showPeriod(tab, buckets);
   });
@@ -171,8 +150,6 @@ describe("DashboardPage profit chart", () => {
   it.each(["7D", "30D", "90D"] as const)(
     "renders real values on %s, not a dead flat line",
     async (tab) => {
-      // The N-26 symptom: keys that could not match the totals map made every
-      // point zero, which collapsed the chart onto one horizontal baseline.
       await renderDashboard();
       const chart = await showPeriod(
         tab,
@@ -191,10 +168,6 @@ describe("DashboardPage profit chart", () => {
   ] as const)(
     "reads %s as ending on its real bucket value",
     async (tab, latest) => {
-      // 7D and 30D bucket by day, so they close on 2026-03-03 = 20. 90D buckets by
-      // ISO week, so it closes on the week of Monday the 2nd = 40 + 20 = 60. 1Y
-      // closes on March = 30 + 40 + 20 = 90. A bucket that missed the totals map
-      // would have reported $0.00 here.
       await renderDashboard();
       await userEvent.setup().click(screen.getByRole("button", { name: tab }));
 
@@ -219,8 +192,6 @@ describe("DashboardPage profit chart", () => {
   });
 
   it("falls back to the empty-state copy when the shop had no orders", async () => {
-    // An empty graph must still say so, rather than drawing an empty axis that
-    // looks like a broken chart.
     stubDashboard([]);
     renderWithRouter(<DashboardPage />);
 
@@ -232,8 +203,6 @@ describe("DashboardPage profit chart", () => {
 });
 
 describe("DashboardPage net profit trend badge", () => {
-  // N-76 regression: the pill rendered `++100.0%` because `formatPercent`
-  // already prefixes positive values with `+` and the page added another one.
   it("renders a single plus sign for a positive trend", async () => {
     stubDashboard(GRAPH, {
       revenuePercent: 12,

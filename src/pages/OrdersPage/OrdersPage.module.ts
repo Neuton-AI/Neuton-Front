@@ -8,8 +8,6 @@ import type { Order, OrderStatus } from "@/features/orders/types";
 import { useMemo, useState } from "react";
 function formatOrderHeader(order: Order): string {
   const customer = order.customerName?.trim() || "Unnamed customer";
-  // The invoice number is the shop-facing handle: sequential, per shop,
-  // shorter than the UUID and the thing invoices print (N-105).
   return `${customer} · #${order.orderNumber}`;
 }
 

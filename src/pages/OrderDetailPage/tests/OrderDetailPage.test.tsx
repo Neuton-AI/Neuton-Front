@@ -79,7 +79,6 @@ function makeOrderDetail(status: OrderStatus): OrderDetail {
   };
 }
 
-/** Answers GET /orders/:id from a status the transition mock can move forward. */
 function mockApi(beforeUndo?: () => void) {
   const current = { status: "processing" as OrderStatus };
 
@@ -92,8 +91,6 @@ function mockApi(beforeUndo?: () => void) {
     if (options?.syncSnapshot) return { order: makeOrderDetail(current.status), syncVersion: 100 };
     if (path.endsWith("/verify")) {
       current.status = "delivered";
-      // Like the real PATCH response, the transition carries the order row
-      // without its items — the sheet must keep rendering the lines it has.
       const { items: _dropped, ...row } = makeOrderDetail("delivered");
       return { order: row };
     }
@@ -110,7 +107,6 @@ beforeEach(() => {
     "orders.cancel", "payments.view", "payments.record", "payments.record_refund"];
 });
 
-/** The sheet reads `:id` off the route, so it needs a real route to mount on. */
 function renderDetail() {
   return renderWithRouter(
     <Routes>
@@ -449,13 +445,10 @@ describe("OrderDetailPage delivery", () => {
         }),
       ),
     );
-    // The sheet hands straight over to the delivered state: badge swapped, the
-    // action gone, so the order cannot be delivered twice.
     expect(await screen.findByText("Delivered")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Deliver" }),
     ).toBeNull();
-    // The transition response carries no items, so the lines stay from state.
     expect(screen.getByText("Focaccia")).toBeInTheDocument();
   });
 
@@ -512,7 +505,6 @@ describe("OrderDetailPage cancellation", () => {
         "Was anything made for this order?",
       ),
     ).toBeInTheDocument();
-    // Nothing is sent until the dialog is confirmed.
     expect(api.apiFetch).not.toHaveBeenCalledWith(
       "/orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/cancel",
       expect.objectContaining({ method: "POST" }),
@@ -612,7 +604,6 @@ describe("OrderDetailPage cancellation", () => {
     expect(
       screen.queryByRole("dialog", { name: "Cancel order" }),
     ).toBeNull();
-    // The Sheet behind it must not also answer the same Escape.
     expect(
       screen.getByRole("dialog", { name: "Order details" }),
     ).toBeInTheDocument();
@@ -641,7 +632,6 @@ describe("OrderDetailPage cancellation", () => {
   });
 });
 
-// Keep these screen contracts independent of persistence; sync integration is exercised separately.
 vi.mock("@/features/sync/documentsApi", async () => ({
   documentFetch: (await import("@/lib/api")).apiFetch,
 }));

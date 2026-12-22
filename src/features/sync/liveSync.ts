@@ -1,6 +1,5 @@
 import { ApiError } from '@/lib/api';
 
-/** One active run plus a trailing run for hints received while it is busy. */
 export function createSyncScheduler(run: () => Promise<number | void>) {
   let dirty = false,
     running = false,
@@ -26,8 +25,6 @@ export function createSyncScheduler(run: () => Promise<number | void>) {
     }, delay);
   };
   const defer = (retryAt: number) => {
-    // New changes can still be reconciled during backoff. Coalesce hints to
-    // keep a burst from repeatedly checking metadata for the same failed pull.
     nextHintAt = Date.now() + retryInterval;
     schedule(dirty ? Math.min(nextHintAt, retryAt) : retryAt);
   };
@@ -93,7 +90,6 @@ export async function readSyncEvents(
   }
 }
 
-/** Provider-independent HTTP stream using the same-origin session cookie. */
 export function connectLiveSync(
   context: { shopId: string; sessionId?: string | null; signal?: AbortSignal; onInvalid?: (status: number) => void },
   receive: () => void,
@@ -142,7 +138,6 @@ export function connectLiveEvents(
         !response.headers.get('content-type')?.includes('text/event-stream')
       )
         throw new Error('Sync stream unavailable');
-      // Touch the watchdog on bytes, including heartbeat comments.
       const monitored = response.body.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           transform(chunk, output) {
@@ -157,7 +152,7 @@ export function connectLiveEvents(
         receive();
       }, eventNames);
     } catch {
-      /* Reconnect and reconcile after transport failure. */
+      void 0;
     } finally {
       clearTimeout(watchdog);
       controller.signal.removeEventListener('abort', abort);

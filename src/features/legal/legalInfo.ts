@@ -1,10 +1,5 @@
 export const legalInfo = {
   brandName: "Neuton",
-  /**
-   * Public operator identity shown on legal pages.
-   * Keep your personal home street address private here; use your registered
-   * business name or "Neuton" plus a city/country or P.O. Box / virtual office.
-   */
   operatorName: "Neuton",
   businessLocation: "Tel Aviv, Israel",
   supportEmail: "support@neuton.app",

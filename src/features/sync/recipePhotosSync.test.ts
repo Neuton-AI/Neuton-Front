@@ -138,7 +138,6 @@ describe('recipe photo offline persistence, replay, and conflict recovery', () =
     expect(result.recipe.previewPhotoId).toBe(heicId);
     expect(result.recipe.photos?.every((photo) => photo.localOnly)).toBe(true);
 
-    // Local blobs survive reload and include the offline HEIC preview blob.
     const storedJpeg = await readLocalRecipePhotoBlob(scope.key, recipeId, jpegId);
     const storedHeic = await readLocalRecipePhotoBlob(scope.key, recipeId, heicId);
     expect(storedJpeg?.filename).toBe('front.jpg');
@@ -359,7 +358,6 @@ describe('recipe photo offline persistence, replay, and conflict recovery', () =
     const initialFour = [p1, p2, p3, p4].map((id, idx) => makeSyncedPhoto(id, idx));
     await seedRecipe(initialFour, p1);
 
-    // Offline: user edits recipe name AND adds a 5th photo.
     await saveRecipeWithPhotos(
       recipeId,
       {
@@ -446,7 +444,6 @@ describe('recipe photo offline persistence, replay, and conflict recovery', () =
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     await expect(syncDocuments(scope, context)).rejects.toThrow(/at most 5 photos/i);
 
-    // Ordinary recipe edit synced to server, while gallery conflict is recorded cleanly!
     expect(serverName).toBe('Dark Chocolate Cake');
     const afterConflict = await store.get<LocalDocument>('documents', docKey);
     expect(afterConflict?.data.name).toBe('Dark Chocolate Cake');
@@ -463,11 +460,9 @@ describe('recipe photo offline persistence, replay, and conflict recovery', () =
     const unresolvedErrors = (await errorsFor(scope.key)).filter((e) => e.state === 'unresolved');
     expect(unresolvedErrors.some((e) => e.message === 'Gallery full')).toBe(true);
 
-    // Retrying before freeing a slot keeps the pending upload and reports still_full.
     const retryTooEarly = await retryBlockedGalleryUpload(scope, recipeId, context);
     expect(retryTooEarly.status).toBe('still_full');
 
-    // User frees a slot by removing p2, then retries the blocked upload!
     await saveRecipeWithPhotos(
       recipeId,
       { gallery: { addPhotos: [], removePhotoIds: [p2] } },
@@ -490,7 +485,6 @@ describe('recipe photo offline persistence, replay, and conflict recovery', () =
     const syncedPhoto = makeSyncedPhoto(p1, 0);
     await seedRecipe([syncedPhoto], p1);
 
-    // Seed a blocked gallery upload + an unsynced ordinary edit.
     await store.transaction(['documents', 'blobs'], (tx) => {
       tx.objectStore('documents').put({
         key: docKey,
@@ -541,7 +535,6 @@ describe('recipe photo offline persistence, replay, and conflict recovery', () =
       });
     });
 
-    // Case 1: Server does NOT have pLocal -> abandons uncommitted work, preserves ordinary edit.
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     api.fetch.mockResolvedValueOnce({
       recipe: { id: recipeId, shopId, name: 'Chocolate Cake', photos: [syncedPhoto], previewPhotoId: p1 },
@@ -556,7 +549,6 @@ describe('recipe photo offline persistence, replay, and conflict recovery', () =
     expect(docAfterAbandon?.blockedGallery).toBeUndefined();
     expect(await readLocalRecipePhotoBlob(scope.key, recipeId, pLocal)).toBeUndefined();
 
-    // Case 2: Uncertain commit actually succeeded on the server -> reconciles without discarding.
     await store.transaction(['documents'], (tx) => {
       tx.objectStore('documents').put({
         ...docAfterAbandon!,

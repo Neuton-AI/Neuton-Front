@@ -95,7 +95,6 @@ export type RejectedSyncWork = {
 export const documentKey = (scope: Scope, kind: Kind, id: string) =>
   `${scope.key}:${kind}:${id}`;
 
-/** Preserve the existing partition using the server-confirmed account and shop IDs. */
 export function scopeFor(
   userId: string | null | undefined,
   shopId: string | null | undefined,

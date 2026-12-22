@@ -6,12 +6,6 @@ import { useBarcodeScanner } from "../../BarcodeScanner.module";
 
 type Model = ReturnType<typeof useBarcodeScanner>;
 
-/**
- * Shades that belong to the dark scanner surface only, so they stay out of the
- * global palette. Declared as channel triplets to match the global tokens.
- * `contents` keeps the wrapping element out of the flex layout: it only exists
- * to carry the custom properties down to the scanner subtree.
- */
 const LOCAL_SHADES = [
   "[--barcode-divider:47_45_41]",
   "[--barcode-border:36_34_32]",

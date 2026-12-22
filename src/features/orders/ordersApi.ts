@@ -195,8 +195,6 @@ export function useMarkOrderDelivered(
       }),
     onSuccess: (data, { id }) => {
       const key = ordersKeys.order(shopId, id);
-      // The transition response carries the order row without its items, so
-      // only the status is taken; the refetch brings back the full detail.
       queryClient.setQueryData<{ order: OrderDetail }>(key, (old) =>
         old ? { order: { ...old.order, status: data.order.status } } : old,
       );

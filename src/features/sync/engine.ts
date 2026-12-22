@@ -90,7 +90,6 @@ export function syncDocuments(
     const pending = queued.get(scope.key);
     if (pending) return pending;
 
-    // The active run may already have read the durable scan queue.
     const next = previous.catch(() => undefined).then(() => {
       queued.delete(scope.key);
       return syncDocuments(scope, { ...context, signal }, options);
@@ -106,7 +105,6 @@ export function syncDocuments(
     do {
       await synchronize(
         scope,
-        // A caller may be saving a PATCH; sync downloads must start as GETs.
         { userId: context.userId, shopId: context.shopId, signal },
         options.force ?? false,
         reauthenticated,
@@ -132,7 +130,6 @@ async function synchronize(
   retryQuotaOperationId?: string,
 ) {
   if (!navigator.onLine) return;
-  // Web Locks serialize tabs as well as in-process runs. Server retry receipts also protect older browsers.
   const perform = () => transfer(scope, context, force, reauthenticated, retryQuotaOperationId);
   if (navigator.locks)
     await navigator.locks.request(`neuton-sync:${scope.key}`, perform);
@@ -201,9 +198,6 @@ async function transfer(
       )
     )
       return false;
-    // Comparison and pull attempts are background housekeeping: they must not
-    // replace the visible result of the push that just finished, or the success
-    // pill is overwritten by "In progress" before React can paint it.
     if (notify) {
       syncActivity.set(scope.key, {
         running: true,
@@ -244,7 +238,6 @@ async function transfer(
       );
       let currentSignal = context.signal;
       if (denied && rejectWork) {
-        // The permission refresh may have rotated the epoch. Roll back only if this shop is still active.
         try {
           currentSignal = requestScopeSignal(scope.userId, scope.shopId);
         } catch {
@@ -323,7 +316,6 @@ async function transfer(
       );
       if (document?.conflicts?.length || document?.remoteDeleted || failedDocuments.has(write.documentKey)) continue;
       const identity = writeContext(scope, write);
-      // Replay versioned mutations by ID to recover a lost acknowledgement.
       let conflicted = false;
       let galleryFullError: ApiError | null = null;
       let committedRecipe: Record<string, unknown> | undefined;
@@ -373,7 +365,6 @@ async function transfer(
         }
         continue;
       }
-      // Only this revision is acknowledged; newer edits and their durable queue remain untouched.
       const saved = await attempt(
         { ...identity, phase: 'local-persistence' },
         async () => {
@@ -429,8 +420,6 @@ async function transfer(
                   }
                 }
               }
-              // Recipe PATCH returns the saved row without calculated ingredient costs.
-              // Fetch the enriched detail even when revision negotiation now reports equality.
               if (current?.kind === 'recipe' && !current.deleted &&
                 write.method === 'PATCH') {
                 tx.objectStore('pulls').put({
@@ -477,8 +466,6 @@ async function transfer(
     }
     let pullsComplete = true;
     for (const meta of await store.rows<PendingPull>('pulls', scope.key)) {
-      // An archive at this revision may be our own write with a lost response.
-      // Replay its mutation ID before treating the snapshot as a conflicting edit.
       if (!meta.deleted && unconfirmedArchives.get(meta.key) === meta.updatedAt) {
         pullsComplete = false;
         continue;
@@ -559,7 +546,6 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
       const incomingPhotoIds = new Set(incomingPhotos.map((photo) => photo.id));
       const allPending = writes.filter((write) => write.documentKey === key);
 
-      // Reconcile any gallery writes that are already reflected in the server snapshot.
       const pending: PendingWrite[] = [];
       for (const write of allPending) {
         if (!deleted && write.operation === 'gallery') {
@@ -611,7 +597,6 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
           }),
         ]);
         if (deleted) conflicts.add('$deleted');
-        // Complex domain commands must be reviewed rather than replayed against a changed document.
         if (pending.some((write) => write.operation !== 'edit' && write.operation !== 'gallery')) {
           conflicts.add('$document');
         }
@@ -649,7 +634,6 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
             previewPhotoId: projectedPreview,
           };
         }
-        // A changed server document is rebased atomically with the durable queue.
         let rebasedVersion = current.updatedAt;
         if (!conflicts.size && current.serverVersion !== meta.updatedAt) {
           let revision = Math.max(
@@ -783,7 +767,6 @@ async function pushScan(
     (blob, index) =>
       new File([blob], scan.filenames[index], { type: blob.type }),
   );
-  // Complete is idempotent, including a response lost before the browser could acknowledge it.
   let completed = false;
   try {
     const response = await apiFetch<{ queued: boolean }>('/uploads/complete', {

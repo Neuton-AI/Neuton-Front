@@ -2,7 +2,6 @@ import * as store from './store';
 import type { LocalDocument } from './types';
 import { rebaseBody } from './rebaseBody';
 
-/** Explicit resolution is persisted together with rebased mutation identities. */
 export async function resolveDocumentConflict(
   key: string,
   field: string,

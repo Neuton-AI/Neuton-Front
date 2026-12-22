@@ -15,8 +15,6 @@ export const SyncStatus: React.FC = () => {
   const lastStatus = useRef(status);
   if (status) lastStatus.current = status;
   const shown = status ?? lastStatus.current;
-  // Mark exit immediately when the status disappears, and show a returning
-  // status as active right away instead of waiting for the presence effect.
   const exitingNow = status === null;
   return (
     <>

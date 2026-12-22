@@ -124,7 +124,6 @@ describe("StatCard", () => {
   it("leaves out the value paragraph entirely when no value is supplied", () => {
     const { container } = renderWithRouter(<StatCard label="Revenue" />);
 
-    // An empty value must not render a stray "undefined" or "NaN".
     expect(container.textContent).toBe("Revenue");
   });
 

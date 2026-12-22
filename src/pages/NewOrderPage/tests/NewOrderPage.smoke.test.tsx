@@ -126,7 +126,6 @@ it('confirms discarding edits, keeps the draft on cancel and restores focus to X
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByLabelText('Customer name')).toHaveValue('Ada');
   expect(close).toHaveFocus();
-  // Wait for the exit transition to unmount before opening it again.
   await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   await user.click(close);
   await user.click(screen.getByRole('button', { name: 'Discard order' }));

@@ -73,11 +73,6 @@ function localPhotoSaveFailure(error: unknown): string {
   return 'Could not save changes locally. Please try again.';
 }
 
-/**
- * Persists ordinary recipe edits and/or gallery photo changes together in one scoped
- * IndexedDB transaction. Ordinary edits and gallery changes use separate sync writes so a
- * blocked full-gallery upload never stalls ordinary recipe edits.
- */
 export async function saveRecipeWithPhotos(
   recipeId: string,
   input: {
@@ -208,8 +203,6 @@ export async function saveRecipeWithPhotos(
           } satisfies StoredRecipePhotoBlob);
         }
 
-        // Coalesce with an unattempted pending gallery write if one exists, so offline
-        // add-then-remove never wastes bandwidth or creates spurious capacity conflicts.
         const unattemptedGallery = allPending
           .filter((write) => write.operation === 'gallery' && !write.attempted)
           .sort((a, b) => b.updatedAt - a.updatedAt)[0];
@@ -273,7 +266,6 @@ export async function saveRecipeWithPhotos(
             } satisfies PendingWrite);
           }
         } else {
-          // Filter out removing any localOnly photo that was never on the server.
           const serverPhotoIds = new Set(readPhotos(old.serverData ?? old.data).map((p) => p.id));
           const serverRemoveIds = galleryInput.removePhotoIds.filter((id) => serverPhotoIds.has(id));
           for (const removedId of galleryInput.removePhotoIds) {
@@ -338,10 +330,6 @@ export async function saveRecipeWithPhotos(
   return { recipe: savedRecipe! };
 }
 
-/**
- * Moves a gallery write rejected with 409 RECIPE_GALLERY_FULL into document.blockedGallery,
- * restoring the synced gallery while preserving ordinary edits and local photo blobs.
- */
 export async function recordBlockedGalleryUpload(
   scope: Scope,
   write: PendingWrite,
@@ -366,7 +354,6 @@ export async function recordBlockedGalleryUpload(
       .filter((row) => row.documentKey === write.documentKey)
       .sort((a, b) => a.updatedAt - b.updatedAt);
 
-    // Rebase any ordinary pending writes queued after the blocked gallery write so they sync freely.
     if (remainingWrites.length > 0 && current.serverVersion !== undefined) {
       let nextBase = current.serverVersion;
       let nextRevision = Math.max(Date.now(), current.updatedAt + 1, nextBase + 1);
@@ -594,10 +581,6 @@ export async function retryBlockedGalleryUpload(
   return { status: 'synced' };
 }
 
-/**
- * Reconciles an uncertain commit with the server before discarding uncommitted photo work.
- * Preserves ordinary recipe edits and removes abandoned local photo blobs and preview references.
- */
 export async function abandonBlockedGalleryUpload(
   scope: Scope,
   recipeId: string,
@@ -627,7 +610,7 @@ export async function abandonBlockedGalleryUpload(
         blocked.addPhotoIds.length > 0 &&
         blocked.addPhotoIds.every((photoId) => serverPhotoIds.has(photoId));
     } catch {
-      // If offline or snapshot fetch fails, proceed with local abandonment using cached serverData.
+      void 0;
     }
   }
 
@@ -657,7 +640,6 @@ export async function abandonBlockedGalleryUpload(
       readPreviewId(serverSource),
     );
 
-    // Keep all ordinary local edits intact while restoring gallery & preview from committed state.
     const nextData: DocumentData = {
       ...latest.data,
       photos: syncedPhotos,

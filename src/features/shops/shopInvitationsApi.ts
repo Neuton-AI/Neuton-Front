@@ -46,7 +46,6 @@ export function useInvitationEvents(userId: string | null, sessionId: string | n
     const queryKey = inboxKey(userId);
     const abort = new AbortController();
     const refresh = async () => {
-      // An initial inbox request may have started before the invitation committed.
       await client.cancelQueries({ queryKey });
       if (!abort.signal.aborted) await client.invalidateQueries({ queryKey });
     };

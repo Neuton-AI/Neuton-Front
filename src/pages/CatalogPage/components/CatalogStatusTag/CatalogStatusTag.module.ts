@@ -41,8 +41,6 @@ export function useCatalogStatusTag() {
       "(prefers-reduced-motion: reduce)",
     ).matches;
     setExpanded(true);
-    // Start the hold from actual transition completion; cover reduced motion
-    // and interrupted transitions when no transition-end event is delivered.
     scheduleClose(1000 + (reducedMotion ? 0 : 300));
   }
 

@@ -4,11 +4,9 @@ import type { ReactNode } from "react";
 interface IStatCard {
   label: string;
   value?: ReactNode;
-  /** Rendered between the label and the value, e.g. the average/median toggle. */
   middle?: ReactNode;
   sub?: ReactNode;
   tone?: "card" | "dark" | "primary" | "outline";
-  /** Extra classes for the label, used to opt out of the default faded tone. */
   labelClassName?: string;
   className?: string;
 }

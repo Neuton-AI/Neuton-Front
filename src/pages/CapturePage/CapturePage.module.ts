@@ -296,7 +296,7 @@ export function useCapturePage() {
       if (streamRef.current === stream)
         await focusAtPoint(track, video, clientX, clientY);
     } catch {
-      /* Unsupported and rejected focus remain silent. */
+      void 0;
     } finally {
       focusPending.current = false;
     }
@@ -343,7 +343,7 @@ export function useCapturePage() {
       if (alive.current && collectionRef.current.currentId === id)
         updateCollection({ ...collectionRef.current, currentId: null });
     } catch {
-      /* Cancellation on navigation leaves the collection intact. */
+      void 0;
     } finally {
       animationRef.current?.cancel();
       animationRef.current = null;

@@ -214,7 +214,6 @@ export function useRecipeEditPage() {
     carouselRef.current
       ?.querySelectorAll<HTMLElement>('[role="tabpanel"]')
       .forEach((panel, index) => {
-        // Keep offscreen form controls out of keyboard navigation as well as the accessibility tree.
         if (index !== page && panel.contains(document.activeElement)) {
           document
             .getElementById(`recipe-tab-${page}`)
@@ -482,7 +481,6 @@ export function useRecipeEditPage() {
     try {
       const body = { ...value, rawMaterialName: row.rawMaterialName };
       const previous = manual.variables;
-      // Retry the recipe save without creating the same manual product twice.
       const canReuseProduct =
         linkIngredient !== null &&
         previous?.id === id &&
@@ -809,7 +807,6 @@ export function useRecipeEditPage() {
   function selectPage(index: number, animate = true) {
     const carousel = carouselRef.current;
     if (!carousel?.clientWidth || !animate) setPage(index);
-    // CSS supplies smooth scrolling and the reduced-motion override; keyboard changes stay instant.
     carousel?.scrollTo({
       left: index * carousel.clientWidth,
       behavior: animate ? "auto" : "instant",

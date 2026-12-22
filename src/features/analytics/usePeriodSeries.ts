@@ -3,11 +3,6 @@ import { useMemo } from 'react';
 
 export type ChartPoint = { date: string; netProfit: number };
 
-/**
- * The backend returns one point per day that has orders. The chart wants an
- * evenly spaced series, so gaps are filled with zero and long periods are
- * bucketed to keep the sparkline readable.
- */
 export function useChartSeries(
   graph: DashboardSummary['graph'],
   period: DashboardPeriod,
@@ -56,7 +51,6 @@ function bucketKey(day: string, step: 'day' | 'week' | 'month'): string {
 
   if (step === 'month') return date.toISOString().slice(0, 7);
   if (step === 'week') {
-    // ISO weeks start Monday; shift Sunday (0) back to the previous Monday.
     const monday = new Date(date);
     const offset = (monday.getUTCDay() + 6) % 7;
     monday.setUTCDate(monday.getUTCDate() - offset);
@@ -65,11 +59,6 @@ function bucketKey(day: string, step: 'day' | 'week' | 'month'): string {
   return date.toISOString().slice(0, 10);
 }
 
-/**
- * Days between consecutive buckets. The trailing keys have to advance at the
- * same rate `bucketKey` groups by, otherwise they land on days that were never
- * bucketed and every point falls back to zero.
- */
 const STRIDE_DAYS: Record<'day' | 'week', number> = { day: 1, week: 7 };
 
 function trailingKeys(lastKey: string, step: 'day' | 'week' | 'month', count: number): string[] {
@@ -81,10 +70,6 @@ function trailingKeys(lastKey: string, step: 'day' | 'week' | 'month', count: nu
     const cursor = new Date(anchor);
     if (step === 'month') cursor.setUTCMonth(cursor.getUTCMonth() - back);
     else cursor.setUTCDate(cursor.getUTCDate() - back * STRIDE_DAYS[step]);
-    // The window has to match `bucketKey` exactly — 'YYYY-MM' for months and
-    // 'YYYY-MM-DD' for the rest. Cutting a window the ISO string does not have
-    // yields keys that can never hit the `totals` map, so the period plots as a
-    // flat zero line instead of the shop's real profit.
     keys.push(cursor.toISOString().slice(0, step === 'month' ? 7 : 10));
   }
   return keys;

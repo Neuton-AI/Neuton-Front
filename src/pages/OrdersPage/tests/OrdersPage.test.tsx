@@ -173,7 +173,6 @@ describe("OrdersPage", () => {
       expect(screen.getByText(/Maya C\. · #1048/)).toBeInTheDocument();
     });
 
-    // The filter tabs reuse the same words, so scope the badge query to the rows.
     const mayaRow = screen.getByText(/Maya C\. · #1048/).closest("a")!;
     const danielRow = screen.getByText(/Daniel G\. · #1047/).closest("a")!;
     const noaRow = screen.getByText(/Noa R\. · #1046/).closest("a")!;
@@ -191,7 +190,6 @@ describe("OrdersPage", () => {
       expect(screen.getByText(/Maya C\. · #1048/)).toBeInTheDocument();
     });
 
-    // Default shows all without a status param.
     expect(api.apiFetch).toHaveBeenCalledWith(
       "/orders?limit=100",
       expect.objectContaining({ shopId: "shop-1" }),
@@ -227,7 +225,6 @@ describe("OrdersPage", () => {
   });
 });
 
-// Keep these screen contracts independent of persistence; sync integration is exercised separately.
 vi.mock("@/features/sync/documentsApi", async () => ({
   documentFetch: (await import("@/lib/api")).apiFetch,
 }));

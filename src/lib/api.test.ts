@@ -58,7 +58,6 @@ describe('apiFetch', () => {
     expect(init?.headers).toMatchObject({
       'x-shop-id': 'shop-abc',
     });
-    // A GET with no body must not claim to be JSON.
     expect(init?.headers).not.toHaveProperty('Content-Type');
   });
 
@@ -148,7 +147,6 @@ describe('apiFetch', () => {
     });
 
     it('survives a non-JSON body from a proxy instead of throwing SyntaxError', async () => {
-      // An empty 502 or an HTML error page must not escape as a parse failure.
       const { apiFetch } = await loadApi();
       mockFetch(new Response('<html>502 Bad Gateway</html>', { status: 502 }));
 

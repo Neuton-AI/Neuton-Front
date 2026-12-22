@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 
-/** Native modal semantics provide focus trapping and an inert background. */
 export function useCaptureDialog(open: boolean) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {

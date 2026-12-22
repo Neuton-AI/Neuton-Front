@@ -12,7 +12,6 @@ export function canonicalUrl(pathname: string): string {
   return `${CANONICAL_ORIGIN}${normalized}`;
 }
 
-/** Keep the canvas and any platform-retained system UI in sync with the page. */
 export function useAppChrome() {
   const { pathname } = useLocation();
   const capture = /^\/capture\/?$/.test(pathname);
@@ -37,7 +36,6 @@ export function useAppChrome() {
       root.style.colorScheme = capture ? 'dark' : 'light';
     };
     apply();
-    // Reapply the page hints when returning from the OS/browser's background state.
     window.addEventListener('pageshow', apply);
     document.addEventListener('visibilitychange', apply);
     return () => {

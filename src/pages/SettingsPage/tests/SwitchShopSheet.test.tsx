@@ -111,8 +111,6 @@ describe("SwitchShopSheet", () => {
 
     expect(onSelectShop).toHaveBeenCalledTimes(1);
     expect(onSelectShop).toHaveBeenCalledWith("shop-2", "Flour & Co");
-    // The sheet is hidden from assistive tech immediately, then reports close
-    // after its 220ms exit.
     expect(screen.queryByRole("dialog", { name: "Switch shop" })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));

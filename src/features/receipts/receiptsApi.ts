@@ -47,7 +47,6 @@ export function useReceipt(
       }),
     enabled: enabled(userId, shopId) && Boolean(id),
     networkMode: 'always',
-    // The shop event stream refreshes processing and review states alike.
   });
 }
 
@@ -81,7 +80,6 @@ export function useVerifyReceipt(
   });
 }
 
-/** Saves locally first; the existing sync mutation protocol persists the correction. */
 export function useUpdateReceiptMerchant(userId: UserId, shopId: ShopId) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -3,12 +3,9 @@ import { IconChevronLeft } from "@/components/icons";
 import type { ReactNode } from "react";
 
 interface IPageHeader {
-  /** Small uppercase line above the title, e.g. the weekday and date. */
   eyebrow?: string;
   title: string;
-  /** Rendered on the right of the title row (shop switcher, filters). */
   action?: ReactNode;
-  /** Shows a back chevron; pass the handler rather than building the button here. */
   onBack?: () => void;
   className?: string;
 }

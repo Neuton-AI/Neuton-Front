@@ -4,9 +4,7 @@ import { useSheet } from "./Sheet.module";
 interface ISheet {
   open: boolean;
   onClose: () => void;
-  /** Accessible name for the dialog. */
   label: string;
-  /** Fill the available height for detail views with a bottom action bar. */
   fillHeight?: boolean;
   children: ReactNode;
 }
@@ -45,8 +43,6 @@ export const Sheet: React.FC<ISheet> = ({
         tabIndex={-1}
         data-exiting={exiting ? "true" : undefined}
         onTransitionEnd={finishExit}
-        // The dialog is a programmatic focus target, not a control; the next
-        // Tab lands on a real control and shows the global focus ring there.
         className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in focus:outline-none ${fillHeight ? "h-[calc(100dvh-56px)] rounded-t-2xl" : "max-h-[88dvh] rounded-t-sheet"}`}
       >
         <div
@@ -62,7 +58,6 @@ export const Sheet: React.FC<ISheet> = ({
   );
 };
 
-/** Heading used inside the detail sheets; 18px medium per the design ramp. */
 interface ISheetSection {
   title: string;
   children: ReactNode;
@@ -79,7 +74,6 @@ export const SheetSection: React.FC<ISheetSection> = ({ title, children }) => {
   );
 };
 
-/** Badge pill used for allergens, tags, and status. */
 interface ISheetBadge {
   children: ReactNode;
   tone?: "card" | "success" | "danger" | "teal" | "deleted";
@@ -94,7 +88,6 @@ export const SheetBadge: React.FC<ISheetBadge> = ({
     success: "bg-semantic-success text-ink",
     danger: "bg-semantic-error text-ink-on-primary",
     teal: "bg-brand-teal text-ink",
-    // The design's "DELETED" pill: grey, spaced, and set in caps.
     deleted: "bg-deleted-badge text-ink-muted uppercase tracking-pill",
   } as const;
   return (

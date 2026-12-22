@@ -86,7 +86,6 @@ export function useBarcodeScanner({
     [busy],
   );
 
-  // A failed lookup releases the one-scan latch so the user can try another product.
   useEffect(() => {
     if (!busy && error) {
       submitted.current = false;
@@ -199,7 +198,7 @@ export function useBarcodeScanner({
                 return;
               }
             } catch {
-              // A changing camera frame can be temporarily unavailable to the detector.
+              void 0;
             }
           }
           if (active) timer = setTimeout(() => void scan(), 250);

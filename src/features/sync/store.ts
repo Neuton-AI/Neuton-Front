@@ -63,7 +63,6 @@ export function result<T>(request: IDBRequest<T>): Promise<T> {
     request.onerror = () => reject(request.error);
   });
 }
-/** Schedule requests inside this callback; await only IndexedDB requests to keep the transaction alive. */
 export async function transaction<T>(
   names: StoreName[],
   write: (tx: IDBTransaction) => Promise<T> | T,
@@ -83,7 +82,7 @@ export async function transaction<T>(
     try {
       tx.abort();
     } catch {
-      /* Already aborted or committed. */
+      void 0;
     }
     await completed.catch(() => undefined);
     throw error;
@@ -242,7 +241,6 @@ export async function reconcileOrderCache(scopes: ReadonlyMap<string, OrderCache
   if (updated) changed();
 }
 
-/** Remove every local row for one account and shop. Other shops in the same database stay. */
 export async function dropShopPartition(userId: string, shopId: string) {
   const scope = `${userId}:${shopId}`;
   await transaction([...STORES], async (tx) => {
@@ -254,7 +252,6 @@ export async function dropShopPartition(userId: string, shopId: string) {
   });
 }
 
-/** Drop local shops the server no longer lists for this account. */
 export async function dropUnlistedShopPartitions(userId: string, shopIds: readonly string[]) {
   const keep = new Set(shopIds);
   const prefix = `${userId}:`;
@@ -275,7 +272,7 @@ export async function dropUnlistedShopPartitions(userId: string, shopIds: readon
     }
     await completed;
   } catch (error) {
-    try { tx.abort(); } catch { /* Already aborted or committed. */ }
+    try { tx.abort(); } catch { void 0; }
     await completed.catch(() => undefined);
     throw error;
   }
@@ -284,7 +281,6 @@ export async function dropUnlistedShopPartitions(userId: string, shopIds: readon
   }
 }
 
-/** Retain private pending work for the same account; drop synced records on explicit sign-out. */
 export async function logoutCleanup(userId: string) {
   await transaction(['documents', 'settings', 'pulls'], async (tx) => {
     for (const name of ['documents', 'settings', 'pulls'] as const) {

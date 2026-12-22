@@ -1,6 +1,5 @@
 import { HttpResponse } from 'msw';
 
-/** Every handler rejects missing tenant/auth context instead of accepting a bad request. */
 export function requireContext(request: Request) {
   if (request.credentials !== 'same-origin' || request.headers.has('authorization'))
     return HttpResponse.json({ error: { message: 'Invalid credential transport' } }, { status: 401 });

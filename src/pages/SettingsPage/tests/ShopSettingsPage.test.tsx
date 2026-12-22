@@ -148,7 +148,6 @@ describe("ShopSettingsPage", () => {
     });
     await waitFor(() => expect(marginInput).toHaveValue(30));
 
-    // Invalid profit margin blocks HTTP PATCH and shows error notice.
     await user.clear(marginInput);
     await user.type(marginInput, "-5");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -160,7 +159,6 @@ describe("ShopSettingsPage", () => {
     ).toBeInTheDocument();
     expect(patchSpy).not.toHaveBeenCalled();
 
-    // Valid edit saves normalized payload (including zero delivery fee).
     const addressInput = screen.getByRole("textbox", { name: "Store address" });
     const laborInput = screen.getByRole("spinbutton", {
       name: "Hourly labor cost",
@@ -293,11 +291,9 @@ describe("ShopSettingsPage", () => {
 
     expect(confirmButton).toBeDisabled();
 
-    // Case-sensitive mismatch keeps confirmation disabled.
     await user.type(confirmInput, "testshop");
     expect(confirmButton).toBeDisabled();
 
-    // Exact match enables deletion and redirects to /settings.
     await user.clear(confirmInput);
     await user.type(confirmInput, "testShop");
     expect(confirmButton).toBeEnabled();

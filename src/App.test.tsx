@@ -4,11 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * App is the routing table plus two guards. These tests mount it for real but
- * stub every page, so the suite covers routing and auth without any network,
- * and a failure points at a route rather than at somebody's data layer.
- */
 
 const authState = vi.hoisted(() => ({
   session: null as { user: { id: string } } | null,
@@ -37,10 +32,6 @@ vi.mock("@/features/auth/auth", async (importOriginal) => ({
   }),
 }));
 
-/**
- * Stubs a lazy page module with a single identifiable heading. `vi.mock` only
- * hoists literal specifiers, so these are written out rather than looped.
- */
 vi.mock("@/pages/DashboardPage/DashboardPage", () => ({
   DashboardPage: () => <h1>Dashboard</h1>,
 }));
@@ -130,7 +121,6 @@ describe("RequireAuth", () => {
   });
 
   it("waits on the loader instead of redirecting while the session resolves", async () => {
-    // Redirecting mid-resolve bounces a signed-in user out on every hard refresh.
     authState.loading = true;
     authState.session = { user: { id: "u1" } };
 
@@ -165,7 +155,6 @@ describe("RequireAuth", () => {
 
     renderApp("/signin");
 
-    // No bounce back to the dashboard, and no second redirect.
     await screen.findByRole("heading", { name: "Welcome back" });
     expect(screen.getByTestId("where")).toHaveTextContent("/signin");
   });
@@ -247,7 +236,6 @@ describe("routing", () => {
     ["/catalog/recipes/r-1", "Recipe detail"],
     ["/catalog/receipts/rc-1", "Receipt detail"],
   ])("routes the deep link %s to its detail sheet", async (route, heading) => {
-    // These are the URLs people paste from Slack; they must survive a reload.
     renderApp(route);
 
     expect(
@@ -256,8 +244,6 @@ describe("routing", () => {
   });
 
   it("shows the not-found page for an unknown private route without redirecting", async () => {
-    // Silently redirecting masked broken deep links, so the URL must stay put
-    // and the NotFound screen must be the one that renders.
     renderApp("/nope/does-not-exist");
 
     expect(

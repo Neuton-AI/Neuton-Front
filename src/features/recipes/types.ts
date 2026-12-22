@@ -43,7 +43,6 @@ export type RecipePhoto = {
   byteSize: number;
   position: number;
   createdAt: string;
-  /** Present only on locally-saved pending photos before server confirmation. */
   localOnly?: boolean;
   originalFilename?: string | null;
 };
@@ -136,7 +135,6 @@ export type RecipeCosting = {
   yieldQuantity: number;
   retailPrice: number | null;
   appliedMarginPercent: number | '0.00';
-  /** False when any ingredient is short for a single batch. */
   inStock: boolean;
   ingredients: RecipeIngredient[];
   linkedCount: number;
@@ -144,9 +142,7 @@ export type RecipeCosting = {
 };
 
 export type Recipe = RecipeOrderPricingResult & {
-  /** Version of the server snapshot read from the local document store. */
   localServerVersion?: number;
-  /** Presentation metadata from the local document envelope, never sent to the API. */
   localUpload?: boolean;
   sources?: DocumentSource[];
   id: string;

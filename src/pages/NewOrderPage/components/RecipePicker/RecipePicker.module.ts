@@ -47,7 +47,6 @@ export function useRecipePicker(
       const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
       const top = Math.max(bounds.top, viewportTop) + viewportInset;
       const bottom = Math.min(bounds.bottom, viewportBottom) - viewportInset;
-      // Move up on short screens so the search and results stay usable above the footer.
       const y = Math.max(top, Math.min(section.top, bottom - minimumPickerSpace));
       popup.style.left = `${section.left}px`;
       popup.style.width = `${section.width}px`;
@@ -99,7 +98,6 @@ export function useRecipePicker(
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Tab') {
-      // Resume tab navigation at the trigger when the search input disappears.
       dismiss();
     } else if (event.key === 'Escape') {
       event.preventDefault();

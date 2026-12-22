@@ -70,12 +70,11 @@ function storeActiveShopId(id: string | null, permissionsChanged = false) {
   try {
     if (id) localStorage.setItem(activeShopKey, id);
     else localStorage.removeItem(activeShopKey);
-  } catch { /* The current tab still tracks its shop when storage is unavailable. */ }
+  } catch { void 0; }
   notify();
 }
 
 async function sessionFailure(status: number) {
-  // In-flight requests can still refer to the old session while its replacement is being confirmed.
   if (changingPassword) return false;
   const current = snapshot.session;
   await restoreSession();
@@ -114,7 +113,6 @@ function update(next: AuthSnapshot) {
   if (next.session) {
     const expires = Math.min(Date.parse(next.session.session.idleExpiresAt), Date.parse(next.session.session.absoluteExpiresAt));
     expiryTimer = setTimeout(() => {
-      // Another tab may have extended the server session since this metadata was read.
       void restoreSession();
     }, Math.max(0, expires - Date.now()));
   }
@@ -213,7 +211,6 @@ export function restoreSession() {
         }
         if (userId) await logoutCleanup(userId).catch(() => undefined);
       } else {
-        // A store outage or lost connection does not prove an established session has ended.
         if (!snapshot.session) update({ status: 'unavailable', session: null, message: logoutUnconfirmed });
       }
     }
@@ -329,7 +326,6 @@ export async function changePassword(body: { currentPassword: string; newPasswor
   changingPassword = true;
   const started = ++revision;
   try {
-    // A renewal response can set the old cookie. Let it finish before asking for a new one.
     await renewal;
     if (started !== revision) return 'unconfirmed';
 
@@ -344,7 +340,6 @@ export async function changePassword(body: { currentPassword: string; newPasswor
     }
 
     if (started !== revision) return 'unconfirmed';
-    // Discard any session reads or proofs that started before the password response.
     revision++;
     resetCsrf();
     await restoreSession();

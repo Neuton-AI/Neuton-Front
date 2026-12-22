@@ -119,8 +119,6 @@ const originalScrollTo = Object.getOwnPropertyDescriptor(
   "scrollTo",
 );
 const scrollTo = vi.fn(function (this: HTMLElement, options: ScrollToOptions) {
-  // jsdom supplies no layout or element scrolling. Tests that supply a viewport
-  // width get the browser's scroll event; other workflows need only a safe stub.
   if (this.clientWidth === 0) return;
   this.scrollLeft = options.left ?? this.scrollLeft;
   fireEvent.scroll(this);
@@ -129,7 +127,6 @@ const scrollTo = vi.fn(function (this: HTMLElement, options: ScrollToOptions) {
 beforeEach(() => {
   resetAuth();
   authState.permissions.push("recipes.edit", "recipes.archive");
-  // jsdom has no native dialog top layer; browser verification covers modality.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };

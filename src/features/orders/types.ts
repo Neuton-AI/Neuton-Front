@@ -40,17 +40,11 @@ export type FinishedStock = {
 
 export type Order = {
   id: string;
-  /**
-   * Per-shop sequential invoice number, issued by the server at creation:
-   * unique per shop, never reused, so an order that was cancelled keeps the
-   * number it was printed with instead of leaving a hole.
-   */
   orderNumber: number;
   shopId: string;
   userId: string | null;
   customerName: string | null;
   orderDate: string;
-  /** Requested calendar delivery date (YYYY-MM-DD), or null if cleared on edit. */
   deliveryDate?: string | null;
   destinationAddress: string | null;
   deliveryFee: string;

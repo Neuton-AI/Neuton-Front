@@ -5,12 +5,6 @@ import { useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 
-/**
- * AuthPage owns one behaviour that nothing else in the app can cover: after a
- * successful sign-in it must return the user to wherever RequireAuth bounced
- * them from. That round trip is why the guard stores `state.from`, so the two
- * halves are pinned here against mocked authentication actions.
- */
 
 const auth = vi.hoisted(() => ({
   signIn: vi.fn(),
@@ -32,7 +26,6 @@ const WhereAmI = () => {
   return <output data-testid="where">{pathname}</output>;
 };
 
-/** Renders AuthPage together with a probe of the current route. */
 function renderAuth(route: string, mode: "signin" | "signup" = "signin") {
   return renderWithRouter(
     <>
@@ -63,8 +56,6 @@ describe("AuthPage sign in", () => {
 
     expect(email).toBeRequired();
     expect(email).toHaveAttribute("type", "email");
-    // current-password, not new-password: the password manager must offer to
-    // fill an existing credential instead of generating one.
     expect(password).toHaveAttribute("autocomplete", "current-password");
     expect(password).toHaveAttribute("maxlength", "128");
   });
@@ -114,7 +105,6 @@ describe("AuthPage sign in", () => {
     await user.type(screen.getByLabelText("Password"), "test-test-test-pass");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    // Without this, a double-tap fires two sign-in requests.
     expect(screen.getByRole("button", { name: "Working…" })).toBeDisabled();
 
     release?.();

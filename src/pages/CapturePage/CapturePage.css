@@ -1,6 +1,5 @@
 .capture-page,
 .capture-dialog {
-  /* Capture-only shades, stored as channels so the stylesheet holds no hex. */
   --capture-card-surface: 242 238 228;
   --capture-card-back: 228 216 194;
   --capture-text: 43 41 38;
@@ -317,7 +316,6 @@
   overflow-wrap: anywhere;
   color: rgb(var(--color-ink-on-dark-soft));
 }
-/* Compact upload follows the same proportions as the saved Send control. */
 .capture-upload {
   position: absolute;
   top: calc(max(48px, calc(var(--safe-top) + 16px)) + 497px);
@@ -377,7 +375,6 @@
   outline-offset: 4px;
 }
 
-/* Occasional modal entry bridges context; native dialogs own interaction semantics. */
 .capture-dialog {
   border: 0;
   padding: 0;
@@ -553,7 +550,6 @@
   font-weight: 600;
 }
 
-/* Button feedback stays quick; release snaps faster than the deliberate press. */
 .capture-close,
 .capture-action-circle,
 .capture-shutter,

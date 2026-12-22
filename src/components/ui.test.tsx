@@ -15,7 +15,6 @@ describe("Button", () => {
   it('defaults to type="button" so it never submits a form by accident', () => {
     render(<Button>Save</Button>);
 
-    // A submit-by-default button inside a form is a silent data-loss bug.
     expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute(
       "type",
       "button",
@@ -94,7 +93,6 @@ describe("Field", () => {
       </Field>,
     );
 
-    // An unassociated label is invisible to a screen reader.
     expect(screen.getByLabelText("Shop name")).toBe(
       screen.getByRole("textbox"),
     );

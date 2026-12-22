@@ -1,4 +1,3 @@
-/** Money arrives from Postgres as a decimal string, so parsing is explicit. */
 
 export function toNumber(value: string | number | null | undefined): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -22,7 +21,6 @@ export function formatMoney(
       notation: options.compact && Math.abs(amount) >= 10000 ? 'compact' : 'standard',
     }).format(amount);
   } catch {
-    // An unknown currency code should not blank out a revenue figure.
     return `${amount.toFixed(2)} ${currency}`;
   }
 }
@@ -41,7 +39,6 @@ export function formatPercent(value: string | number | null | undefined): string
   return `${amount > 0 ? '+' : ''}${amount.toFixed(1)}%`;
 }
 
-/** Postgres `date` columns arrive as YYYY-MM-DD, which must not be read as UTC. */
 function parseDateInput(value: string): Date {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (dateOnly) {

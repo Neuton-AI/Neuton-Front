@@ -24,8 +24,6 @@ export function useReceiptDetailPage() {
 
   const verifyMutation = useVerifyReceipt(userId, activeShopId);
 
-  /** Kept apart from `error`: a failed verify belongs next to its button, not
-   *  in the load-error slot whose retry only refetches the receipt. */
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const loading = receiptQuery.isLoading && !receipt;
@@ -44,16 +42,7 @@ export function useReceiptDetailPage() {
   const canEditDraft = isDraft && hasPermission("receipts.edit_draft");
   const canVerify = isDraft && hasPermission("receipts.verify");
 
-  // Worker updates arrive through the shop event stream and refresh local queries.
 
-  /**
-   * Accepts every extracted line as the reviewer read it and lets the server do
-   * the rest — inventory rows, weighted-average cost, and the analytics totals
-   * all key off the `verified` status written in that one transaction. The sheet
-   * flips to verified immediately so the button cannot be pressed twice while
-   * the refetch is still in flight, then the refetch brings back the matched
-   * lines and timestamps.
-   */
   const verify = async () => {
     if (
       !userId ||
@@ -85,8 +74,6 @@ export function useReceiptDetailPage() {
   const failureMessage =
     receipt?.status === "failed" ? (receipt.errorMessage ?? null) : null;
 
-  // A receipt can be denominated in a currency other than the shop's, so every
-  // figure on this sheet has to follow the receipt, not the shop.
   const receiptCurrency = receipt?.currency ?? currency;
 
   const handleRetry = () => {

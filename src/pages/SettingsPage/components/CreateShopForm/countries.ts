@@ -1,5 +1,3 @@
-// Assigned ISO 3166-1 alpha-2 codes from iso-3166-1@2.1.1.
-// English labels and ordering from Unicode CLDR 48 (ICU 78.2).
 export interface Country {
   code: string;
   name: string;
@@ -257,7 +255,6 @@ export const countries: readonly Country[] = [
   { code: "ZW", name: "Zimbabwe" },
 ];
 
-// The 4:3 SVGs in public/flags are from flag-icons@7.7.0 (MIT).
 export function countryFlagUrl(code: string): string {
   return `${import.meta.env.BASE_URL}flags/${code.toLowerCase()}.svg`;
 }

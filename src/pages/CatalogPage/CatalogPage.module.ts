@@ -25,7 +25,6 @@ export function useCatalogPage() {
 
   const shop = useCurrentShop(memberships, activeShopId);
 
-  // The tab lives in the URL so Capture can deep-link back to receipts.
   const [searchParams, setSearchParams] = useSearchParams();
 
   const visibleTabs = isInventoryEnabled()
@@ -41,9 +40,6 @@ export function useCatalogPage() {
   const captureKind: "recipe" | undefined = tab === "recipes" && canCreateRecipe ? "recipe" : undefined;
   const canCaptureForTab = tab === "recipes" ? canCreateRecipe : hasPermission("receipts.upload");
 
-  // Each tab is its own query, enabled only while visible: `/recipes` costs
-  // every recipe against live inventory, so fetching all three on mount is both
-  // wasteful and the reason one 404 could discard a successful receipts response.
   const recipesQuery = useRecipes(userId, activeShopId, tab === "recipes");
 
   const inventoryQuery = useInventory(userId, activeShopId, tab === "inventory");
@@ -58,7 +54,6 @@ export function useCatalogPage() {
 
   const receipts = receiptsQuery.data?.receipts ?? [];
 
-  /** Errors are per tab: one failing list must not blank the others. */
   const errors: Partial<Record<Tab, string>> = {};
 
   for (const [which, query] of [
@@ -99,7 +94,6 @@ export function useCatalogPage() {
 
   const currency = shop?.currency ?? "USD";
 
-  /** The inventory grid only replaces the row stack once it has tiles to place. */
   const showInventoryGrid =
     tab === "inventory" &&
     !errors.inventory &&

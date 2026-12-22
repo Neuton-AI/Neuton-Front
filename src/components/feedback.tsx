@@ -31,7 +31,6 @@ export const Spinner: React.FC<ISpinner> = ({ className = "h-5 w-5" }) => {
   );
 };
 
-/** Full-screen loader used while a session or shop is being resolved. */
 interface IFullPageLoader {
   label?: string;
 }

@@ -1,19 +1,9 @@
-/// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RUNTIME_PALETTE } from './palette';
 
-/**
- * jsdom never loads `src/index.css`, and the Vitest config disables CSS
- * handling entirely, so every `import … from '*.css'` yields an empty string.
- * These tests read the source from disk instead: the channel triplets are the
- * single source of truth and every consumer must agree with them.
- */
 
-// Vitest runs with the project root as its working directory, and the jsdom
-// environment rewrites import.meta.url to an http URL, so neither
-// import.meta.url nor import.meta.dirname is a usable file path here.
 const PROJECT_ROOT = process.cwd();
 
 const TOKEN_DECLARATION = /--color-([a-z0-9-]+):\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*;/g;

@@ -6,7 +6,6 @@ export type Receipt = {
   shopId: string;
   uploadedBy: string | null;
   merchantName: string | null;
-  /** YYYY-MM-DD */
   receiptDate: string | null;
   totalAmount: string | null;
   taxAmount: string | null;
@@ -19,7 +18,6 @@ export type Receipt = {
 };
 
 export type ReceiptSummary = Receipt & {
-  /** List presentation metadata derived from the local document snapshot. */
   itemCount?: number;
   localUpload?: boolean;
 };

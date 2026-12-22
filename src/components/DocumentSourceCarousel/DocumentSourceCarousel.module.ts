@@ -65,7 +65,6 @@ export function useOriginalDocument(
       const { url } = await getOriginal();
       const response = await fetch(url);
       if (!response.ok) throw new Error("Original download failed");
-      // The download attribute needs a same-origin URL, so save the signed response as a Blob.
       const objectUrl = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = objectUrl;

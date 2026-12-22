@@ -32,21 +32,16 @@ describe('formatMoney', () => {
 
   it('honours the shop currency', () => {
     expect(formatMoney('12.5', 'ILS')).toContain('12.50');
-    // A well-formed but unknown code is still handled by Intl, not the fallback.
-    // Intl separates with U+00A0, so normalise before comparing.
     expect(formatMoney('12.5', 'ZZZ').replace(/\u00a0/g, ' ')).toBe('ZZZ 12.50');
   });
 
   it('falls back to a plain figure for a malformed currency code', () => {
-    // Intl throws RangeError here; a revenue figure must survive regardless.
     expect(formatMoney('12.5', 'US$')).toBe('12.50 US$');
   });
 
   it('compacts only when asked and the amount is large', () => {
     expect(formatMoney(12345.6, 'USD', { compact: true })).toBe('$12K');
     expect(formatMoney(1000000, 'USD', { compact: true })).toBe('$1M');
-    // Below the threshold compact keeps standard notation but drops the cents,
-    // which is the current contract callers see.
     expect(formatMoney('12.5', 'USD', { compact: true })).toBe('$13');
   });
 
@@ -78,7 +73,6 @@ describe('formatPercent', () => {
 
 describe('formatDate', () => {
   it('reads a Postgres date column in local time, not UTC', () => {
-    // The off-by-one here would silently shift every receipt by a day.
     expect(formatDate('2026-03-01')).toBe('Mar 1, 2026');
     expect(formatDate('2026-12-31')).toBe('Dec 31, 2026');
   });

@@ -4,12 +4,8 @@ import type { ReactNode } from "react";
 import { useConfirmDialog } from "./ConfirmDialog.module";
 interface IConfirmDialog {
   open: boolean;
-  /** Question shown as the dialog heading, e.g. "Delete this order?". */
   title: string;
-  /** Consequence of confirming, in the caller's own words. */
   description: ReactNode;
-  /** Label of the destructive action. Callers own the wording, so it can be
-   *  truthful about a soft delete instead of always warning "forever". */
   confirmLabel: string;
   cancelLabel?: string;
   variant?: "destructive" | "standard";

@@ -1,5 +1,3 @@
-// Display choices and ratios from the API's supermarket/conversion table.
-// The server remains authoritative for normalization and pricing on submission.
 export const measurementUnits = {
   g: [
     { unit: 'mg', label: 'Milligrams', ratio: 0.001 },

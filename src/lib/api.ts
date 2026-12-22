@@ -1,14 +1,3 @@
-/**
- * Typed API client for the Neuton backend.
- *
- * Auth uses same-origin cookies; the active shop travels in `x-shop-id` because the
- * API resolves shop membership server-side from that header.
- *
- * The Faro trace id travels as `x-trace-id` so a browser session, the API log
- * lines and any worker jobs it triggers share one correlation id. Faro is
- * optional: before it initializes (or if it fails) the backend simply starts a
- * fresh trace of its own.
- */
 
 import { faro } from '@grafana/faro-web-sdk';
 import { boundedErrorDetails } from './apiErrorDetails';
@@ -68,7 +57,6 @@ export function setRequestShop(nextShopId: string | null, permissionsChanged = f
 function csrfProof() {
   if (csrf) return csrf;
   const bootstrap = () => apiFetch<{ token: string }>('/auth/csrf', { method: 'POST' }).then(({ token }) => token);
-  // Serialize initial cookie creation across tabs when the browser supports Web Locks.
   const pending = navigator.locks ? Promise.resolve(navigator.locks.request('neuton-csrf-bootstrap', bootstrap)) : bootstrap();
   csrf = pending;
   void pending.catch(() => { if (csrf === pending) resetCsrf(); });
@@ -194,8 +182,6 @@ async function send<T>(path: string, { method = 'GET', body, userId: owner, sess
   abortSignal?.throwIfAborted();
   if (response.status === 204) return undefined as T;
 
-  // A non-JSON body (HTML from a proxy, empty 502) must not throw out of
-  // JSON.parse, which would surface as an unhandled SyntaxError.
   const text = await response.text();
   abortSignal?.throwIfAborted();
   let payload: unknown = null;

@@ -1,6 +1,5 @@
 import type { DocumentData } from './types';
 
-/** Keep the original command shape while adopting the safely merged field values. */
 export function rebaseBody(body: unknown, data: DocumentData) {
   const rebased = { ...((body as Record<string, unknown>) ?? {}) };
   for (const field of Object.keys(rebased)) {

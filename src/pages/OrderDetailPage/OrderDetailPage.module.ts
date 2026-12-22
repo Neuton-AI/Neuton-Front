@@ -94,8 +94,6 @@ export function useOrderDetailPage() {
   const cancellation = useOrderCancellation(userId, activeShopId, id, sourceOrder, canCancel,
     () => navigate("/orders", { replace: true }));
 
-  /** Kept apart from the load error: a failed transition belongs next to its
-   *  button, not in the slot whose retry only refetches the order. */
   const [markError, setMarkError] = useState<string | null>(null);
 
   const loading = orderQuery.isLoading && !order;
@@ -117,10 +115,6 @@ export function useOrderDetailPage() {
   const justSaved =
     (location.state as { fresh?: boolean } | null)?.fresh === true;
 
-  /**
-   * The transition response carries the status and the refetch brings back
-   * the full detail. The sheet flips immediately after a successful delivery.
-   */
   const markDelivered = async () => {
     if (!canMarkDelivered || !userId || !activeShopId || !id || markOrder.isPending || order?.status !== "processing") {
       return;

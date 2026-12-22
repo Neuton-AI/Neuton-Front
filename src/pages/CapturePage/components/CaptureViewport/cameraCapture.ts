@@ -95,17 +95,15 @@ async function captureStill(video: HTMLVideoElement): Promise<File | null> {
         };
       }
     } catch {
-      // Capability queries are optional; the camera may still take a photo.
+      void 0;
     }
     if (!settings) return stillPhotoFile(await camera.takePhoto());
     try {
       return stillPhotoFile(await camera.takePhoto(settings));
     } catch {
-      // Some cameras reject their reported maximums but support default still capture.
       return stillPhotoFile(await camera.takePhoto());
     }
   } catch {
-    // Still capture is optional. Fall back to the camera's native video frame.
     return null;
   }
 }

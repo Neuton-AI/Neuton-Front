@@ -18,7 +18,6 @@ export type UploadSourceState = {
 };
 
 export type UploadSession = {
-  /** Kept even if the initial presign response is lost, so retries cannot create another document. */
   clientRequestId: string;
   kind: MediaKind;
   uploadId: string | null;
@@ -82,7 +81,6 @@ export function formatUploadSize(bytes: number): string {
   return `${bytes.toLocaleString()} bytes`;
 }
 
-/** Upload an ordered document; retrying its session preserves all successful PUTs. */
 export async function uploadSources(
   files: readonly File[],
   kind: MediaKind,
@@ -130,7 +128,6 @@ export async function uploadSources(
         })),
       };
 
-  // Every publication is a new snapshot so React and callers can retain prior states.
   async function publish(update: Partial<UploadSession> = {}) {
     session = {
       ...session,

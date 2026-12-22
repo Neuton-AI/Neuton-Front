@@ -101,7 +101,6 @@ it('keeps the exiting panel mounted at its last position until the 120ms exit fi
   expect(panel.style.left).toBe('12px');
   expect(panel.style.top).toBe('40px');
   expect(panel.style.width).toBe('320px');
-  // Positioning listeners are removed on logical close, so a resize no longer moves the exiting panel.
   vi.spyOn(section, 'getBoundingClientRect').mockReturnValue(rect(99, 140, 180, 200));
   fireEvent(window, new Event('resize'));
   expect(panel.style.left).toBe('12px');

@@ -54,8 +54,6 @@ export function useDashboardPage() {
 
   const trend = data?.trend;
 
-  // Period is a trailing window (30d != the calendar month), so captions quote
-  // the tab label instead of a calendar phrase like "this month".
   const periodLabel =
     DASHBOARD_PERIODS.find((entry) => entry.key === period)?.label ?? period;
   const handleSetUpShop = () => navigate("/settings");

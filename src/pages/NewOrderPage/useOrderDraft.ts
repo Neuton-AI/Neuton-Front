@@ -14,7 +14,6 @@ const initialDraft = (scope: string, order?: OrderDetail): DraftState => ({
   })) ?? [],
 });
 
-/** In-memory selections survive failed local reads; only successful catalogs establish absence. */
 export function useOrderDraft(userId: UserId, shopId: ShopId, order?: OrderDetail) {
   const scope = JSON.stringify([userId, shopId, order?.id]);
   const query = useRecipes(userId, shopId);

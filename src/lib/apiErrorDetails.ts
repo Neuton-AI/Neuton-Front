@@ -1,4 +1,3 @@
-/** Preserve small JSON diagnostics; malformed/oversized details remain an ordinary API error. */
 export function boundedErrorDetails(details: unknown): unknown {
   let remaining = 2000;
   function valid(value: unknown, depth: number): boolean {

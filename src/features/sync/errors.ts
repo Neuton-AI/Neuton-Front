@@ -134,7 +134,6 @@ const approvedCodes: Record<string, string> = {
   RECIPE_GALLERY_FULL: 'Gallery full',
 };
 
-/** Restrict diagnostics to scalar fields, redacting URLs, credentials and quoted payloads. */
 export function redact(value: string): string {
   return value
     .replace(/https?:\/\/[^\s]+/gi, '[url]')
@@ -252,14 +251,13 @@ export function normalizeError(
   };
 }
 
-// If IndexedDB itself fails, retain safe feedback for this session without claiming durability.
 const fallback = new Map<string, SyncError>();
 export async function errorsFor(scope: string): Promise<SyncError[]> {
   let persisted: SyncError[] = [];
   try {
     persisted = await store.rows<SyncError>('syncErrors', scope);
   } catch {
-    /* Storage recovery uses the session fallback. */
+    void 0;
   }
   return [
     ...new Map(

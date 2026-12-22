@@ -6,14 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The receipts tab is where a user goes to find out what happened to an upload,
- * so every row has to open its detail sheet. The sheet polls while a receipt is
- * `processing` and shows the failure reason in full for a `failed` one - none of
- * which is reachable unless the row itself is a link.
- * These tests pin that link per status, and pin that it is a real anchor so the
- * row stays keyboard- and screen-reader-navigable rather than a click handler.
- */
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 
@@ -78,8 +70,6 @@ function makeReceipt(
 
 function renderCatalog(receipts: Receipt[]) {
   api.apiFetch.mockImplementation(async (path: string) => {
-    // Navigating a row away drops the tab param, so the recipes tab is fetched
-    // next; every endpoint answers with its real envelope.
     if (path.startsWith("/receipts")) return { receipts };
     if (path.startsWith("/inventory")) return { items: [] };
     return { recipes: [] };
@@ -164,9 +154,6 @@ describe("CatalogPage receipts tab", () => {
   ])(
     "renders a %s receipt row as a link to its detail sheet",
     async (status) => {
-      // The regression: the link used to be gated on a single "done" status, so
-      // every other status was a dead card and the sheet - including its 3s poll
-      // - could only be reached by typing the URL by hand.
       renderCatalog([makeReceipt(status)]);
 
       const row = await screen.findByRole("link", {
@@ -174,8 +161,6 @@ describe("CatalogPage receipts tab", () => {
       });
 
       expect(row).toHaveAttribute("href", `/catalog/receipts/rc-${status}`);
-      // A real anchor, not a div with an onClick: that is what makes the row
-      // keyboard reachable, openable in a new tab, and announced as a link.
       expect(row.tagName).toBe("A");
     },
   );
@@ -202,8 +187,6 @@ describe("CatalogPage receipts tab", () => {
       name: /Merchant processing/,
     });
 
-    // Roving tabindex: only the selected tab sits in the tab order, so one Tab
-    // lands on Receipts and the next moves past the tab list to the row.
     await user.tab();
     expect(screen.getByRole("tab", { name: "Receipts" })).toHaveFocus();
     await user.tab();
@@ -251,8 +234,6 @@ describe("CatalogPage receipts tab", () => {
     const row = await screen.findByRole("link", { name: /Merchant failed/ });
 
     expect(row).toHaveAttribute("href", "/catalog/receipts/rc-failed");
-    // The inline notice is a summary; the sheet carries the full reason and the
-    // retry action, so the row must still say what went wrong at a glance.
     expect(row).toHaveTextContent("The scan was too blurry to read.");
   });
 
@@ -355,7 +336,6 @@ describe("CatalogPage recipes tab incomplete cost", () => {
   });
 });
 
-// Keep these screen contracts independent of persistence; sync integration is exercised separately.
 vi.mock("@/features/sync/documentsApi", async () => ({
   documentFetch: (await import("@/lib/api")).apiFetch,
 }));

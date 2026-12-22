@@ -9,9 +9,6 @@ import type {
 } from "react";
 import { Link } from "react-router-dom";
 
-/* -------------------------------------------------------------------------- */
-/* Button                                                                      */
-/* -------------------------------------------------------------------------- */
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 type ButtonSize = "sm" | "md" | "lg";
@@ -33,7 +30,6 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
   lg: "h-13 px-5 text-body",
 };
 
-/** Form-heavy screens in the design use an 8px radius; primary CTAs stay pill. */
 const BUTTON_RADII: Record<ButtonRadius, string> = {
   pill: "rounded-pill",
   input: "rounded-input",
@@ -73,7 +69,6 @@ export const Button: React.FC<IButton> = ({
   );
 };
 
-/** Same visual language as Button, but renders a router link. */
 interface IButtonLink {
   to: string;
   variant?: ButtonVariant;
@@ -103,9 +98,6 @@ export const ButtonLink: React.FC<IButtonLink> = ({
   );
 };
 
-/* -------------------------------------------------------------------------- */
-/* Form fields                                                                */
-/* -------------------------------------------------------------------------- */
 
 const CONTROL =
   "w-full rounded-input border border-hairline bg-surface-canvas px-3 text-body text-ink placeholder:text-ink-muted-soft transition-colors duration-200 focus:border-brand-primary disabled:opacity-50";
@@ -139,7 +131,6 @@ export const Field: React.FC<IField> = ({
   );
 };
 
-/** The design's form frames use 40px controls; list and modal forms use 44px. */
 interface IInput extends InputHTMLAttributes<HTMLInputElement> {
   dense?: boolean;
 }

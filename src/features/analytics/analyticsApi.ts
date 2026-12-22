@@ -20,8 +20,6 @@ export function useDashboardSummary(
         signal,
       }),
     enabled: allowed && enabled(userId, shopId),
-    // Keep the previous period on screen while the next one loads, so a tab
-    // switch never flashes the chart empty.
     placeholderData: (previous, query) =>
       allowed && query?.queryKey[1] === shopId && query?.queryKey[3] === userId ? previous : undefined,
   });

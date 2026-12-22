@@ -51,7 +51,6 @@ export type Shop = {
   storeAddress: string | null;
   targetProfitMargin: string;
   hourlyLaborCost: string;
-  /** Default delivery fee for new orders; zero is valid. */
   deliveryBaseFee: string;
   createdAt: string;
   updatedAt: string;

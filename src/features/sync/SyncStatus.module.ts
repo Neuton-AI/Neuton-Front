@@ -132,15 +132,12 @@ export function useSyncStatus() {
         await syncDocuments(scope, { userId, shopId: activeShopId, signal }, { sessionId, queueIfRunning: true });
       } catch (error) {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) throw error;
-        // Transfer failures are recorded with their retry deadline by the engine.
       }
       if (!active) return;
       await refresh();
       if (!navigator.onLine || signal?.aborted) return;
       let retryAt: number | undefined;
       for (const row of await errorsFor(scope.key)) {
-        // Include deadlines that elapsed during this run, and ignore old errors
-        // that no longer have work to retry.
         if (row.state === 'unresolved' && row.retryable && row.nextRetryAt !== null && row.nextRetryAt > startedAt) {
           retryAt = Math.min(retryAt ?? Infinity, row.nextRetryAt);
         }

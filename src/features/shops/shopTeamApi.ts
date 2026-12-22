@@ -72,7 +72,6 @@ export function useSendShopInvitation(userId: string, shopId: string) {
       });
       return invitation;
     } finally {
-      // Reconcile a committed write even if its response was lost.
       void client.invalidateQueries({ queryKey: teamKey(userId, shopId) });
     }
   };

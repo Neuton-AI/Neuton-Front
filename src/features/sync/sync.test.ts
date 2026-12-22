@@ -42,7 +42,6 @@ const original: LocalDocument = {
 };
 
 beforeEach(async () => {
-  // Native structuredClone preserves native Blobs; jsdom's Blob implementation is not cloneable by Node.
   vi.stubGlobal('File', NativeFile);
   api.fetch.mockReset();
   Object.defineProperty(navigator, 'onLine', {
@@ -431,9 +430,6 @@ describe('classified queue recovery', () => {
     expect(success?.completedAt).toEqual(expect.any(Number));
     expect(success?.message).toBe('Sync succeeded');
 
-    // The live-sync echo triggers a metadata check right after the push. It is
-    // background housekeeping and must not replace the success state before the
-    // popup can paint.
     await syncDocuments(scope, context);
     expect(syncActivity.get(scope.key)).toMatchObject({
       completedAt: success!.completedAt,
@@ -723,7 +719,6 @@ describe('local-first persistence and synchronization', () => {
     expect(
       await store.documents(scopeFor(another, context.shopId).key),
     ).toEqual([]);
-    // Release this scope's single-flight run before subsequent tests.
     release(changePage([]));
     await syncDocuments(scope, context);
   });
@@ -869,7 +864,6 @@ describe('local-first persistence and synchronization', () => {
     ).not.toHaveProperty('files');
     online();
     api.fetch.mockRejectedValue(new ApiError('offline', 0));
-    // Use a separate scope in the first test so its intentionally hung network cannot interfere.
     await expect(syncDocuments(scope, context)).rejects.toThrow('offline');
     expect(await store.scans(scope.key)).toHaveLength(1);
     expect(await store.get('blobs', scan.key)).toBeDefined();

@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type TransitionEvent } from 'react';
 
-/**
- * Keeps an overlay mounted while it plays an exit transition.
- *
- * Logical state can close immediately (callback, focus trap, scroll lock),
- * while `rendered` stays true and `exiting` drives the visual exit. `requestClose`
- * runs the callback after the exit finishes; a parent-driven `open` -> false
- * only runs the animation. In browsers a matching `transitionend` calls
- * `finishExit` early; the timer is the jsdom/reduced-motion fallback.
- */
 export function usePresence(open: boolean, exitDurationMs: number) {
   const [rendered, setRendered] = useState(open);
   const [exiting, setExiting] = useState(false);

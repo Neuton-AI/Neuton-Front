@@ -17,7 +17,6 @@ export function validOrderDate(date: string): boolean {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
-/** Persist noon in the shop's calendar day while deliveryDate remains date-only. */
 export function orderDateTimestamp(date: string, timeZone: string): string {
   if (!validOrderDate(date)) throw new Error('Enter a valid order date.');
   const noon = Date.parse(`${date}T12:00:00Z`);

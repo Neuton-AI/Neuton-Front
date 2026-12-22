@@ -40,7 +40,6 @@ export type FormField<V extends FormValues> =
       name: string;
     };
 
-/** Uses the same rules as the controls; modules own when validation runs. */
 export function validateFields<V extends FormValues>(
   fields: readonly FormField<V>[],
   values: V,

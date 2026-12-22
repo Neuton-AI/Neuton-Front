@@ -6,13 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The worker hands an extracted receipt over as `unverified` and stops, so the
- * detail sheet is the only place a human can move it the rest of the way. These
- * tests pin that the sheet offers that move to the people allowed to make it
- * (owner/admin), sends every extracted line as accepted, and stops offering it
- * once the receipt is verified.
- */
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 
@@ -56,7 +49,6 @@ function makeReceiptDetail(status: ReceiptStatus): ReceiptDetail {
   return buildReceiptDetail({ status });
 }
 
-/** Answers GET /receipts/:id from a status the verify mock can move forward. */
 function mockApi() {
   const current = { status: "unverified" as ReceiptStatus };
 
@@ -127,7 +119,6 @@ it("saves a merchant correction during review and retains the filename in detail
   expect(screen.getByText("Unverified")).toBeInTheDocument();
 });
 
-/** The sheet reads `:id` off the route, so it needs a real route to mount on. */
 function renderDetail() {
   return renderWithRouter(
     <Routes>
@@ -189,8 +180,6 @@ describe("ReceiptDetailPage verification", () => {
         }),
       ),
     );
-    // The sheet hands straight over to the verified state: badge swapped, the
-    // action gone, so the receipt cannot be posted twice.
     expect(await screen.findByText("Verified")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Verify Receipt" })).toBeNull();
   });
@@ -213,7 +202,6 @@ describe("ReceiptDetailPage verification", () => {
     renderDetail();
 
     await screen.findByText("Flour");
-    // A missing total must read as unknown, never as a free item.
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.queryByText("$0.00")).toBeNull();
   });
@@ -302,7 +290,6 @@ describe("ReceiptDetailPage when VITE_ENABLE_INVENTORY is false", () => {
   });
 });
 
-// Keep these screen contracts independent of persistence; sync integration is exercised separately.
 vi.mock("@/features/sync/documentsApi", async () => ({
   documentFetch: (await import("@/lib/api")).apiFetch,
 }));

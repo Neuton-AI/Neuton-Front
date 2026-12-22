@@ -30,8 +30,6 @@ export function useRecipeDetailPage() {
 
   const archiveMutation = useArchiveRecipe(userId, activeShopId);
 
-  /** Kept apart from `error`: a failed verify belongs next to its button, not
-   *  in the load-error slot whose retry only refetches the recipe. */
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const [archiveError, setArchiveError] = useState<string | null>(null);
@@ -55,14 +53,7 @@ export function useRecipeDetailPage() {
     (recipe?.status === "unverified" || recipe?.status === "verified");
   const canArchive = hasPermission("recipes.archive") && recipe?.isActive === true && recipe.status !== "unverified";
 
-  // Polling while the worker is extracting is baked into the query hook:
-  // it keeps a quiet 3s refetch while status is pending/processing.
 
-  /**
-   * Publishing an extracted recipe: the server flips `unverified → verified`,
-   * which makes it eligible in New Order. Ingredients are sent as an empty object because the
-   * endpoint's body is an object even though every field is optional.
-   */
   const verify = async () => {
     if (
       !userId ||

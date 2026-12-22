@@ -9,7 +9,6 @@ import {
 import { MOTION_EXIT_MS } from "@/lib/motion";
 import { usePresence } from "@/lib/usePresence";
 
-// Temporary autocomplete catalog; replaced by the database catalog in Neuton-Back #184.
 const ALLERGENS = [
   "Dairy",
   "Eggs",
@@ -27,7 +26,6 @@ export function useAllergenPicker(
   selected: string[],
   onToggle: (allergen: string) => void,
 ) {
-  // Keep every badge shown during this edit, even when it is pending removal on save.
   const [allergens, setAllergens] = useState(selected);
   const [open, setOpen] = useState(false);
   const { rendered, exiting, requestClose, finishExit } = usePresence(
@@ -100,9 +98,6 @@ export function useAllergenPicker(
     setOpen(true);
   }
   function dismiss() {
-    // Close the modal first so the page (and trigger) stops being inert while
-    // the dialog finishes its visual exit; then restore focus before the commit
-    // so React does not restore it to the still-mounted exiting input.
     const dialog = dialogRef.current;
     if (dialog?.open) dialog.close?.();
     setOpen(false);

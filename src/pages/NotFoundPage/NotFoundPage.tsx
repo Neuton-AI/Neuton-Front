@@ -3,11 +3,6 @@ import { BottomNav } from "@/components/BottomNav/BottomNav";
 import { IconSearch } from "@/components/icons";
 import { ButtonLink } from "@/components/ui";
 
-/**
- * Shown for any route the router cannot match. Previously these fell through to
- * a silent redirect to the dashboard, which hid broken deep links (receipt,
- * recipe and order ids) and left the user unaware they had hit a dead URL.
- */
 export const NotFoundPage: React.FC = () => {
   return (
     <div className="shell">

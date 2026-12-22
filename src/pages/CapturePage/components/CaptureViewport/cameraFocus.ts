@@ -7,7 +7,6 @@ type FocusConstraints = MediaTrackConstraintSet & {
   pointsOfInterest?: { x: number; y: number }[];
 };
 
-// Camera constraint requests must remain ordered when a user taps repeatedly.
 const pendingRequests = new WeakMap<MediaStreamTrack, Promise<unknown>>();
 
 function withFocusConstraints(
@@ -18,7 +17,6 @@ function withFocusConstraints(
   const base = { ...previous } as MediaTrackConstraints & FocusConstraints;
   const focus: FocusConstraints = {};
   const retained: MediaTrackConstraintSet[] = [];
-  // Move existing focus fields into one set so old points cannot override a new tap.
   for (const constraints of [base, ...(previous.advanced ?? [])]) {
     const settings = constraints as FocusConstraints;
     if (settings.focusMode !== undefined) focus.focusMode = settings.focusMode;
@@ -65,7 +63,6 @@ function requestFocus<T>(
   return next;
 }
 
-/** Preserve the camera's autofocus where its exposed capabilities allow it. */
 export function enableContinuousFocus(track: MediaStreamTrack): Promise<void> {
   return requestFocus(track, undefined, async () => {
     if (!supportsContinuousFocus(track) || !track.applyConstraints) return;
@@ -74,7 +71,6 @@ export function enableContinuousFocus(track: MediaStreamTrack): Promise<void> {
   });
 }
 
-/** True means the request was accepted; the browser cannot confirm optical focus. */
 export function focusAtPoint(
   track: MediaStreamTrack,
   video: HTMLVideoElement,
@@ -92,7 +88,6 @@ export function focusAtPoint(
   )
     return Promise.resolve(false);
 
-  // object-fit: cover scales and centers the full camera image behind the preview.
   const scale = Math.max(
     bounds.width / videoWidth,
     bounds.height / videoHeight,
@@ -111,8 +106,6 @@ export function focusAtPoint(
 
   return requestFocus(track, false, async () => {
     if (!track.applyConstraints) return false;
-    // pointsOfInterest is a supported constraint, not a standard capabilities field.
-    // Some devices also expose it on capabilities; either signal is sufficient.
     let supported = false;
     try {
       const constraints =
@@ -121,7 +114,7 @@ export function focusAtPoint(
           | undefined;
       supported = constraints?.pointsOfInterest === true;
     } catch {
-      /* Device capability detection may still succeed. */
+      void 0;
     }
     if (!supported) {
       const capabilities = track.getCapabilities?.() as

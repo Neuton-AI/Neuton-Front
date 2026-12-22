@@ -5,12 +5,6 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * The delete confirmation is the last thing between a tap and an irreversible
- * action, so what it promises matters: it names itself for assistive tech,
- * dismisses on Escape and on a scrim tap without confirming, traps focus, and
- * only fires onConfirm from the destructive button.
- */
 
 function renderDialog(
   overrides: Partial<Parameters<typeof ConfirmDialog>[0]> = {},
@@ -210,7 +204,6 @@ describe("ConfirmDialog", () => {
     confirm.focus();
     await user.tab();
 
-    // Focus must not escape the dialog into the page behind it.
     expect(cancel).toHaveFocus();
   });
 });

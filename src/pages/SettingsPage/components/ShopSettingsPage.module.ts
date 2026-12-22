@@ -84,7 +84,7 @@ export function getCurrencySymbol(currency: string): string {
     const symbol = parts.find((part) => part.type === "currency")?.value;
     if (symbol) return symbol;
   } catch {
-    // Unknown currency codes fall back to the raw code.
+    void 0;
   }
   return currency;
 }
@@ -128,8 +128,6 @@ export function useShopSettingsPage() {
 
   const shop = shopQuery.data?.shop ?? null;
 
-  // Seed once per shop id so a refetch or save response does not clobber
-  // text the user is still typing.
   useEffect(() => {
     if (!shop || seededShopIdRef.current === shop.id) return;
     seededShopIdRef.current = shop.id;

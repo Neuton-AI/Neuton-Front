@@ -3,16 +3,6 @@ import { render, renderHook, type RenderOptions, type RenderResult } from '@test
 import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter, type MemoryRouterProps } from 'react-router-dom';
 
-/**
- * The app's routes, navigation and every sheet close handler need a router, so
- * every component test gets one. The v7 future flags are opted into here to
- * silence the upgrade warnings and to keep the tests exercising the routing
- * semantics the app will run under once v7 lands.
- *
- * Each render gets a *fresh* QueryClient with retries and garbage collection
- * off: retries would make a deliberately failing mock wait, and a shared cache
- * would let one test's data leak into the next.
- */
 export function createTestQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
@@ -73,12 +63,10 @@ export function renderHookWithProviders<T, P>(
   return { ...renderHook(hook, { wrapper, initialProps }), queryClient };
 }
 
-/** A `File` with the given type, for upload-path tests. */
 export function makeFile(name: string, type: string, bytes = 'x'): File {
   return new File([bytes], name, { type });
 }
 
-/** Resolves once every already-queued microtask has run. */
 export function flush(): Promise<void> {
   return Promise.resolve().then(() => undefined);
 }

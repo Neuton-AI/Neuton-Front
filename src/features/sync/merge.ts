@@ -70,7 +70,6 @@ function mergeRows(base: unknown[], local: unknown[], incoming: unknown[]) {
   }
   return { data, conflict };
 }
-/** Three-way merge; collections are conflict units, never aligned by array index. */
 export function mergeDraft<T extends object>(
   base: T,
   local: T,

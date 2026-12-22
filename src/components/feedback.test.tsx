@@ -9,12 +9,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * These primitives are where the Front states what a screen currently is
- * (loading / empty / failed) and, critically, whether a screen reader and a
- * keyboard user can perceive it. `role="alert"` and `role="status"` are the
- * only thing announcing an async outcome, so they are worth pinning.
- */
 
 describe("Spinner", () => {
   it("is hidden from assistive tech — it conveys no information", () => {

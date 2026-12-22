@@ -51,7 +51,6 @@ export function useShopInvitesPage(userId: string) {
       }
     } catch (error) {
       if (scope?.aborted || (error instanceof DOMException && error.name === "AbortError")) return;
-      // Refresh memberships after a failed accept as well. Another session or a lost response can hide a completed write.
       if (decision === "accept") await reload();
       if (scope?.aborted) return;
       const stillPending = response.isStillPending(invitation.id);

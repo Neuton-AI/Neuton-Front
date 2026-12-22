@@ -16,7 +16,6 @@ function getRoutePattern(pathname: string): string {
 export function reportRenderError(pathname: string, componentStack: string | null | undefined) {
   const frames = componentStack?.match(/^\s*at [\w.$<>-]+(?=\s|$)/gm) ?? [];
 
-  // Raw exceptions can contain user data in their messages, causes and source URLs.
   faro.api?.pushError(new Error("React render failed"), {
     type: renderErrorType,
     stackFrames: [],
@@ -36,7 +35,6 @@ function redactFaroPageUrl(item: TransportItem): TransportItem {
   const { origin, pathname } = new URL(page.url);
   const route = getRoutePattern(pathname);
 
-  // Faro uses the first item's metadata for the entire batch.
   return { ...item, meta: { ...item.meta, page: { ...page, url: origin + route } } };
 }
 

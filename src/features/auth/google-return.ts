@@ -2,7 +2,6 @@ export type GooglePurpose = 'sign_in' | 'link';
 export const googleCompletionPath = '/auth/complete';
 export const isGoogleCompletionDocument = [googleCompletionPath, `${googleCompletionPath}/`].includes(window.location.pathname);
 
-// Both app entry and telemetry import this module before using the URL.
 let pendingCompletion: { completionId: string; purpose: GooglePurpose } | null = null;
 if (isGoogleCompletionDocument && window.location.hash) {
   const fragment = new URLSearchParams(window.location.hash.slice(1));

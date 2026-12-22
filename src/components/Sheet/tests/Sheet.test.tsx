@@ -8,12 +8,6 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Every detail screen in the app is a Sheet. Two things it promises are worth
- * protecting: it names itself for assistive tech, and it dismisses on Escape.
- * The third — `useSheetClose` falling back to a real route instead of
- * `navigate(-1)` — is the only reason a deep link does not dead-end.
- */
 
 describe("Sheet", () => {
   afterEach(() => {
@@ -68,7 +62,6 @@ describe("Sheet", () => {
       swipe(content, 0, distance);
       const sheet = container.querySelector<HTMLElement>('[role="dialog"]');
       if (dismiss) {
-        // The sheet hands off from its current drag offset into the exit.
         expect(onClose).not.toHaveBeenCalled();
         expect(sheet).toHaveAttribute("data-exiting", "true");
         expect(sheet?.style.getPropertyValue("--sheet-drag-y")).toBe(`${distance}px`);
@@ -98,7 +91,7 @@ describe("Sheet", () => {
     fireEvent.touchMove(content, {
       touches: [{ identifier: 1, clientX: 100, clientY: 139 }],
     });
-    now.mockReturnValue(2_000); // 39px over 1000ms: below both thresholds.
+    now.mockReturnValue(2_000);
     fireEvent.touchEnd(content);
     expect(onClose).not.toHaveBeenCalled();
     expect(sheet).not.toHaveAttribute("data-exiting");
@@ -111,7 +104,7 @@ describe("Sheet", () => {
     fireEvent.touchMove(content, {
       touches: [{ identifier: 1, clientX: 100, clientY: 130 }],
     });
-    now.mockReturnValue(3_100); // 30px over 100ms: 0.3px/ms dismisses.
+    now.mockReturnValue(3_100);
     fireEvent.touchEnd(content);
     expect(onClose).not.toHaveBeenCalled();
     expect(sheet).toHaveAttribute("data-exiting", "true");
@@ -311,7 +304,6 @@ describe("Sheet", () => {
     expect(
       container.querySelector('[role="dialog"]')?.parentElement,
     ).toHaveAttribute("aria-hidden", "true");
-    // Focus trap and scroll lock release as soon as the exit starts.
     expect(document.body.style.overflow).not.toBe("hidden");
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
@@ -370,7 +362,6 @@ describe("Sheet", () => {
       </Sheet>,
     );
 
-    // Without this the list behind the sheet scrolls under the user's finger.
     expect(document.body.style.overflow).toBe("hidden");
 
     unmount();
@@ -392,7 +383,6 @@ describe("Sheet", () => {
     last.focus();
     await user.tab();
 
-    // Focus must not escape the sheet into the page behind it.
     expect(first).toHaveFocus();
   });
 
@@ -408,12 +398,10 @@ describe("Sheet", () => {
     expect(screen.getByRole("dialog")).toHaveFocus();
     await user.tab({ shift: true });
 
-    // Shift-tab from the container wraps to the last control, not the scrim.
     expect(screen.getByRole("button", { name: "Last" })).toHaveFocus();
   });
 });
 
-/** Renders the close button plus the location it navigated to. */
 interface ICloseHarness {
   fallback: string;
 }
@@ -437,8 +425,6 @@ const CloseHarness: React.FC<ICloseHarness> = ({ fallback }) => {
 
 describe("useSheetClose", () => {
   it("falls back to the list route when the sheet was opened as a deep link", async () => {
-    // A sheet loaded straight from a URL has no history behind it, so
-    // navigate(-1) would leave the app entirely.
     const user = userEvent.setup();
     renderWithRouter(<CloseHarness fallback="/catalog?tab=receipts" />, {
       route: "/catalog/receipts/r1",
@@ -458,11 +444,9 @@ describe("useSheetClose", () => {
       initialIndex: 1,
     });
 
-    // Force a history entry behind the sheet, then go forward again.
     window.history.pushState({ idx: 4 }, "");
     await user.click(screen.getByRole("button", { name: "Close" }));
 
-    // Exact match: it must not have taken the fallback path.
     expect(screen.getByTestId("where").textContent).toBe("/orders");
   });
 });

@@ -1,7 +1,6 @@
 import type { Recipe, RecipeUpdate } from '@/features/recipes/types';
 import type { DocumentData } from './types';
 
-/** Reflect parsed ingredient edits immediately; let the server recalculate prices. */
 export function optimisticRecipe(
   data: DocumentData,
   body: Record<string, unknown>,
