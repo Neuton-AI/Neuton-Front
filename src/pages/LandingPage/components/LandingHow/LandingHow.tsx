@@ -6,7 +6,7 @@ function buildSteps(inventoryEnabled: boolean): readonly [string, string, string
     ? "Unit costs, stock, order margins, and profit in one place."
     : "Unit costs, order margins, and profit in one place.";
   return [
-    ["1", "Upload", "A photo or PDF of a receipt, recipe, or order sheet."],
+    ["1", "Upload", "A photo or PDF of a receipt or recipe."],
     [
       "2",
       "Neuton reads it",

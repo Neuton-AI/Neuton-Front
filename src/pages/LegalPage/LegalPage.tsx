@@ -419,8 +419,8 @@ export const RefundsPage: React.FC = () => {
         <p>
           All paid {legalInfo.brandName} subscriptions are sold and billed by{" "}
           <strong>Paddle.com</strong> as Merchant of Record. Paddle handles
-          payment processing, tax collection, invoices, and refund execution,
-          subject to{" "}
+          payment processing, tax collection, invoices, and refund execution.
+          Refunds are processed in accordance with{" "}
           <a
             href={paddleRefundPolicyUrl}
             target="_blank"
@@ -428,8 +428,17 @@ export const RefundsPage: React.FC = () => {
             className="text-brand-primary-active underline"
           >
             Paddle&apos;s Refund Policy
-          </a>{" "}
-          and mandatory consumer protection laws in your jurisdiction.
+          </a>
+          ,{" "}
+          <a
+            href={legalInfo.paddleBuyerTermsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-brand-primary-active underline"
+          >
+            Paddle&apos;s Buyer Terms
+          </a>
+          , and mandatory consumer protection laws in your jurisdiction.
         </p>
       </Section>
 
@@ -437,31 +446,60 @@ export const RefundsPage: React.FC = () => {
         <p>
           You can cancel your subscription at any time from{" "}
           <strong>Settings → Plan &amp; billing</strong> using the billing
-          portal. Canceling stops future monthly renewals immediately, and your
-          shop retains paid plan access through the end of your current paid
-          billing period. Canceling a future renewal does not automatically
-          refund a payment already made for the current period.
+          portal. Canceling stops future renewals immediately, and your shop
+          retains paid plan access through the end of your current paid billing
+          period. Canceling a future renewal does not automatically refund a
+          payment already made for the current period.
+        </p>
+        <p>
+          Paid plans are currently billed monthly. If you upgrade from Solo to
+          Team, Paddle charges the prorated difference immediately. That upgrade
+          charge is a separate transaction and follows the same{" "}
+          {legalInfo.refundWindowDays}-day refund window from its transaction
+          date. Downgrades take effect at the next renewal. If annual billing is
+          offered later, each annual charge, including a renewal, will use the
+          same {legalInfo.refundWindowDays}-day window from that transaction
+          date, and any longer statutory rights will still apply.
         </p>
       </Section>
 
       <Section heading="3. Refund Eligibility">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Initial Paid Subscription ({legalInfo.refundWindowDays} Days):</strong>{" "}
-            If you are not satisfied with your first paid subscription purchase,
-            you may request a full refund within {legalInfo.refundWindowDays}{" "}
-            days of the initial charge.
+            <strong>{legalInfo.refundWindowDays}-Day Refund Window:</strong> All
+            paid subscriptions purchased through Paddle are eligible for a full
+            refund if requested within {legalInfo.refundWindowDays} days of the
+            transaction date, without usage restrictions, in accordance with{" "}
+            <a
+              href={paddleRefundPolicyUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-brand-primary-active underline"
+            >
+              Paddle&apos;s Refund Policy
+            </a>{" "}
+            and applicable statutory consumer rights, including EU, UK, and
+            Israeli consumer protection laws.
           </li>
           <li>
-            <strong>Duplicate Charges &amp; Billing Errors:</strong> Accidental
-            duplicate payments or verified billing errors are eligible for a
-            full refund when reported promptly.
+            <strong>Duplicate Charges, Billing Errors &amp; Defects:</strong>{" "}
+            Accidental duplicate charges, verified billing errors, or unresolved
+            material technical defects are eligible for a full refund when
+            reported promptly.
           </li>
           <li>
-            <strong>Renewals:</strong> Monthly renewals are generally
-            non-refundable once the new billing period has been used, except as
-            required by applicable consumer law or in cases of accidental
-            renewal reported promptly before material usage.
+            <strong>After {legalInfo.refundWindowDays} Days &amp; Abuse Prevention:</strong>{" "}
+            Requests submitted more than {legalInfo.refundWindowDays} days after
+            the transaction date are generally non-refundable, except where
+            required by applicable law. Consistent with Paddle&apos;s Refund
+            Policy, refunds may be refused where there is evidence of fraud,
+            refund abuse, or manipulative behavior.
+          </li>
+          <li>
+            <strong>Processing Time:</strong> Approved refunds are issued by
+            Paddle to the original payment method within{" "}
+            {legalInfo.refundWindowDays} days of approval, typically appearing
+            within 3–5 business days for cards and up to 48 hours for PayPal.
           </li>
         </ul>
       </Section>
@@ -471,6 +509,8 @@ export const RefundsPage: React.FC = () => {
           When a full refund or chargeback is approved for a billing period,
           paid plan access for that period is revoked and the shop reverts to the
           Free plan (or remains on an earlier unrefunded period if applicable).
+          Existing shop data, including recipes, receipts, and orders, is
+          preserved, subject to Free-plan limits.
         </p>
       </Section>
 

@@ -73,6 +73,10 @@ describe("LandingPage", () => {
       screen.getByRole("heading", { level: 3, name: "Upload" }),
     ).toBeInTheDocument();
     expect(
+      screen.getByText("A photo or PDF of a receipt or recipe."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/order sheet/i)).toBeNull();
+    expect(
       screen.getByRole("heading", { level: 3, name: "Neuton reads it" }),
     ).toBeInTheDocument();
     expect(
@@ -111,8 +115,15 @@ describe("LandingPage", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("$5.00 + 12 km × $1.50 = $23.00"),
+      screen.getByText(
+        "Set your shop's default delivery fee. Neuton adds it to each order, and you can change it per order.",
+      ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText("$0.00 shop default · editable per order"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/12 km/)).toBeNull();
+    expect(screen.queryByText(/\$1\.50/)).toBeNull();
   });
 
   it("renders the launch plans, localized tax, and Paddle refund policy", () => {
@@ -146,6 +157,8 @@ describe("LandingPage", () => {
       "href",
       "https://www.paddle.com/legal/refund-policy",
     );
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
+    expect(screen.queryByText("Business")).not.toBeInTheDocument();
   });
 
   it("toggles navigation menu when hamburger button is clicked", async () => {

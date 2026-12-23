@@ -16,9 +16,9 @@ const CARDS = [
   {
     eyebrow: "Orders",
     title: "Margin before you say yes",
-    body: "Add an address and Neuton adds the delivery fee, so you see your margin first.",
+    body: "Set your shop's default delivery fee. Neuton adds it to each order, and you can change it per order.",
     tone: "brand",
-    example: "$5.00 + 12 km × $1.50 = $23.00",
+    example: "$0.00 shop default · editable per order",
   },
   {
     eyebrow: "Dashboard",

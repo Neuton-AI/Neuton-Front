@@ -8,8 +8,7 @@ import { useRequireAuth, useRootRedirect } from "./AppGate.module";
 
 export const RootRedirect: React.FC = () => {
   const { session, loading } = useRootRedirect();
-  if (loading) return <FullPageLoader />;
-  if (session) return <Navigate to="/dashboard" replace />;
+  if (!loading && session) return <Navigate to="/dashboard" replace />;
   return <LandingPage />;
 };
 

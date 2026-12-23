@@ -18,6 +18,11 @@ describe("Legal pages", () => {
     expect(screen.getByText(/Paddle\.com/)).toBeInTheDocument();
     expect(screen.getByText(/\$26\.99 USD\/month/)).toBeInTheDocument();
     expect(screen.getByText(/7-day grace period/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Paddle's Buyer Terms" })[0]).toHaveAttribute(
+      "href",
+      "https://www.paddle.com/legal/buyer-terms",
+    );
+    expect(screen.getAllByRole("link", { name: "support@neuton.food" }).length).toBeGreaterThan(0);
   });
 
   it("renders Privacy Policy with actual subprocessors and deletion policy", () => {
@@ -40,10 +45,20 @@ describe("Legal pages", () => {
         name: "Refund & Cancellation Policy",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/within 14 days/)).toBeInTheDocument();
+    expect(screen.getByText(/without usage restrictions/i)).toBeInTheDocument();
+    expect(screen.queryByText(/material usage/i)).toBeNull();
+    expect(screen.queryByText(/billing period has been used/i)).toBeNull();
     expect(
-      screen.getByRole("link", { name: "Paddle's Refund Policy" }),
+      screen.getAllByRole("link", { name: "Paddle's Refund Policy" })[0],
     ).toHaveAttribute("href", "https://www.paddle.com/legal/refund-policy");
+    expect(
+      screen.getByRole("link", { name: "Paddle's Buyer Terms" }),
+    ).toHaveAttribute("href", "https://www.paddle.com/legal/buyer-terms");
+    expect(screen.getByText(/original payment method/i)).toBeInTheDocument();
+    expect(screen.getByText(/fraud, refund abuse, or manipulative behavior/i)).toBeInTheDocument();
+    expect(screen.getByText(/recipes, receipts, and orders/i)).toBeInTheDocument();
+    expect(screen.getByText(/Solo to Team/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "support@neuton.food" }).length).toBeGreaterThan(0);
   });
 
   it("links footer Privacy, Terms, and Refunds to public routes", () => {
@@ -60,6 +75,10 @@ describe("Legal pages", () => {
     expect(screen.getByRole("link", { name: "Refunds" })).toHaveAttribute(
       "href",
       "/refunds",
+    );
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute(
+      "href",
+      "mailto:support@neuton.food",
     );
   });
 

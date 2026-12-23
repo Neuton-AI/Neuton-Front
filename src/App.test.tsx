@@ -276,6 +276,36 @@ describe("routing", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders the public landing page on / while the session is still loading", () => {
+    authState.loading = true;
+    authState.session = null;
+
+    renderApp("/");
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/");
+    expect(
+      screen.getByRole("heading", {
+        name: "Just upload. Neuton takes care of the numbers.",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Loading")).toBeNull();
+  });
+
+  it("renders pricing on /#pricing while the session is still loading", () => {
+    authState.loading = true;
+    authState.session = null;
+
+    renderApp("/#pricing");
+
+    expect(screen.getByTestId("where")).toHaveTextContent("/#pricing");
+    expect(
+      screen.getByRole("heading", {
+        name: "Start free. Upgrade when you need more.",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Loading")).toBeNull();
+  });
+
   it("renders the landing page on /landing", async () => {
     renderApp("/landing");
 
