@@ -5,6 +5,8 @@ import { server } from "@/test/mocks/server";
 import { createTestQueryClient, renderWithRouter } from "@/test/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { recipesKeys } from "@/features/recipes/keys";
+import type { RecipeUpdate } from "@/features/recipes/types";
+import { RecipeDetailPage } from "@/pages/RecipeDetailPage/RecipeDetailPage";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router-dom";
@@ -182,6 +184,62 @@ function renderEditor(allergens: string[] | null = null) {
   );
   return { ...view, queryClient, recipe };
 }
+
+it("corrects an original OCR amount in the editor before verifying the recipe", async () => {
+  authState.permissions.push("recipes.verify");
+  const user = userEvent.setup();
+  const recipe = buildRecipe();
+  const ingredient = recipe.costing.ingredients[0]!;
+  ingredient.ocrQuantityText = "1,234";
+  ingredient.quantity = 1;
+  let savedBody: RecipeUpdate | undefined;
+  let verifyCalls = 0;
+  server.use(
+    http.get(apiPath("/recipes/rp-1"), () => HttpResponse.json({ recipe })),
+    http.patch(apiPath("/recipes/rp-1"), async ({ request }) => {
+      savedBody = await request.json() as RecipeUpdate;
+      ingredient.quantity = savedBody.ingredients[0]!.quantity;
+      delete ingredient.ocrQuantityText;
+      return HttpResponse.json({ recipe });
+    }),
+    http.post(apiPath("/recipes/rp-1/verify"), () => {
+      verifyCalls += 1;
+      recipe.status = "verified";
+      return HttpResponse.json({ recipe });
+    }),
+  );
+  renderWithRouter(
+    <Routes>
+      <Route path="/catalog/recipes/:id" element={<RecipeDetailPage />} />
+      <Route path="/catalog/recipes/:id/edit" element={<RecipeEditPage />} />
+    </Routes>,
+    { route: "/catalog/recipes/rp-1" },
+  );
+
+  expect(await screen.findByText("1,234 kg")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Verify Recipe" }));
+  expect(await screen.findByText(/Correct the extracted ingredient amounts/)).toBeInTheDocument();
+  expect(verifyCalls).toBe(0);
+  await user.click(screen.getByRole("button", { name: "Edit Recipe" }));
+
+  const amount = await screen.findByLabelText("Ingredient 1 amount");
+  expect(amount).toHaveValue("1,234");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByText("Enter a valid amount for Tomato.")).toBeInTheDocument();
+  expect(savedBody).toBeUndefined();
+
+  await user.clear(amount);
+  await user.type(amount, "1.234");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => {
+    expect(savedBody?.ingredients[0]?.quantity).toBe(1.234);
+    expect(savedBody?.ingredients[0]).not.toHaveProperty("ocrQuantityText");
+  });
+  await waitFor(() => expect(screen.queryByText("1,234 kg")).not.toBeInTheDocument());
+  await user.click(await screen.findByRole("button", { name: "Verify Recipe" }));
+  await waitFor(() => expect(verifyCalls).toBe(1));
+  expect(await screen.findByText("Verified")).toBeInTheDocument();
+});
 
 it("keeps an unsaved name, adopts untouched fields and requires explicit conflict resolution", async () => {
   const user = userEvent.setup();

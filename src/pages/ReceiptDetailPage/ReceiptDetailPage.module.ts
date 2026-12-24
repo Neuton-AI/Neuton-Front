@@ -6,6 +6,7 @@ import {
 } from "@/features/auth/auth";
 import { useReceipt, useVerifyReceipt } from "@/features/receipts/receiptsApi";
 import type { VerifyReceiptBody } from "@/features/receipts/types";
+import { parseQuantityCorrection } from "@/lib/quantityCorrection";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -65,8 +66,8 @@ export function useReceiptDetailPage() {
         continue;
       }
       const correction = correctedQuantities[item.id] ?? item.ocrQuantityText;
-      const quantity = Number(correction);
-      if (!/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(correction.trim()) || quantity <= 0 || quantity > 999999999.999) {
+      const quantity = parseQuantityCorrection(correction);
+      if (quantity === null) {
         setVerifyError(`Enter a valid quantity for ${item.rawName}.`);
         return;
       }

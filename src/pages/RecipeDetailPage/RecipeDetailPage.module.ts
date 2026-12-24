@@ -66,6 +66,10 @@ export function useRecipeDetailPage() {
     }
 
     setVerifyError(null);
+    if (recipe?.costing.ingredients.some((ingredient) => ingredient.ocrQuantityText)) {
+      setVerifyError("Correct the extracted ingredient amounts in Edit recipe before verifying.");
+      return;
+    }
     try {
       await verifyMutation.mutateAsync({ id });
     } catch (cause) {
@@ -150,6 +154,10 @@ export function useRecipeDetailPage() {
   const linkIngredient = (index: number) => {
     const ingredient = recipe?.costing.ingredients[index];
     if (!canEdit || !id || !ingredient || ingredient.linked) return;
+    if (recipe?.costing.ingredients.some((item) => item.ocrQuantityText)) {
+      openEditor(index);
+      return;
+    }
     openIngredientLink(ingredient.id ?? `original-${index}`);
   };
   return {
