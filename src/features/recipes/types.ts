@@ -22,7 +22,6 @@ export type RecipeIngredient = {
   id?: string;
   retrievedName: string;
   quantity: number;
-  ocrQuantityText?: string;
   rawSrcUnit: string;
   rawMaterialName: string;
   baseUnit?: string | null;

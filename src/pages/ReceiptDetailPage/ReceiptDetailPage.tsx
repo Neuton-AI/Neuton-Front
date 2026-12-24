@@ -46,7 +46,6 @@ export const ReceiptDetailPage: React.FC = () => {
             <ReceiptLines
               receipt={receipt}
               currency={model.receiptCurrency}
-              correction={model.canVerify ? model : undefined}
             />
             <ReceiptScan
               receipt={receipt}

@@ -6,7 +6,6 @@ import {
 } from "@/features/auth/auth";
 import { useReceipt, useVerifyReceipt } from "@/features/receipts/receiptsApi";
 import type { VerifyReceiptBody } from "@/features/receipts/types";
-import { parseQuantityCorrection } from "@/lib/quantityCorrection";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -26,7 +25,6 @@ export function useReceiptDetailPage() {
   const verifyMutation = useVerifyReceipt(userId, activeShopId);
 
   const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [correctedQuantities, setCorrectedQuantities] = useState<Record<string, string>>({});
 
   const loading = receiptQuery.isLoading && !receipt;
 
@@ -59,22 +57,11 @@ export function useReceiptDetailPage() {
     }
 
     setVerifyError(null);
-    const items: VerifyReceiptBody["items"] = [];
-    for (const item of receipt.items) {
-      if (!item.ocrQuantityText) {
-        items.push({ id: item.id, accepted: true });
-        continue;
-      }
-      const correction = correctedQuantities[item.id] ?? item.ocrQuantityText;
-      const quantity = parseQuantityCorrection(correction);
-      if (quantity === null) {
-        setVerifyError(`Enter a valid quantity for ${item.rawName}.`);
-        return;
-      }
-      items.push({ id: item.id, accepted: true, quantity });
-    }
+    const body: VerifyReceiptBody = {
+      items: receipt.items.map((item) => ({ id: item.id, accepted: true })),
+    };
     try {
-      await verifyMutation.mutateAsync({ id, body: { items } });
+      await verifyMutation.mutateAsync({ id, body });
     } catch (cause) {
       setVerifyError(
         cause instanceof Error
@@ -103,11 +90,6 @@ export function useReceiptDetailPage() {
     close,
     canEditDraft,
     canVerify,
-    correctedQuantities,
-    correctQuantity: (itemId: string, value: string) => {
-      setCorrectedQuantities((previous) => ({ ...previous, [itemId]: value }));
-      setVerifyError(null);
-    },
     verify,
     failureMessage,
     receiptCurrency,

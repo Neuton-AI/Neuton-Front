@@ -52,9 +52,7 @@ export const RecipeIngredients: React.FC<IRecipeIngredients> = ({
               {ingredient.rawMaterialName}
             </span>
             <span className="shrink-0 text-ink-muted">
-              {ingredient.ocrQuantityText
-                ? `${ingredient.ocrQuantityText} ${ingredient.rawSrcUnit}`
-                : formatQuantity(ingredient.quantity, ingredient.rawSrcUnit)}
+              {formatQuantity(ingredient.quantity, ingredient.rawSrcUnit)}
             </span>
           </div>
           {!ingredient.linked ? (

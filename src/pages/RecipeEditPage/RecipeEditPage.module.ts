@@ -42,14 +42,12 @@ import {
 } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { mergeDraft } from "@/features/sync/merge";
-import { parseQuantityCorrection } from "@/lib/quantityCorrection";
 
 type IngredientDraft = {
   key: string;
   extractedName: string;
   rawMaterialName: string;
   quantity: string;
-  ocrQuantityText?: string;
   rawSrcUnit: string;
   inventoryItemId: string | null;
   generalPriceId: string | null;
@@ -67,15 +65,9 @@ type Draft = {
 };
 
 function ingredientUpdate(
-  { key: _key, linked: _linked, quantity, ocrQuantityText: _ocrQuantityText, ...ingredient }: IngredientDraft,
+  { key: _key, linked: _linked, quantity, ...ingredient }: IngredientDraft,
 ): RecipeUpdate["ingredients"][number] {
   return { ...ingredient, quantity: Number(quantity) };
-}
-
-function unresolvedQuantity(ingredients: IngredientDraft[]) {
-  return ingredients.find((ingredient) =>
-    ingredient.ocrQuantityText && parseQuantityCorrection(ingredient.quantity) === null,
-  );
 }
 
 type PhotoDraft = {
@@ -119,8 +111,7 @@ function recipeDraft(recipe: Recipe): Draft {
       key: ingredient.id ?? `original-${index}`,
       extractedName: ingredient.extractedName,
       rawMaterialName: ingredient.rawMaterialName,
-      quantity: ingredient.ocrQuantityText ?? String(ingredient.quantity),
-      ocrQuantityText: ingredient.ocrQuantityText,
+      quantity: String(ingredient.quantity),
       rawSrcUnit: ingredient.rawSrcUnit,
       inventoryItemId: ingredient.inventoryItemId ?? null,
       generalPriceId: ingredient.generalPriceId ?? null,
@@ -401,10 +392,6 @@ export function useRecipeEditPage() {
       setError("Enter the ingredient name before linking a product.");
       return;
     }
-    if (unresolvedQuantity([row])) {
-      setError(`Enter a valid amount for ${row.rawMaterialName} before linking a product.`);
-      return;
-    }
     scanRequest.current += 1;
     setScanError(null);
     setEditorScanKey(key);
@@ -416,10 +403,6 @@ export function useRecipeEditPage() {
       const target = ingredients?.find((ingredient) => ingredient.key === linkedIngredient.key);
       if (!ingredients || !target || target.linked) {
         throw new Error("This ingredient changed. Reopen it from the recipe to link a product.");
-      }
-      const unresolved = unresolvedQuantity(ingredients);
-      if (unresolved) {
-        throw new Error(`Correct the amount for ${unresolved.rawMaterialName} in the recipe editor first.`);
       }
       await update.mutateAsync({
         id,
@@ -705,12 +688,6 @@ export function useRecipeEditPage() {
       return;
     }
     setError(null);
-    const unresolved = unresolvedQuantity(draft.ingredients);
-    if (unresolved) {
-      setError(`Enter a valid amount for ${unresolved.rawMaterialName}.`);
-      selectPage(0);
-      return;
-    }
     if (
       !draft.name.trim() ||
       draft.ingredients.length === 0 ||

@@ -46,8 +46,7 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
       <div className="w-15 shrink-0">
         <Input
           aria-label={`Ingredient ${index + 1} amount`}
-          type={ingredient.ocrQuantityText ? "text" : "number"}
-          inputMode={ingredient.ocrQuantityText ? "decimal" : undefined}
+          type="number"
           min={0}
           step="any"
           value={ingredient.quantity}
