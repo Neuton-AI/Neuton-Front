@@ -25,6 +25,7 @@ export function useReceiptDetailPage() {
   const verifyMutation = useVerifyReceipt(userId, activeShopId);
 
   const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [correctedQuantities, setCorrectedQuantities] = useState<Record<string, string>>({});
 
   const loading = receiptQuery.isLoading && !receipt;
 
@@ -57,11 +58,22 @@ export function useReceiptDetailPage() {
     }
 
     setVerifyError(null);
-    const body: VerifyReceiptBody = {
-      items: receipt.items.map((item) => ({ id: item.id, accepted: true })),
-    };
+    const items: VerifyReceiptBody["items"] = [];
+    for (const item of receipt.items) {
+      if (!item.ocrQuantityText) {
+        items.push({ id: item.id, accepted: true });
+        continue;
+      }
+      const correction = correctedQuantities[item.id] ?? item.ocrQuantityText;
+      const quantity = Number(correction);
+      if (!/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(correction.trim()) || quantity <= 0 || quantity > 999999999.999) {
+        setVerifyError(`Enter a valid quantity for ${item.rawName}.`);
+        return;
+      }
+      items.push({ id: item.id, accepted: true, quantity });
+    }
     try {
-      await verifyMutation.mutateAsync({ id, body });
+      await verifyMutation.mutateAsync({ id, body: { items } });
     } catch (cause) {
       setVerifyError(
         cause instanceof Error
@@ -90,6 +102,11 @@ export function useReceiptDetailPage() {
     close,
     canEditDraft,
     canVerify,
+    correctedQuantities,
+    correctQuantity: (itemId: string, value: string) => {
+      setCorrectedQuantities((previous) => ({ ...previous, [itemId]: value }));
+      setVerifyError(null);
+    },
     verify,
     failureMessage,
     receiptCurrency,

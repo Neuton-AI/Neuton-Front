@@ -31,6 +31,7 @@ export type ReceiptItem = {
   rawMaterialName: string;
   rawSku: string | null;
   quantity: string | null;
+  ocrQuantityText?: string | null;
   unitPrice: string | null;
   totalPrice: string | null;
   srcUnit: string | null;
@@ -48,7 +49,7 @@ export type ReceiptDetail = Receipt & {
 };
 
 export type VerifyReceiptBody = {
-  items: { id: string; accepted: boolean }[];
+  items: { id: string; accepted: boolean; quantity?: number }[];
 };
 
 export type VerifyReceiptOutcome = {

@@ -130,6 +130,30 @@ function renderDetail() {
 }
 
 describe("ReceiptDetailPage verification", () => {
+  it("shows the original ambiguous quantity and submits the corrected number", async () => {
+    const user = userEvent.setup();
+    const draft = makeReceiptDetail("unverified");
+    draft.items[0] = { ...draft.items[0]!, quantity: null, ocrQuantityText: "1,234" };
+    api.apiFetch.mockImplementation(async (path: string) => {
+      if (path.endsWith("/verify")) return { receiptId: draft.id, status: "verified", accepted: 1, rejected: 0 };
+      if (path.startsWith("/uploads/")) return { url: "https://cdn.test/rc-1.png", expiresIn: 60 };
+      return { receipt: draft };
+    });
+    renderDetail();
+    const item = draft.items[0]!;
+    const quantity = await screen.findByRole("textbox", { name: `Quantity for ${item.rawName}` });
+    expect(quantity).toHaveValue("1,234");
+    const verify = screen.getByRole("button", { name: "Verify Receipt" });
+    await user.click(verify);
+    expect(screen.getByText(`Enter a valid quantity for ${item.rawName}.`)).toBeVisible();
+    await user.clear(quantity);
+    await user.type(quantity, "1.234");
+    await user.click(verify);
+    await waitFor(() => expect(api.apiFetch).toHaveBeenCalledWith("/receipts/rc-1/verify", expect.objectContaining({
+      body: { items: [{ id: item.id, accepted: true, quantity: 1.234 }] },
+    })));
+  });
+
   it("offers the verify action on an unverified receipt", async () => {
     mockApi();
     renderDetail();
