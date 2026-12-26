@@ -11,6 +11,7 @@
     "compiler:version": "node ./node_modules/typescript-7/bin/tsc --version",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "lint:biome": "biome check .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -31,6 +32,7 @@
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@eslint/js": "^9.39.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
