@@ -320,7 +320,7 @@ export async function saveRecipeWithPhotos(
   } catch (error) {
     signal?.throwIfAborted();
     await recordError(error, identity);
-    throw new Error(localPhotoSaveFailure(error));
+    throw new Error(localPhotoSaveFailure(error), { cause: error });
   }
 
   await supersedeLocalErrors({ ...identity, revision: Date.now() });

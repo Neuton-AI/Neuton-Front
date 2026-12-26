@@ -206,6 +206,7 @@ async function mutate<T>(
     await recordError(error, identity);
     throw new Error(
       error instanceof ApiError ? error.message : localSaveFailure(error),
+      { cause: error },
     );
   }
   await supersedeLocalErrors({ ...identity, revision: Date.now() });
@@ -312,7 +313,7 @@ export async function saveScan(
       operationId: `local-scan:${kind}`,
       revision: 0,
     });
-    throw new Error(localSaveFailure(error));
+    throw new Error(localSaveFailure(error), { cause: error });
   }
   await supersedeLocalErrors({
     scope,
