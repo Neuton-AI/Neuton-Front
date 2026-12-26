@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "src/features/recipes/heicPreview.worker.ts",
+    "functions/api/\\[\\[path\\]\\].ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "functions/**/*.ts",
+    "scripts/**/*.mjs",
+    "*.{ts,js,mjs}"
+  ]
+}
