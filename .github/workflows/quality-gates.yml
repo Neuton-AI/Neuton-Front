@@ -89,7 +89,7 @@ jobs:
           "${RUNNER_TEMP}/opengrep" scan \
             --config .opengrep/rules.yml \
             --enable-interfile \
-            --interfile-depth=8 \
+            --interfile-depth=16 \
             --dataflow-traces \
             --strict \
             --error \
