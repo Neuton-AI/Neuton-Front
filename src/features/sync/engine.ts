@@ -35,6 +35,7 @@ import {
 } from './errors';
 import {
   documentKey,
+  type DocumentData,
   type LocalDocument,
   type PendingPull,
   type PendingScan,
@@ -511,7 +512,7 @@ async function transfer(
 async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
   const key = documentKey(scope, meta.kind, meta.id);
   const before = await store.get<LocalDocument>('documents', key);
-  let data = before?.data ?? { id: meta.id };
+  let data: DocumentData = before?.data ?? { id: meta.id };
   let deleted = Boolean(meta.deleted);
   if (!deleted) {
     try {
