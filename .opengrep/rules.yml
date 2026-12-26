@@ -1,0 +1,71 @@
+rules:
+  - id: neuton-front-tainted-outbound-http
+    mode: taint
+    severity: ERROR
+    languages:
+      - typescript
+      - javascript
+    options:
+      taint_interfile: true
+    message: >-
+      Untrusted request or location input flows into an outbound fetch URL.
+      Bind the destination to a validated fixed origin and verify the resolved origin before fetching.
+    metadata:
+      category: security
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+    pattern-sources:
+      - pattern: context.request.url
+      - pattern: context.request.headers.get(...)
+      - pattern: request.url
+      - pattern: request.headers.get(...)
+      - pattern: req.url
+      - pattern: req.headers
+      - pattern: window.location.search
+      - pattern: window.location.hash
+    pattern-sanitizers:
+      - pattern: encodeURIComponent(...)
+      - pattern: new URLSearchParams(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($URL, ...)
+              - pattern: globalThis.fetch($URL, ...)
+              - pattern: fetchImpl($URL, ...)
+          - focus-metavariable: $URL
+
+  - id: neuton-front-tainted-shell-exec
+    mode: taint
+    severity: ERROR
+    languages:
+      - typescript
+      - javascript
+    options:
+      taint_interfile: true
+    message: >-
+      Untrusted request input flows into a child_process execution sink.
+      Avoid passing request data to shell commands or use a fixed allowlisted command without a shell.
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+    pattern-sources:
+      - pattern: context.request.url
+      - pattern: context.request.headers.get(...)
+      - pattern: request.url
+      - pattern: request.headers.get(...)
+      - pattern: req.url
+      - pattern: req.headers
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: exec($CMD, ...)
+              - pattern: execSync($CMD, ...)
+              - pattern: spawn($CMD, ...)
+              - pattern: spawnSync($CMD, ...)
+              - pattern: execFile($CMD, ...)
+              - pattern: execFileSync($CMD, ...)
+          - focus-metavariable: $CMD
+      - patterns:
+          - pattern-either:
+              - pattern: "spawn($BIN, $ARGS, { ..., shell: true, ... })"
+              - pattern: "spawnSync($BIN, $ARGS, { ..., shell: true, ... })"
+          - focus-metavariable: $ARGS
