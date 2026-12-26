@@ -39,9 +39,6 @@ jobs:
       - name: Typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run typecheck
-      - name: Design tokens
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm run check:tokens
       - name: Knip
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run deadcode
@@ -117,10 +114,14 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: package-lock.json
-      - name: Install locked npm dependencies
+      - id: install
+        name: Install locked npm dependencies
         run: npm ci
       - name: Run test suite
         run: npm test
+      - name: Check design tokens
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check:tokens
 
   quality-build:
     name: quality-build
