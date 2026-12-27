@@ -1,28 +1,28 @@
-import { IconChevronRight } from "@/components/icons";
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { IconChevronRight } from '@/components/icons'
 
 interface SettingsRowBaseProps {
-  icon: ReactNode;
-  title: string;
-  summary?: string;
-  highlightSummary?: boolean;
-  showDot?: boolean;
-  disabled?: boolean;
+  icon: ReactNode
+  title: string
+  summary?: string
+  highlightSummary?: boolean
+  showDot?: boolean
+  disabled?: boolean
 }
 
 export type SettingsRowProps =
   | (SettingsRowBaseProps & {
-      to: string;
-      onClick?: never;
+      to: string
+      onClick?: never
     })
   | (SettingsRowBaseProps & {
-      to?: never;
-      onClick: () => void;
-    });
+      to?: never
+      onClick: () => void
+    })
 
 const rowClassName =
-  "pressable flex min-h-14 items-center gap-3 px-3.5 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active";
+  'pressable flex min-h-14 items-center gap-3 px-3.5 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active'
 
 export function SettingsRow({
   icon,
@@ -35,8 +35,8 @@ export function SettingsRow({
   onClick,
 }: SettingsRowProps) {
   const summaryColor = highlightSummary
-    ? "font-medium text-brand-primary-active"
-    : "text-ink-muted";
+    ? 'font-medium text-brand-primary-active'
+    : 'text-ink-muted'
 
   const content = (
     <>
@@ -62,14 +62,14 @@ export function SettingsRow({
       ) : null}
       <IconChevronRight className="size-4 shrink-0 text-ink-muted-soft" />
     </>
-  );
+  )
 
   if (to !== undefined) {
     return (
       <Link to={to} className={rowClassName}>
         {content}
       </Link>
-    );
+    )
   }
 
   return (
@@ -81,5 +81,5 @@ export function SettingsRow({
     >
       {content}
     </button>
-  );
+  )
 }

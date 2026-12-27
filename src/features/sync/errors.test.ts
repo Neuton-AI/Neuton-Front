@@ -1,20 +1,21 @@
-import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { ApiError } from '@/lib/api';
+import { requireTestValue } from '../../test/requireTestValue'
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { ApiError } from '@/lib/api'
 import {
+  type ErrorContext,
   errorsFor,
   normalizeError,
   recordError,
   resolveErrors,
-  type ErrorContext,
-} from './errors';
-import * as store from './store';
+} from './errors'
+import * as store from './store'
 
 const scope = {
   userId: 'error-user',
   shopId: 'error-shop',
   key: 'error-user:error-shop',
-};
+}
 const context: ErrorContext = {
   scope,
   entity: 'recipe',
@@ -23,12 +24,12 @@ const context: ErrorContext = {
   phase: 'push',
   operationId: 'mutation-one',
   revision: 10,
-};
+}
 beforeEach(async () => {
   await store.transaction(['syncErrors'], (tx) => {
-    tx.objectStore('syncErrors').clear();
-  });
-});
+    tx.objectStore('syncErrors').clear()
+  })
+})
 
 describe('safe sync error policy', () => {
   it.each([
@@ -102,7 +103,7 @@ describe('safe sync error policy', () => {
   ])(
     'classifies %s as %s with approved concise copy',
     (error, category, retryable, message) => {
-      const record = normalizeError(error, context)!;
+      const record = requireTestValue(normalizeError(error, context))
       expect(record).toMatchObject({
         entity: 'recipe',
         operation: 'edit',
@@ -110,42 +111,49 @@ describe('safe sync error policy', () => {
         category,
         retryable,
         message,
-      });
-      expect(record.message.split(/\s+/)).toHaveLength(2);
-      expect(record.message).not.toContain('secret');
-      expect(record.technical.message).toBe(error.message);
+      })
+      expect(record.message.split(/\s+/)).toHaveLength(2)
+      expect(record.message).not.toContain('secret')
+      expect(record.technical.message).toBe(error.message)
     },
-  );
+  )
 
   it('ignores cancellation and honors Retry-After above exponential backoff', () => {
     expect(
       normalizeError(new DOMException('cancel', 'AbortError'), context),
-    ).toBeNull();
-    const record = normalizeError(
-      new ApiError('delayed', 429, undefined, 90_000),
-      context,
-    )!;
-    expect(record.nextRetryAt! - record.lastOccurrence).toBe(90_000);
-  });
+    ).toBeNull()
+    const record = requireTestValue(
+      normalizeError(new ApiError('delayed', 429, undefined, 90_000), context),
+    )
+    expect(requireTestValue(record.nextRetryAt) - record.lastOccurrence).toBe(
+      90_000,
+    )
+  })
 
   it('treats a denied storage URL as retryable without changing shop authorization', () => {
-    expect(normalizeError(new ApiError('Storage upload failed', 403), {
-      ...context, operation: 'upload', phase: 'storage-put',
-    })).toMatchObject({ category: 'server', retryable: true, recovery: 'retry' });
-  });
+    expect(
+      normalizeError(new ApiError('Storage upload failed', 403), {
+        ...context,
+        operation: 'upload',
+        phase: 'storage-put',
+      }),
+    ).toMatchObject({ category: 'server', retryable: true, recovery: 'retry' })
+  })
 
   it('redacts credentials, signed URLs, document bodies and email addresses from scalar diagnostics', () => {
-    const record = normalizeError(
-      new ApiError(
-        'Bearer very-secret https://storage.test/file?signature=secret email@example.com {"document":"private body"} token=secret',
-        500,
-        'SERVER',
-        undefined,
-        'trace-123',
+    const record = requireTestValue(
+      normalizeError(
+        new ApiError(
+          'Bearer very-secret https://storage.test/file?signature=secret email@example.com {"document":"private body"} token=secret',
+          500,
+          'SERVER',
+          undefined,
+          'trace-123',
+        ),
+        context,
       ),
-      context,
-    )!;
-    const persisted = JSON.stringify(record);
+    )
+    const persisted = JSON.stringify(record)
     for (const secret of [
       'very-secret',
       'signature=secret',
@@ -153,56 +161,58 @@ describe('safe sync error policy', () => {
       'private body',
       'token=secret',
     ])
-      expect(persisted).not.toContain(secret);
-    expect(record.technical.traceId).toBe('trace-123');
-    expect(record.technical.status).toBe(500);
-  });
+      expect(persisted).not.toContain(secret)
+    expect(record.technical.traceId).toBe('trace-123')
+    expect(record.technical.status).toBe(500)
+  })
 
   it('persists deduplicated attempts, isolates scopes and resolves only matching revisions', async () => {
-    await recordError(new ApiError('denied', 403), context);
-    await recordError(new ApiError('denied', 403), context);
-    await recordError(new ApiError('newer', 500), { ...context, revision: 11 });
+    await recordError(new ApiError('denied', 403), context)
+    await recordError(new ApiError('denied', 403), context)
+    await recordError(new ApiError('newer', 500), { ...context, revision: 11 })
     await recordError(new ApiError('other', 500), {
       ...context,
       entity: 'receipt',
       operation: 'verify',
       operationId: 'receipt-mutation',
-    });
-    expect(await errorsFor(scope.key)).toHaveLength(3);
+    })
+    expect(await errorsFor(scope.key)).toHaveLength(3)
     expect(
       (await errorsFor(scope.key)).find(
         (row) => row.revision === 10 && row.entity === 'recipe',
       )?.attempts,
-    ).toBe(2);
-    expect(await errorsFor('another-user:error-shop')).toEqual([]);
-    const database = await store.database();
+    ).toBe(2)
+    expect(await errorsFor('another-user:error-shop')).toEqual([])
+    const database = await store.database()
     expect(
       await store.result(
         database.transaction('syncErrors').objectStore('syncErrors').getAll(),
       ),
-    ).toHaveLength(3);
-    await resolveErrors(context);
+    ).toHaveLength(3)
+    await resolveErrors(context)
     const unresolved = (await errorsFor(scope.key)).filter(
       (row) => row.state === 'unresolved',
-    );
-    expect(unresolved).toHaveLength(2);
-    expect(unresolved.some((row) => row.revision === 11)).toBe(true);
+    )
+    expect(unresolved).toHaveLength(2)
+    expect(unresolved.some((row) => row.revision === 11)).toBe(true)
     expect(
       unresolved.some(
         (row) => row.entity === 'receipt' && row.operation === 'verify',
       ),
-    ).toBe(true);
-  });
+    ).toBe(true)
+  })
 
   it('does not persist an arbitrary object thrown by an API or storage library', () => {
-    const record = normalizeError(
-      { token: 'secret', document: { name: 'private' } },
-      context,
-    )!;
+    const record = requireTestValue(
+      normalizeError(
+        { token: 'secret', document: { name: 'private' } },
+        context,
+      ),
+    )
     expect(record.technical).toMatchObject({
       name: 'UnknownError',
       message: 'Unknown failure',
-    });
-    expect(JSON.stringify(record)).not.toContain('private');
-  });
-});
+    })
+    expect(JSON.stringify(record)).not.toContain('private')
+  })
+})

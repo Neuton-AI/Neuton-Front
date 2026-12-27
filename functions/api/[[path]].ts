@@ -1,5 +1,5 @@
-import { proxyApiRequest, type ProxyContext } from '../api-proxy';
+import { type ProxyContext, proxyApiRequest } from '../api-proxy'
 
 export function onRequest(context: ProxyContext) {
-  return proxyApiRequest(context);
+  return proxyApiRequest(context)
 }

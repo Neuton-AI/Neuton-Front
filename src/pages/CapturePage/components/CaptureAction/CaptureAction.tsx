@@ -1,16 +1,16 @@
-import type React from "react";
-import type { ReactNode } from "react";
+import type React from 'react'
+import type { ReactNode } from 'react'
 
 const PATHS = {
-  plus: "M12 5v14M5 12h14",
-  send: "M5 12.5l4.5 4.5L19 7",
-  delete: "M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5",
+  plus: 'M12 5v14M5 12h14',
+  send: 'M5 12.5l4.5 4.5L19 7',
+  delete: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5',
   replace:
-    "M4 10a8 8 0 0 1 14-5l2 2M20 3v4h-4M20 14a8 8 0 0 1-14 5l-2-2M4 21v-4h4",
-};
+    'M4 10a8 8 0 0 1 14-5l2 2M20 3v4h-4M20 14a8 8 0 0 1-14 5l-2-2M4 21v-4h4',
+}
 
 interface ICaptureIcon {
-  kind: keyof typeof PATHS;
+  kind: keyof typeof PATHS
 }
 
 export const CaptureIcon: React.FC<ICaptureIcon> = ({ kind }) => {
@@ -30,20 +30,20 @@ export const CaptureIcon: React.FC<ICaptureIcon> = ({ kind }) => {
         strokeLinejoin="round"
       />
     </svg>
-  );
-};
+  )
+}
 
 interface ICaptureAction {
-  label: string;
-  variant?: string;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
+  label: string
+  variant?: string
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
 }
 
 export const CaptureAction: React.FC<ICaptureAction> = ({
   label,
-  variant = "",
+  variant = '',
   disabled,
   onClick,
   children,
@@ -59,5 +59,5 @@ export const CaptureAction: React.FC<ICaptureAction> = ({
       <span className="capture-action-circle">{children}</span>
       <span>{label}</span>
     </button>
-  );
-};
+  )
+}

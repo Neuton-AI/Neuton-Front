@@ -1,12 +1,12 @@
-import type React from "react";
-import { formatDate, formatMoney } from "@/lib/format";
-import type { ReceiptDetailPageModel } from "../../ReceiptDetailPage.module";
+import type React from 'react'
+import { formatDate, formatMoney } from '@/lib/format'
+import type { ReceiptDetailPageModel } from '../../ReceiptDetailPage.module'
 
-type Receipt = NonNullable<ReceiptDetailPageModel["receipt"]>;
+type Receipt = NonNullable<ReceiptDetailPageModel['receipt']>
 
 interface IReceiptSummary {
-  receipt: Receipt;
-  currency: string;
+  receipt: Receipt
+  currency: string
 }
 
 export const ReceiptSummary: React.FC<IReceiptSummary> = ({
@@ -20,14 +20,14 @@ export const ReceiptSummary: React.FC<IReceiptSummary> = ({
           Receipt
         </p>
         <h1 className="break-words font-display text-card-value text-ink">
-          {receipt.merchantName?.trim() || "Unknown merchant"}
+          {receipt.merchantName?.trim() || 'Unknown merchant'}
         </h1>
         <p className="text-label font-medium text-ink-muted">
           {receipt.receiptDate
             ? formatDate(receipt.receiptDate)
-            : "Date unavailable"}{" "}
-          · {receipt.items.length}{" "}
-          {receipt.items.length === 1 ? "item" : "items"}
+            : 'Date unavailable'}{' '}
+          · {receipt.items.length}{' '}
+          {receipt.items.length === 1 ? 'item' : 'items'}
         </p>
       </div>
       <div className="flex max-w-[45%] shrink-0 flex-col items-end gap-0.5">
@@ -35,11 +35,11 @@ export const ReceiptSummary: React.FC<IReceiptSummary> = ({
           Total
         </p>
         <p className="break-all text-right font-display text-card-value text-brand-primary">
-          {receipt.totalAmount != null && receipt.totalAmount !== ""
+          {receipt.totalAmount != null && receipt.totalAmount !== ''
             ? formatMoney(receipt.totalAmount, currency)
-            : "—"}
+            : '—'}
         </p>
       </div>
     </div>
-  );
-};
+  )
+}

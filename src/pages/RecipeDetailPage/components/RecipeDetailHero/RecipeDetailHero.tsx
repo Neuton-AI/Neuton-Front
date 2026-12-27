@@ -1,19 +1,19 @@
-import type React from "react";
-import { InlineNotice } from "@/components/feedback";
-import { RecipePhotoCarousel } from "@/components/RecipePhotoCarousel/RecipePhotoCarousel";
-import { formatMoney, formatQuantity } from "@/lib/format";
-import type { ShopId, UserId } from "@/lib/queryTypes";
-import type { RecipeDetailPageModel } from "../../RecipeDetailPage.module";
-import { RecipeImagePlaceholder } from "../RecipeDetailSkeleton/RecipeDetailSkeleton";
+import type React from 'react'
+import { InlineNotice } from '@/components/feedback'
+import { RecipePhotoCarousel } from '@/components/RecipePhotoCarousel/RecipePhotoCarousel'
+import { formatMoney, formatQuantity } from '@/lib/format'
+import type { ShopId, UserId } from '@/lib/queryTypes'
+import type { RecipeDetailPageModel } from '../../RecipeDetailPage.module'
+import { RecipeImagePlaceholder } from '../RecipeDetailSkeleton/RecipeDetailSkeleton'
 
-type Recipe = NonNullable<RecipeDetailPageModel["recipe"]>;
+type Recipe = NonNullable<RecipeDetailPageModel['recipe']>
 
 interface IRecipeDetailHero {
-  recipe: Recipe;
-  currency: string;
-  incomplete: boolean;
-  userId?: UserId;
-  shopId?: ShopId;
+  recipe: Recipe
+  currency: string
+  incomplete: boolean
+  userId?: UserId
+  shopId?: ShopId
 }
 
 export const RecipeDetailHero: React.FC<IRecipeDetailHero> = ({
@@ -25,9 +25,9 @@ export const RecipeDetailHero: React.FC<IRecipeDetailHero> = ({
 }) => {
   const unitCost =
     recipe.costing.unitCost == null
-      ? "Incomplete"
-      : `${formatMoney(recipe.costing.unitCost, currency)}${incomplete ? " (partial)" : ""}`;
-  const hasGallery = Boolean(recipe.photos?.length);
+      ? 'Incomplete'
+      : `${formatMoney(recipe.costing.unitCost, currency)}${incomplete ? ' (partial)' : ''}`
+  const hasGallery = Boolean(recipe.photos?.length)
   return (
     <>
       {hasGallery && recipe.photos ? (
@@ -59,24 +59,24 @@ export const RecipeDetailHero: React.FC<IRecipeDetailHero> = ({
           {recipe.name}
         </h1>
         <p className="text-14 leading-155 text-ink-muted">
-          {recipe.prepTimeMinutes} min prep · Serves{" "}
+          {recipe.prepTimeMinutes} min prep · Serves{' '}
           {formatQuantity(recipe.yieldQuantity)} · Unit cost {unitCost}
         </p>
       </div>
-      {recipe.status === "pending" || recipe.status === "processing" ? (
+      {recipe.status === 'pending' || recipe.status === 'processing' ? (
         <InlineNotice>
           Extraction in progress — check back in a moment.
         </InlineNotice>
-      ) : recipe.status === "failed" ? (
+      ) : recipe.status === 'failed' ? (
         <InlineNotice tone="error">
           Extraction failed. Please try uploading again.
         </InlineNotice>
       ) : null}
-      {recipe.status === "unverified" ? (
+      {recipe.status === 'unverified' ? (
         <p id="recipe-review-description" className="sr-only">
           Extracted, not reviewed. Verify it to publish the recipe for orders.
         </p>
       ) : null}
     </>
-  );
-};
+  )
+}

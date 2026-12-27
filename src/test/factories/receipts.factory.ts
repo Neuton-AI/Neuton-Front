@@ -1,13 +1,19 @@
-import type { ReceiptDetail, ReceiptStatus } from '@/features/receipts/types';
+import type { ReceiptDetail, ReceiptStatus } from '@/features/receipts/types'
+
 function makeReceiptDetail(status: ReceiptStatus): ReceiptDetail {
   return {
     id: 'rc-1',
     shopId: 'shop-1',
     uploadedBy: 'u1',
-    sources: [{
-      sourceId: 'source-1', storagePath: 'shop-1/receipts/rc-1.png', contentType: 'image/png',
-      originalFilename: 'rc-1.png', byteSize: 24,
-    }],
+    sources: [
+      {
+        sourceId: 'source-1',
+        storagePath: 'shop-1/receipts/rc-1.png',
+        contentType: 'image/png',
+        originalFilename: 'rc-1.png',
+        byteSize: 24,
+      },
+    ],
     merchantName: 'Corner Market',
     receiptDate: '2026-02-10',
     totalAmount: '42.50',
@@ -39,8 +45,10 @@ function makeReceiptDetail(status: ReceiptStatus): ReceiptDetail {
         createdAt: '2026-02-10T09:00:00.000Z',
       },
     ],
-  };
+  }
 }
-export function buildReceiptDetail(overrides: Partial<ReceiptDetail> = {}): ReceiptDetail {
-  return { ...makeReceiptDetail('unverified'), ...overrides };
+export function buildReceiptDetail(
+  overrides: Partial<ReceiptDetail> = {},
+): ReceiptDetail {
+  return { ...makeReceiptDetail('unverified'), ...overrides }
 }

@@ -1,6 +1,6 @@
-import type React from "react";
-import { IconPlus } from "@/components/icons";
-import { Link } from "react-router-dom";
+import type React from 'react'
+import { Link } from 'react-router-dom'
+import { IconPlus } from '@/components/icons'
 
 export const NewOrderAction: React.FC = () => (
   <Link
@@ -10,4 +10,4 @@ export const NewOrderAction: React.FC = () => (
     <IconPlus className="h-4 w-4 shrink-0" />
     New order
   </Link>
-);
+)

@@ -1,12 +1,12 @@
-import type React from "react";
-import { IconBox } from "@/components/icons";
-import { formatQuantity } from "@/lib/format";
-import type { CatalogPageModel } from "../../CatalogPage.module";
+import type React from 'react'
+import { IconBox } from '@/components/icons'
+import { formatQuantity } from '@/lib/format'
+import type { CatalogPageModel } from '../../CatalogPage.module'
 
-type Item = CatalogPageModel["inventory"][number];
+type Item = CatalogPageModel['inventory'][number]
 
 interface IInventoryTile {
-  item: Item;
+  item: Item
 }
 
 export const InventoryTile: React.FC<IInventoryTile> = ({ item }) => {
@@ -23,20 +23,20 @@ export const InventoryTile: React.FC<IInventoryTile> = ({ item }) => {
         {formatQuantity(item.baseUnitAmount, item.baseUnit)}
       </p>
     </div>
-  );
-};
+  )
+}
 
 interface ICatalogInventory {
-  model: CatalogPageModel;
+  model: CatalogPageModel
 }
 
 export const CatalogInventory: React.FC<ICatalogInventory> = ({ model }) => {
-  if (model.errors.inventory) return null;
+  if (model.errors.inventory) return null
   return (
     <>
       {model.inventory.map((item) => (
         <InventoryTile key={item.id} item={item} />
       ))}
     </>
-  );
-};
+  )
+}

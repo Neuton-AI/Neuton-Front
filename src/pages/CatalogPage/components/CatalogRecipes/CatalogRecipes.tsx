@@ -1,13 +1,13 @@
-import type React from "react";
-import type { CatalogPageModel } from "../../CatalogPage.module";
-import { RecipeCard } from "../RecipeCard/RecipeCard";
+import type React from 'react'
+import type { CatalogPageModel } from '../../CatalogPage.module'
+import { RecipeCard } from '../RecipeCard/RecipeCard'
 
 interface ICatalogRecipes {
-  model: CatalogPageModel;
+  model: CatalogPageModel
 }
 
 export const CatalogRecipes: React.FC<ICatalogRecipes> = ({ model }) => {
-  if (model.errors.recipes) return null;
+  if (model.errors.recipes) return null
   return (
     <>
       {model.recipes.map((recipe) => (
@@ -19,5 +19,5 @@ export const CatalogRecipes: React.FC<ICatalogRecipes> = ({ model }) => {
         />
       ))}
     </>
-  );
-};
+  )
+}

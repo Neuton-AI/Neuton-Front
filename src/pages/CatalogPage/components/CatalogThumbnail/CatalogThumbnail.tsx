@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState } from 'react'
 
 export function CatalogThumbnail({
   imageUrl,
@@ -6,10 +6,10 @@ export function CatalogThumbnail({
   compact = false,
   onImageError,
 }: {
-  imageUrl?: string | null;
-  receipt?: boolean;
-  compact?: boolean;
-  onImageError?: () => void;
+  imageUrl?: string | null
+  receipt?: boolean
+  compact?: boolean
+  onImageError?: () => void
 }) {
   return (
     <Thumbnail
@@ -19,7 +19,7 @@ export function CatalogThumbnail({
       compact={compact}
       onImageError={onImageError}
     />
-  );
+  )
 }
 
 function Thumbnail({
@@ -28,15 +28,16 @@ function Thumbnail({
   compact,
   onImageError,
 }: {
-  imageUrl?: string | null;
-  receipt: boolean;
-  compact: boolean;
-  onImageError?: () => void;
+  imageUrl?: string | null
+  receipt: boolean
+  compact: boolean
+  onImageError?: () => void
 }) {
-  const [failed, setFailed] = useState(false);
-  const [retried, setRetried] = useState(false);
+  const [failed, setFailed] = useState(false)
+  const [retried, setRetried] = useState(false)
   const placeholder = receipt ? (
     <svg
+      aria-hidden="true"
       width="27"
       height="27"
       viewBox="0 0 15 15"
@@ -51,6 +52,7 @@ function Thumbnail({
     </svg>
   ) : (
     <svg
+      aria-hidden="true"
       width="27"
       height="27"
       viewBox="0 0 27 27"
@@ -64,7 +66,7 @@ function Thumbnail({
       <circle cx="9.5625" cy="9.5625" r="1.6875" />
       <path d="m23.625 16.875-5.625-5.625-12.375 12.375" />
     </svg>
-  );
+  )
   return (
     <div
       className={`flex shrink-0 items-center justify-center overflow-hidden bg-surface-cream-strong text-ink-muted-soft ${compact ? 'h-9 w-9 rounded-chip' : 'h-20 w-20 rounded-input'}`}
@@ -78,16 +80,16 @@ function Thumbnail({
           className="h-full w-full object-cover"
           onError={() => {
             if (onImageError && !retried) {
-              setRetried(true);
-              onImageError();
-              return;
+              setRetried(true)
+              onImageError()
+              return
             }
-            setFailed(true);
+            setFailed(true)
           }}
         />
       ) : (
         placeholder
       )}
     </div>
-  );
+  )
 }

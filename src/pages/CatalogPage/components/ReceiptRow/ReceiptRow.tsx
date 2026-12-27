@@ -1,20 +1,20 @@
-import type React from "react";
-import { InlineNotice } from "@/components/feedback";
-import type { ReceiptSummary } from "@/features/receipts/types";
-import { formatDate, formatMoney } from "@/lib/format";
-import { Link } from "react-router-dom";
-import { ReceiptStatusPill } from "./ReceiptStatusPill/ReceiptStatusPill";
-import { CatalogThumbnail } from "../CatalogThumbnail/CatalogThumbnail";
-import "../CatalogCard.css";
+import type React from 'react'
+import { Link } from 'react-router-dom'
+import { InlineNotice } from '@/components/feedback'
+import type { ReceiptSummary } from '@/features/receipts/types'
+import { formatDate, formatMoney } from '@/lib/format'
+import { CatalogThumbnail } from '../CatalogThumbnail/CatalogThumbnail'
+import { ReceiptStatusPill } from './ReceiptStatusPill/ReceiptStatusPill'
+import '../CatalogCard.css'
 
 interface IReceiptRow {
-  receipt: ReceiptSummary;
-  currency: string;
+  receipt: ReceiptSummary
+  currency: string
 }
 
 export const ReceiptRow: React.FC<IReceiptRow> = ({ receipt, currency }) => {
-  const merchant = receipt.merchantName?.trim() || "Unknown merchant";
-  const count = receipt.localUpload ? undefined : receipt.itemCount;
+  const merchant = receipt.merchantName?.trim() || 'Unknown merchant'
+  const count = receipt.localUpload ? undefined : receipt.itemCount
   return (
     <article className="catalog-card catalog-card--receipt">
       <Link
@@ -29,29 +29,29 @@ export const ReceiptRow: React.FC<IReceiptRow> = ({ receipt, currency }) => {
           <p className="catalog-card__metadata">
             {receipt.receiptDate
               ? formatDate(receipt.receiptDate)
-              : "Date unavailable"}
+              : 'Date unavailable'}
           </p>
           <div className="catalog-card__receipt-footer">
-            <p className="catalog-card__metadata">Items: {count ?? "—"}</p>
+            <p className="catalog-card__metadata">Items: {count ?? '—'}</p>
             <p className="catalog-card__amount catalog-card__receipt-total">
-              {receipt.totalAmount != null && receipt.totalAmount !== ""
+              {receipt.totalAmount != null && receipt.totalAmount !== ''
                 ? formatMoney(receipt.totalAmount, receipt.currency ?? currency)
-                : "—"}
+                : '—'}
             </p>
           </div>
         </div>
-        {receipt.status === "failed" && receipt.errorMessage ? (
+        {receipt.status === 'failed' && receipt.errorMessage ? (
           <span className="sr-only">{receipt.errorMessage}</span>
         ) : null}
       </Link>
-      {receipt.status === "failed" && receipt.errorMessage ? (
+      {receipt.status === 'failed' && receipt.errorMessage ? (
         <div className="px-3 pb-3">
           <InlineNotice tone="error">{receipt.errorMessage}</InlineNotice>
         </div>
       ) : null}
       <ReceiptStatusPill
-        status={receipt.localUpload ? "uploading" : receipt.status}
+        status={receipt.localUpload ? 'uploading' : receipt.status}
       />
     </article>
-  );
-};
+  )
+}

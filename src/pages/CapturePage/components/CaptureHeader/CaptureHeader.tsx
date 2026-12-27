@@ -1,9 +1,9 @@
-import type React from "react";
-import { IconClose } from "@/components/icons";
+import type React from 'react'
+import { IconClose } from '@/components/icons'
 
 interface ICaptureHeader {
-  disabled: boolean;
-  onClose: () => void;
+  disabled: boolean
+  onClose: () => void
 }
 
 export const CaptureHeader: React.FC<ICaptureHeader> = ({
@@ -23,5 +23,5 @@ export const CaptureHeader: React.FC<ICaptureHeader> = ({
       </button>
       <h1>Capture</h1>
     </header>
-  );
-};
+  )
+}

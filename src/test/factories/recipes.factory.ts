@@ -1,4 +1,5 @@
-import type { Recipe, RecipeStatus } from '@/features/recipes/types';
+import type { Recipe, RecipeStatus } from '@/features/recipes/types'
+
 function makeRecipe(status: RecipeStatus): Recipe {
   return {
     id: 'rp-1',
@@ -12,12 +13,19 @@ function makeRecipe(status: RecipeStatus): Recipe {
     yieldUnit: 'servings',
     targetMarginPct: '30',
     allergens: null,
-    steps: [{ stepNumber: 1, instruction: 'Simmer the tomatoes.' }, { stepNumber: 2, instruction: 'Blend until smooth.' }],
+    steps: [
+      { stepNumber: 1, instruction: 'Simmer the tomatoes.' },
+      { stepNumber: 2, instruction: 'Blend until smooth.' },
+    ],
     isActive: true,
     status,
     createdAt: '2026-02-10T09:00:00.000Z',
     updatedAt: '2026-02-10T09:00:00.000Z',
-    orderPricing: { unitPrice: '10.50', unitCost: '2.1000', costComplete: true },
+    orderPricing: {
+      unitPrice: '10.50',
+      unitCost: '2.1000',
+      costComplete: true,
+    },
     orderPricingError: null,
     costing: {
       costComplete: true,
@@ -48,8 +56,8 @@ function makeRecipe(status: RecipeStatus): Recipe {
         },
       ],
     },
-  };
+  }
 }
 export function buildRecipe(overrides: Partial<Recipe> = {}): Recipe {
-  return { ...makeRecipe('unverified'), ...overrides };
+  return { ...makeRecipe('unverified'), ...overrides }
 }

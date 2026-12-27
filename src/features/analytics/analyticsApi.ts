@@ -1,9 +1,14 @@
-import { analyticsKeys } from '@/features/analytics/keys';
-import type { DashboardPeriod, DashboardSummary, LowStockResponse, RecentOrdersResponse } from '@/features/analytics/types';
-import { apiFetch } from '@/lib/api';
-import type { ShopId, UserId } from '@/lib/queryTypes';
-import { enabled } from '@/lib/queryTypes';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { type UseQueryResult, useQuery } from '@tanstack/react-query'
+import { analyticsKeys } from '@/features/analytics/keys'
+import type {
+  DashboardPeriod,
+  DashboardSummary,
+  LowStockResponse,
+  RecentOrdersResponse,
+} from '@/features/analytics/types'
+import { apiFetch } from '@/lib/api'
+import type { ShopId, UserId } from '@/lib/queryTypes'
+import { enabled } from '@/lib/queryTypes'
 
 export function useDashboardSummary(
   userId: UserId,
@@ -21,22 +26,42 @@ export function useDashboardSummary(
       }),
     enabled: allowed && enabled(userId, shopId),
     placeholderData: (previous, query) =>
-      allowed && query?.queryKey[1] === shopId && query?.queryKey[3] === userId ? previous : undefined,
-  });
+      allowed && query?.queryKey[1] === shopId && query?.queryKey[3] === userId
+        ? previous
+        : undefined,
+  })
 }
 
-export function useDashboardLowStock(userId: UserId, shopId: ShopId, allowed: boolean) {
+export function useDashboardLowStock(
+  userId: UserId,
+  shopId: ShopId,
+  allowed: boolean,
+) {
   return useQuery({
     queryKey: analyticsKeys.lowStock(shopId, userId),
-    queryFn: ({ signal }) => apiFetch<LowStockResponse>('/analytics/low-stock', { userId, shopId, signal }),
+    queryFn: ({ signal }) =>
+      apiFetch<LowStockResponse>('/analytics/low-stock', {
+        userId,
+        shopId,
+        signal,
+      }),
     enabled: allowed && enabled(userId, shopId),
-  });
+  })
 }
 
-export function useDashboardRecentOrders(userId: UserId, shopId: ShopId, allowed: boolean) {
+export function useDashboardRecentOrders(
+  userId: UserId,
+  shopId: ShopId,
+  allowed: boolean,
+) {
   return useQuery({
     queryKey: analyticsKeys.recentOrders(shopId, userId),
-    queryFn: ({ signal }) => apiFetch<RecentOrdersResponse>('/analytics/recent-orders', { userId, shopId, signal }),
+    queryFn: ({ signal }) =>
+      apiFetch<RecentOrdersResponse>('/analytics/recent-orders', {
+        userId,
+        shopId,
+        signal,
+      }),
     enabled: allowed && enabled(userId, shopId),
-  });
+  })
 }

@@ -1,7 +1,7 @@
-import type React from "react";
-import { BottomNav } from "@/components/BottomNav/BottomNav";
-import { IconSearch } from "@/components/icons";
-import { ButtonLink } from "@/components/ui";
+import type React from 'react'
+import { BottomNav } from '@/components/BottomNav/BottomNav'
+import { IconSearch } from '@/components/icons'
+import { ButtonLink } from '@/components/ui'
 
 export const NotFoundPage: React.FC = () => {
   return (
@@ -29,5 +29,5 @@ export const NotFoundPage: React.FC = () => {
 
       <BottomNav />
     </div>
-  );
-};
+  )
+}

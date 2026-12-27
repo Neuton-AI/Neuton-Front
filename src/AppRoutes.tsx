@@ -1,96 +1,96 @@
-import type React from "react";
-import { FullPageLoader } from "@/components/feedback";
-import { InvitationNotifications } from "@/features/shops/InvitationNotifications";
-import { ErrorPage } from "@/pages/ErrorPage/ErrorPage";
-import { Suspense, lazy } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
-import { planUsagePath } from "@/features/billing/usage";
+import type React from 'react'
+import { lazy, Suspense } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { FullPageLoader } from '@/components/feedback'
+import { planUsagePath } from '@/features/billing/usage'
+import { InvitationNotifications } from '@/features/shops/InvitationNotifications'
+import { ErrorPage } from '@/pages/ErrorPage/ErrorPage'
 
 const CapturePage = lazy(() =>
-  import("@/pages/CapturePage/CapturePage").then((m) => ({
+  import('@/pages/CapturePage/CapturePage').then((m) => ({
     default: m.CapturePage,
   })),
-);
+)
 const CatalogPage = lazy(() =>
-  import("@/pages/CatalogPage/CatalogPage").then((m) => ({
+  import('@/pages/CatalogPage/CatalogPage').then((m) => ({
     default: m.CatalogPage,
   })),
-);
+)
 const DashboardPage = lazy(() =>
-  import("@/pages/DashboardPage/DashboardPage").then((m) => ({
+  import('@/pages/DashboardPage/DashboardPage').then((m) => ({
     default: m.DashboardPage,
   })),
-);
+)
 const NewOrderPage = lazy(() =>
-  import("@/pages/NewOrderPage/NewOrderPage").then((m) => ({
+  import('@/pages/NewOrderPage/NewOrderPage').then((m) => ({
     default: m.NewOrderPage,
   })),
-);
+)
 const EditOrderPage = lazy(() =>
-  import("@/pages/NewOrderPage/NewOrderPage").then((m) => ({
+  import('@/pages/NewOrderPage/NewOrderPage').then((m) => ({
     default: m.EditOrderPage,
   })),
-);
+)
 const NotFoundPage = lazy(() =>
-  import("@/pages/NotFoundPage/NotFoundPage").then((m) => ({
+  import('@/pages/NotFoundPage/NotFoundPage').then((m) => ({
     default: m.NotFoundPage,
   })),
-);
+)
 const OrderDetailPage = lazy(() =>
-  import("@/pages/OrderDetailPage/OrderDetailPage").then((m) => ({
+  import('@/pages/OrderDetailPage/OrderDetailPage').then((m) => ({
     default: m.OrderDetailPage,
   })),
-);
+)
 const OrdersPage = lazy(() =>
-  import("@/pages/OrdersPage/OrdersPage").then((m) => ({
+  import('@/pages/OrdersPage/OrdersPage').then((m) => ({
     default: m.OrdersPage,
   })),
-);
+)
 const SettingsHubPage = lazy(() =>
-  import("@/pages/SettingsPage/SettingsHubPage").then((m) => ({
+  import('@/pages/SettingsPage/SettingsHubPage').then((m) => ({
     default: m.SettingsHubPage,
   })),
-);
+)
 const ShopSettingsPage = lazy(() =>
-  import("@/pages/SettingsPage/components/ShopSettingsPage").then((m) => ({
+  import('@/pages/SettingsPage/components/ShopSettingsPage').then((m) => ({
     default: m.ShopSettingsPage,
   })),
-);
+)
 const ShopTeamPage = lazy(() =>
-  import("@/pages/SettingsPage/components/ShopTeamPage").then((m) => ({
+  import('@/pages/SettingsPage/components/ShopTeamPage').then((m) => ({
     default: m.ShopTeamPage,
   })),
-);
+)
 const PlanBillingPage = lazy(() =>
-  import("@/pages/SettingsPage/components/PlanBillingPage").then((m) => ({
+  import('@/pages/SettingsPage/components/PlanBillingPage').then((m) => ({
     default: m.PlanBillingPage,
   })),
-);
+)
 const SecuritySettingsPage = lazy(() =>
-  import("@/pages/SettingsPage/components/SecuritySettingsPage").then((m) => ({
+  import('@/pages/SettingsPage/components/SecuritySettingsPage').then((m) => ({
     default: m.SecuritySettingsPage,
   })),
-);
+)
 const ShopInvitesPage = lazy(() =>
-  import("@/pages/ShopInvitesPage/ShopInvitesPage").then((m) => ({
+  import('@/pages/ShopInvitesPage/ShopInvitesPage').then((m) => ({
     default: m.ShopInvitesPage,
   })),
-);
+)
 const ReceiptDetailPage = lazy(() =>
-  import("@/pages/ReceiptDetailPage/ReceiptDetailPage").then((m) => ({
+  import('@/pages/ReceiptDetailPage/ReceiptDetailPage').then((m) => ({
     default: m.ReceiptDetailPage,
   })),
-);
+)
 const RecipeDetailPage = lazy(() =>
-  import("@/pages/RecipeDetailPage/RecipeDetailPage").then((m) => ({
+  import('@/pages/RecipeDetailPage/RecipeDetailPage').then((m) => ({
     default: m.RecipeDetailPage,
   })),
-);
+)
 const RecipeEditPage = lazy(() =>
-  import("@/pages/RecipeEditPage/RecipeEditPage").then((m) => ({
+  import('@/pages/RecipeEditPage/RecipeEditPage').then((m) => ({
     default: m.RecipeEditPage,
   })),
-);
+)
 
 export const AuthenticatedRoutes: React.FC = () => {
   return (
@@ -112,12 +112,15 @@ export const AuthenticatedRoutes: React.FC = () => {
           <Route path="settings/plan" element={<PlanBillingPage />} />
           <Route path="settings/invites" element={<ShopInvitesPage />} />
           <Route path="settings/security" element={<SecuritySettingsPage />} />
-          <Route path="checkout" element={<Navigate to={planUsagePath} replace />} />
+          <Route
+            path="checkout"
+            element={<Navigate to={planUsagePath} replace />}
+          />
           <Route path="capture" element={<CapturePage />} />
           <Route path="error" element={<ErrorPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </InvitationNotifications>
-  );
-};
+  )
+}

@@ -1,14 +1,14 @@
-import type React from "react";
-import type { ReactNode } from "react";
-import { useCaptureDialog } from "./CaptureDialog.module";
+import type React from 'react'
+import type { ReactNode } from 'react'
+import { useCaptureDialog } from './CaptureDialog.module'
 
 interface ICaptureDialog {
-  open: boolean;
-  title: string;
-  className: string;
-  instant: boolean;
-  onClose: () => void;
-  children: ReactNode;
+  open: boolean
+  title: string
+  className: string
+  instant: boolean
+  onClose: () => void
+  children: ReactNode
 }
 
 export const CaptureDialog: React.FC<ICaptureDialog> = ({
@@ -19,7 +19,7 @@ export const CaptureDialog: React.FC<ICaptureDialog> = ({
   onClose,
   children,
 }) => {
-  const dialogRef = useCaptureDialog(open);
+  const dialogRef = useCaptureDialog(open)
   return (
     <dialog
       ref={dialogRef}
@@ -27,11 +27,11 @@ export const CaptureDialog: React.FC<ICaptureDialog> = ({
       className={`capture-dialog ${className}`}
       data-instant={instant || undefined}
       onCancel={(event) => {
-        event.preventDefault();
-        onClose();
+        event.preventDefault()
+        onClose()
       }}
     >
       {children}
     </dialog>
-  );
-};
+  )
+}

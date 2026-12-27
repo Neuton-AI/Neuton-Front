@@ -1,31 +1,27 @@
-import type React from "react";
-import { useRef } from "react";
-import { MOTION_EXIT_MS } from "@/lib/motion";
-import { usePresence } from "@/lib/usePresence";
-import { SyncPopup } from "./SyncPopup";
-import { useSyncStatus } from "./SyncStatus.module";
-import { SyncConflicts } from "./SyncConflicts";
+import type React from 'react'
+import { useRef } from 'react'
+import { MOTION_EXIT_MS } from '@/lib/motion'
+import { usePresence } from '@/lib/usePresence'
+import { SyncConflicts } from './SyncConflicts'
+import { SyncPopup } from './SyncPopup'
+import { useSyncStatus } from './SyncStatus.module'
 
 export const SyncStatus: React.FC = () => {
-  const status = useSyncStatus();
+  const status = useSyncStatus()
   const { rendered, finishExit } = usePresence(
     status !== null,
     MOTION_EXIT_MS.syncPopup,
-  );
-  const lastStatus = useRef(status);
-  if (status) lastStatus.current = status;
-  const shown = status ?? lastStatus.current;
-  const exitingNow = status === null;
+  )
+  const lastStatus = useRef(status)
+  if (status) lastStatus.current = status
+  const shown = status ?? lastStatus.current
+  const exitingNow = status === null
   return (
     <>
       <SyncConflicts />
       {rendered && shown ? (
-        <SyncPopup
-          {...shown}
-          exiting={exitingNow}
-          onExitEnd={finishExit}
-        />
+        <SyncPopup {...shown} exiting={exitingNow} onExitEnd={finishExit} />
       ) : null}
     </>
-  );
-};
+  )
+}

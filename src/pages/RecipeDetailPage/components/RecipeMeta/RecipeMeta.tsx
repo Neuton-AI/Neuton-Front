@@ -1,13 +1,13 @@
-import type React from "react";
-import { SheetBadge, SheetSection } from "@/components/Sheet/Sheet";
-import { formatQuantity } from "@/lib/format";
-import { isInventoryEnabled } from "@/lib/featureFlags";
-import type { RecipeDetailPageModel } from "../../RecipeDetailPage.module";
+import type React from 'react'
+import { SheetBadge, SheetSection } from '@/components/Sheet/Sheet'
+import { isInventoryEnabled } from '@/lib/featureFlags'
+import { formatQuantity } from '@/lib/format'
+import type { RecipeDetailPageModel } from '../../RecipeDetailPage.module'
 
-type Recipe = NonNullable<RecipeDetailPageModel["recipe"]>;
+type Recipe = NonNullable<RecipeDetailPageModel['recipe']>
 
 interface IRecipeAllergens {
-  allergens: string[];
+  allergens: string[]
 }
 
 export const RecipeAllergens: React.FC<IRecipeAllergens> = ({ allergens }) => {
@@ -19,15 +19,15 @@ export const RecipeAllergens: React.FC<IRecipeAllergens> = ({ allergens }) => {
         ))}
       </div>
     </SheetSection>
-  );
-};
+  )
+}
 
 interface IRecipeYield {
-  recipe: Recipe;
+  recipe: Recipe
 }
 
 export const RecipeYield: React.FC<IRecipeYield> = ({ recipe }) => {
-  const inventoryEnabled = isInventoryEnabled();
+  const inventoryEnabled = isInventoryEnabled()
   return (
     <div className="flex items-center justify-between gap-2 rounded-card bg-surface-card px-3.5 py-3">
       <div className="flex min-w-0 flex-col">
@@ -39,16 +39,16 @@ export const RecipeYield: React.FC<IRecipeYield> = ({ recipe }) => {
         </p>
       </div>
       {inventoryEnabled ? (
-        <SheetBadge tone={recipe.costing.inStock ? "success" : "danger"}>
-          {recipe.costing.inStock ? "In stock" : "Short"}
+        <SheetBadge tone={recipe.costing.inStock ? 'success' : 'danger'}>
+          {recipe.costing.inStock ? 'In stock' : 'Short'}
         </SheetBadge>
       ) : null}
     </div>
-  );
-};
+  )
+}
 
 interface IRecipeSteps {
-  steps: string[];
+  steps: string[]
 }
 
 export const RecipeSteps: React.FC<IRecipeSteps> = ({ steps }) => {
@@ -76,5 +76,5 @@ export const RecipeSteps: React.FC<IRecipeSteps> = ({ steps }) => {
         </ol>
       )}
     </SheetSection>
-  );
-};
+  )
+}

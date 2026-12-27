@@ -4,4 +4,4 @@ export const MOTION_EXIT_MS = {
   picker: 120,
   syncPopup: 140,
   allergen: 180,
-} as const;
+} as const

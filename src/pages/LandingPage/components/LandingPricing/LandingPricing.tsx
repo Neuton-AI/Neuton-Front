@@ -1,9 +1,14 @@
-import type React from "react";
-import { Link } from "react-router-dom";
-import { billingTerms, paddleRefundPolicyUrl, subscriptionCatalog, type CatalogPlan } from "@/features/billing/catalog";
-import { legalInfo } from "@/features/legal/legalInfo";
+import type React from 'react'
+import { Link } from 'react-router-dom'
+import {
+  billingTerms,
+  type CatalogPlan,
+  paddleRefundPolicyUrl,
+  subscriptionCatalog,
+} from '@/features/billing/catalog'
+import { legalInfo } from '@/features/legal/legalInfo'
 
-const TIERS: CatalogPlan[] = ["free", "solo", "team"];
+const TIERS: CatalogPlan[] = ['free', 'solo', 'team']
 
 export const LandingPricing: React.FC = () => {
   return (
@@ -21,48 +26,48 @@ export const LandingPricing: React.FC = () => {
       </div>
       <div className="flex flex-col gap-2.5">
         {TIERS.map((plan) => {
-          const tier = subscriptionCatalog[plan];
-          const popular = tier.popular;
+          const tier = subscriptionCatalog[plan]
+          const popular = tier.popular
           return (
-          <article
-            key={tier.name}
-            className={`flex flex-col gap-2.5 rounded-card px-6 py-5.5 ${popular ? "bg-surface-dark text-surface-canvas" : "border border-hairline bg-surface-canvas"}`}
-          >
-            <div
-              className={`flex ${popular ? "items-center" : "items-baseline"} justify-between`}
+            <article
+              key={tier.name}
+              className={`flex flex-col gap-2.5 rounded-card px-6 py-5.5 ${popular ? 'bg-surface-dark text-surface-canvas' : 'border border-hairline bg-surface-canvas'}`}
             >
-              <div className="flex items-center gap-2.5">
-                <span
-                  className={`font-sans text-18 font-medium leading-24 ${popular ? "text-ink-on-dark" : "text-ink"}`}
-                >
-                  {tier.name}
-                </span>
-                {popular ? (
-                  <span className="rounded-full bg-brand-primary px-2.5 py-0.75 font-sans text-11 font-medium tracking-caps-sm text-white">
-                    MOST POPULAR
+              <div
+                className={`flex ${popular ? 'items-center' : 'items-baseline'} justify-between`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`font-sans text-18 font-medium leading-24 ${popular ? 'text-ink-on-dark' : 'text-ink'}`}
+                  >
+                    {tier.name}
                   </span>
-                ) : null}
+                  {popular ? (
+                    <span className="rounded-full bg-brand-primary px-2.5 py-0.75 font-sans text-11 font-medium tracking-caps-sm text-white">
+                      MOST POPULAR
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span
+                    className={`font-display text-36 leading-36 ${popular ? 'text-ink-on-dark' : 'text-ink'}`}
+                  >
+                    {tier.price}
+                  </span>
+                  <span
+                    className={`font-sans text-13 leading-18 ${popular ? 'text-ink-on-dark-soft' : 'text-ink-muted'}`}
+                  >
+                    {tier.period}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span
-                  className={`font-display text-36 leading-36 ${popular ? "text-ink-on-dark" : "text-ink"}`}
-                >
-                  {tier.price}
-                </span>
-                <span
-                  className={`font-sans text-13 leading-18 ${popular ? "text-ink-on-dark-soft" : "text-ink-muted"}`}
-                >
-                  {tier.period}
-                </span>
-              </div>
-            </div>
-            <p
-              className={`font-sans text-14 leading-21 ${popular ? "text-ink-on-dark-muted" : "text-ink-body"}`}
-            >
-              {tier.description}
-            </p>
-          </article>
-          );
+              <p
+                className={`font-sans text-14 leading-21 ${popular ? 'text-ink-on-dark-muted' : 'text-ink-body'}`}
+              >
+                {tier.description}
+              </p>
+            </article>
+          )
         })}
       </div>
       <div className="flex flex-col gap-3 font-sans text-14 leading-21 text-ink-body">
@@ -72,19 +77,29 @@ export const LandingPricing: React.FC = () => {
           <li>{billingTerms.total}</li>
         </ul>
         <div className="flex flex-wrap gap-4">
-          <Link to="/refunds" className="w-fit font-medium text-brand-primary-active underline">
+          <Link
+            to="/refunds"
+            className="w-fit font-medium text-brand-primary-active underline"
+          >
             Refund &amp; cancellation policy
           </Link>
-          <a href={paddleRefundPolicyUrl} target="_blank" rel="noreferrer" className="w-fit font-medium text-brand-primary-active underline">
+          <a
+            href={paddleRefundPolicyUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="w-fit font-medium text-brand-primary-active underline"
+          >
             Paddle refund policy
           </a>
         </div>
       </div>
     </section>
-  );
-};
+  )
+}
 
-export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => {
+export const LandingFooter: React.FC<{ returnTo?: string }> = ({
+  returnTo,
+}) => {
   return (
     <footer className="flex flex-col gap-6 bg-surface-dark px-6 py-10">
       <div className="flex items-center gap-2.5">
@@ -104,7 +119,11 @@ export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => 
         <a href="/#pricing" className="transition-colors hover:text-white">
           Pricing
         </a>
-        <Link to="/signin" state={{ from: returnTo }} className="transition-colors hover:text-white">
+        <Link
+          to="/signin"
+          state={{ from: returnTo }}
+          className="transition-colors hover:text-white"
+        >
           Log in
         </Link>
         <a
@@ -128,5 +147,5 @@ export const LandingFooter: React.FC<{ returnTo?: string }> = ({ returnTo }) => 
         © 2026 Neuton. All rights reserved.
       </p>
     </footer>
-  );
-};
+  )
+}

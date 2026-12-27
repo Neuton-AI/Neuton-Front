@@ -1,10 +1,19 @@
-import { HttpResponse } from 'msw';
+import { HttpResponse } from 'msw'
 
 export function requireContext(request: Request) {
-  if (request.credentials !== 'same-origin' || request.headers.has('authorization'))
-    return HttpResponse.json({ error: { message: 'Invalid credential transport' } }, { status: 401 });
+  if (
+    request.credentials !== 'same-origin' ||
+    request.headers.has('authorization')
+  )
+    return HttpResponse.json(
+      { error: { message: 'Invalid credential transport' } },
+      { status: 401 },
+    )
   if (request.headers.get('x-shop-id') !== 'shop-1')
-    return HttpResponse.json({ error: { message: 'Missing shop' } }, { status: 403 });
-  return null;
+    return HttpResponse.json(
+      { error: { message: 'Missing shop' } },
+      { status: 403 },
+    )
+  return null
 }
-export const apiPath = (path: string) => `*/api/v1${path}`;
+export const apiPath = (path: string) => `*/api/v1${path}`

@@ -1,15 +1,15 @@
-import type React from "react";
-import { Sheet } from "@/components/Sheet/Sheet";
-import type { ReactNode } from "react";
-import { InstallContext } from "./installContext";
-import { useInstallProvider } from "./InstallProvider.module";
+import type React from 'react'
+import type { ReactNode } from 'react'
+import { Sheet } from '@/components/Sheet/Sheet'
+import { useInstallProvider } from './InstallProvider.module'
+import { InstallContext } from './installContext'
 
 interface IInstallProvider {
-  children: ReactNode;
+  children: ReactNode
 }
 
 export const InstallProvider: React.FC<IInstallProvider> = ({ children }) => {
-  const install = useInstallProvider();
+  const install = useInstallProvider()
   return (
     <InstallContext.Provider
       value={{
@@ -39,8 +39,8 @@ export const InstallProvider: React.FC<IInstallProvider> = ({ children }) => {
           <h2 className="font-display text-title text-ink">Install Neuton</h2>
           <p className="text-body text-ink-muted">
             {install.ios
-              ? "In Safari, tap Share, then Add to Home Screen and Add. If you are using another browser, open this page in Safari first."
-              : "Open your browser menu and choose Install app or Add to Home Screen. If neither option appears, use a browser that supports installing web apps."}
+              ? 'In Safari, tap Share, then Add to Home Screen and Add. If you are using another browser, open this page in Safari first.'
+              : 'Open your browser menu and choose Install app or Add to Home Screen. If neither option appears, use a browser that supports installing web apps.'}
           </p>
           <button
             type="button"
@@ -52,5 +52,5 @@ export const InstallProvider: React.FC<IInstallProvider> = ({ children }) => {
         </div>
       </Sheet>
     </InstallContext.Provider>
-  );
-};
+  )
+}

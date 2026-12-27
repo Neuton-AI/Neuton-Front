@@ -22,7 +22,7 @@
     transform: translateY(4px) scale(0.97);
   }
 }
-.panel[data-exiting='true'] {
+.panel[data-exiting="true"] {
   opacity: 0;
   transform: scale(0.98);
   pointer-events: none;
@@ -38,7 +38,7 @@
     }
   }
   .panel,
-  .panel[data-exiting='true'] {
+  .panel[data-exiting="true"] {
     transform: none !important;
     transition: opacity var(--motion-duration-reduced-fast) linear !important;
   }
@@ -53,7 +53,9 @@
   border-radius: 6px;
   padding-inline: 10px;
 }
-.search:focus-within { border-color: rgb(var(--color-brand-primary-active)); }
+.search:focus-within {
+  border-color: rgb(var(--color-brand-primary-active));
+}
 .search input {
   @apply text-ink;
   flex: 1;
@@ -63,15 +65,26 @@
   font-size: 14px;
   line-height: 20px;
 }
-.search input::placeholder { color: rgb(var(--color-ink-muted)); }
-.count, .status {
+.search input::placeholder {
+  color: rgb(var(--color-ink-muted));
+}
+.count,
+.status {
   @apply text-ink-muted;
   padding-inline: 6px;
   font-size: 12px;
   line-height: 16px;
 }
-.count { display: flex; align-items: center; justify-content: space-between; flex: 0 0 32px; }
-.status { flex-shrink: 0; padding-block: 6px; }
+.count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 32px;
+}
+.status {
+  flex-shrink: 0;
+  padding-block: 6px;
+}
 .options {
   min-height: 0;
   overflow-y: auto;
@@ -91,7 +104,22 @@
   font-weight: 500;
   line-height: 18px;
 }
-.option:not([aria-disabled]):hover, .option[aria-selected='true'] { @apply bg-surface-soft; }
-.option[aria-disabled='true'] { @apply text-ink-muted; cursor: default; }
-.option > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.option small { max-width: 40%; font-size: 12px; }
+.option:not([aria-disabled]):hover,
+.option[aria-selected="true"] {
+  @apply bg-surface-soft;
+}
+.option[aria-disabled="true"] {
+  @apply text-ink-muted;
+  cursor: default;
+}
+.option > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.option small {
+  max-width: 40%;
+  font-size: 12px;
+}
