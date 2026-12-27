@@ -13,3 +13,13 @@ export async function apiFetchJson<T>(
   }
   return parsed.data
 }
+
+export async function apiFetchNoContent(
+  path: string,
+  options: RequestOptions,
+): Promise<void> {
+  const payload: unknown = await apiFetch(path, options)
+  if (payload !== undefined) {
+    throw new Error('The server returned an invalid response.')
+  }
+}
