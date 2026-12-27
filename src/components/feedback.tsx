@@ -1,11 +1,11 @@
-import type React from "react";
-import type { ReactNode } from "react";
+import type React from 'react'
+import type { ReactNode } from 'react'
 
 interface ISpinner {
-  className?: string;
+  className?: string
 }
 
-export const Spinner: React.FC<ISpinner> = ({ className = "h-5 w-5" }) => {
+export const Spinner: React.FC<ISpinner> = ({ className = 'h-5 w-5' }) => {
   return (
     <svg
       className={`animate-spin ${className}`}
@@ -28,40 +28,40 @@ export const Spinner: React.FC<ISpinner> = ({ className = "h-5 w-5" }) => {
         strokeLinecap="round"
       />
     </svg>
-  );
-};
+  )
+}
 
 interface IFullPageLoader {
-  label?: string;
+  label?: string
 }
 
 export const FullPageLoader: React.FC<IFullPageLoader> = ({
-  label = "Loading",
+  label = 'Loading',
 }) => {
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-surface-canvas">
       <Spinner className="h-7 w-7 text-brand-primary" />
       <p className="eyebrow">{label}</p>
     </div>
-  );
-};
-
-interface ISkeleton {
-  className?: string;
+  )
 }
 
-export const Skeleton: React.FC<ISkeleton> = ({ className = "" }) => {
+interface ISkeleton {
+  className?: string
+}
+
+export const Skeleton: React.FC<ISkeleton> = ({ className = '' }) => {
   return (
     <div
       className={`animate-pulse rounded-card bg-surface-card ${className}`}
       aria-hidden="true"
     />
-  );
-};
+  )
+}
 
 interface IErrorState {
-  message: string;
-  onRetry?: () => void;
+  message: string
+  onRetry?: () => void
 }
 
 export const ErrorState: React.FC<IErrorState> = ({ message, onRetry }) => {
@@ -81,14 +81,14 @@ export const ErrorState: React.FC<IErrorState> = ({ message, onRetry }) => {
         </button>
       ) : null}
     </div>
-  );
-};
+  )
+}
 
 interface IEmptyState {
-  title: string;
-  body: string;
-  action?: ReactNode;
-  icon?: ReactNode;
+  title: string
+  body: string
+  action?: ReactNode
+  icon?: ReactNode
 }
 
 export const EmptyState: React.FC<IEmptyState> = ({
@@ -100,29 +100,27 @@ export const EmptyState: React.FC<IEmptyState> = ({
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
       {icon ? <div className="text-ink-muted-soft">{icon}</div> : null}
-      <h2 className="font-display text-26 leading-tight text-ink">
-        {title}
-      </h2>
+      <h2 className="font-display text-26 leading-tight text-ink">{title}</h2>
       <p className="max-w-[30ch] text-body text-ink-muted">{body}</p>
       {action ? <div className="mt-1">{action}</div> : null}
     </div>
-  );
-};
+  )
+}
 
 interface IInlineNotice {
-  tone?: "info" | "error" | "success";
-  children: ReactNode;
+  tone?: 'info' | 'error' | 'success'
+  children: ReactNode
 }
 
 export const InlineNotice: React.FC<IInlineNotice> = ({
-  tone = "info",
+  tone = 'info',
   children,
 }) => {
   const styles = {
-    info: "bg-surface-cream-strong text-ink",
-    error: "border border-semantic-error/30 bg-semantic-error/5 text-ink",
-    success: "border border-semantic-success/30 bg-semantic-success/5 text-ink",
-  } as const;
+    info: 'bg-surface-cream-strong text-ink',
+    error: 'border border-semantic-error/30 bg-semantic-error/5 text-ink',
+    success: 'border border-semantic-success/30 bg-semantic-success/5 text-ink',
+  } as const
 
   return (
     <div
@@ -131,5 +129,5 @@ export const InlineNotice: React.FC<IInlineNotice> = ({
     >
       {children}
     </div>
-  );
-};
+  )
+}

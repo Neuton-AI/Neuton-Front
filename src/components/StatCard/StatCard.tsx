@@ -1,38 +1,38 @@
-import type React from "react";
-import type { ReactNode } from "react";
+import type React from 'react'
+import type { ReactNode } from 'react'
 
 interface IStatCard {
-  label: string;
-  value?: ReactNode;
-  middle?: ReactNode;
-  sub?: ReactNode;
-  tone?: "card" | "dark" | "primary" | "outline";
-  labelClassName?: string;
-  className?: string;
+  label: string
+  value?: ReactNode
+  middle?: ReactNode
+  sub?: ReactNode
+  tone?: 'card' | 'dark' | 'primary' | 'outline'
+  labelClassName?: string
+  className?: string
 }
 
 const TONES = {
-  card: "bg-surface-card text-ink",
-  dark: "bg-surface-dark text-ink-on-dark",
-  primary: "bg-brand-primary text-ink-on-primary",
-  outline: "bg-surface-canvas text-ink border border-hairline",
-} as const;
+  card: 'bg-surface-card text-ink',
+  dark: 'bg-surface-dark text-ink-on-dark',
+  primary: 'bg-brand-primary text-ink-on-primary',
+  outline: 'bg-surface-canvas text-ink border border-hairline',
+} as const
 
 const SUB_TONE = {
-  card: "text-ink-muted",
-  dark: "text-ink-on-dark-soft",
-  primary: "text-ink-on-primary",
-  outline: "text-ink-muted",
-} as const;
+  card: 'text-ink-muted',
+  dark: 'text-ink-on-dark-soft',
+  primary: 'text-ink-on-primary',
+  outline: 'text-ink-muted',
+} as const
 
 export const StatCard: React.FC<IStatCard> = ({
   label,
   value,
   middle,
   sub,
-  tone = "card",
-  labelClassName = "",
-  className = "",
+  tone = 'card',
+  labelClassName = '',
+  className = '',
 }) => {
   return (
     <div
@@ -51,5 +51,5 @@ export const StatCard: React.FC<IStatCard> = ({
         <p className={`text-label font-medium ${SUB_TONE[tone]}`}>{sub}</p>
       ) : null}
     </div>
-  );
-};
+  )
+}

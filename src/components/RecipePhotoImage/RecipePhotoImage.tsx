@@ -1,15 +1,15 @@
-import type React from 'react';
-import { IconImage } from '@/components/icons';
+import type React from 'react'
+import { IconImage } from '@/components/icons'
 import {
-  useRecipePhotoImageModel,
   type RecipePhotoImageInput,
-} from './RecipePhotoImage.module';
+  useRecipePhotoImageModel,
+} from './RecipePhotoImage.module'
 
 interface IRecipePhotoImage extends RecipePhotoImageInput {
-  alt: string;
-  className?: string;
-  loading?: 'lazy' | 'eager';
-  variant?: 'thumbnail' | 'hero' | 'fullscreen';
+  alt: string
+  className?: string
+  loading?: 'lazy' | 'eager'
+  variant?: 'thumbnail' | 'hero' | 'fullscreen'
 }
 
 export const RecipePhotoImage: React.FC<IRecipePhotoImage> = ({
@@ -19,7 +19,7 @@ export const RecipePhotoImage: React.FC<IRecipePhotoImage> = ({
   variant = 'thumbnail',
   ...input
 }) => {
-  const { src, isFailed, onLoad, onError } = useRecipePhotoImageModel(input);
+  const { src, isFailed, onLoad, onError } = useRecipePhotoImageModel(input)
 
   if (isFailed) {
     if (variant === 'thumbnail') {
@@ -31,10 +31,10 @@ export const RecipePhotoImage: React.FC<IRecipePhotoImage> = ({
         >
           <span>Photo unavailable</span>
         </div>
-      );
+      )
     }
 
-    const isDark = variant === 'fullscreen';
+    const isDark = variant === 'fullscreen'
     return (
       <div
         role="img"
@@ -63,7 +63,7 @@ export const RecipePhotoImage: React.FC<IRecipePhotoImage> = ({
           Try again in a moment.
         </span>
       </div>
-    );
+    )
   }
 
   if (!src) {
@@ -73,22 +73,24 @@ export const RecipePhotoImage: React.FC<IRecipePhotoImage> = ({
           aria-hidden="true"
           className="h-full w-full animate-pulse bg-surface-cream-strong"
         />
-      );
+      )
     }
 
-    const isDark = variant === 'fullscreen';
+    const isDark = variant === 'fullscreen'
     return (
       <div
         role="status"
         aria-label="Loading photo"
         className={`flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center ${
-          isDark ? 'bg-surface-dark-soft text-ink-on-dark-soft' : 'bg-surface-soft text-ink-muted'
+          isDark
+            ? 'bg-surface-dark-soft text-ink-on-dark-soft'
+            : 'bg-surface-soft text-ink-muted'
         }`}
       >
         <IconImage className="size-6 shrink-0" />
         <span className="text-13 font-medium leading-18">Loading photo…</span>
       </div>
-    );
+    )
   }
 
   return (
@@ -100,5 +102,5 @@ export const RecipePhotoImage: React.FC<IRecipePhotoImage> = ({
       onLoad={onLoad}
       onError={onError}
     />
-  );
-};
+  )
+}
