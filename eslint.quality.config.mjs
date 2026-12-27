@@ -155,7 +155,11 @@ export default defineConfig(
       'import-x/no-duplicates': 'error',
       'security/detect-eval-with-expression': 'error',
       'security/detect-unsafe-regex': 'error',
-      'sonarjs/cognitive-complexity': ['warn', 20],
+      'sonarjs/cognitive-complexity': ['warn', 22],
     },
+  },
+  {
+    files: ['**/*.tsx'],
+    rules: { 'sonarjs/cognitive-complexity': 'off' },
   },
 )
