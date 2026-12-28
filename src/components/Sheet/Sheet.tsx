@@ -1,12 +1,13 @@
-import type React from "react";
-import type { ReactNode } from "react";
-import { useSheet } from "./Sheet.module";
+import type React from 'react'
+import type { ReactNode } from 'react'
+import { useSheet } from './Sheet.module'
+
 interface ISheet {
-  open: boolean;
-  onClose: () => void;
-  label: string;
-  fillHeight?: boolean;
-  children: ReactNode;
+  open: boolean
+  onClose: () => void
+  label: string
+  fillHeight?: boolean
+  children: ReactNode
 }
 
 export const Sheet: React.FC<ISheet> = ({
@@ -21,18 +22,20 @@ export const Sheet: React.FC<ISheet> = ({
     onClose,
     label,
     children,
-  });
-  if (!rendered) return null;
+  })
+  if (!rendered) return null
   return (
     <div
-      className={`fixed inset-0 z-40 flex items-end justify-center ${exiting ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 z-40 flex items-end justify-center ${exiting ? 'pointer-events-none' : ''}`}
       aria-hidden={exiting || undefined}
     >
       <button
         type="button"
         aria-label="Close"
-        onClick={() => requestClose()}
-        data-exiting={exiting ? "true" : undefined}
+        onClick={() => {
+          requestClose()
+        }}
+        data-exiting={exiting ? 'true' : undefined}
         className="overlay-scrim absolute inset-0 bg-surface-dark/45 animate-fade-in"
       />
       <div
@@ -41,9 +44,9 @@ export const Sheet: React.FC<ISheet> = ({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        data-exiting={exiting ? "true" : undefined}
+        data-exiting={exiting ? 'true' : undefined}
         onTransitionEnd={finishExit}
-        className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in focus:outline-none ${fillHeight ? "h-[calc(100dvh-56px)] rounded-t-2xl" : "max-h-[88dvh] rounded-t-sheet"}`}
+        className={`sheet relative flex w-full max-w-shell flex-col bg-surface-canvas pb-[max(var(--safe-bottom),20px)] shadow-sheet animate-sheet-in focus:outline-none ${fillHeight ? 'h-[calc(100dvh-56px)] rounded-t-2xl' : 'max-h-[88dvh] rounded-t-sheet'}`}
       >
         <div
           data-sheet-drag-handle
@@ -55,46 +58,44 @@ export const Sheet: React.FC<ISheet> = ({
         {children}
       </div>
     </div>
-  );
-};
+  )
+}
 
 interface ISheetSection {
-  title: string;
-  children: ReactNode;
+  title: string
+  children: ReactNode
 }
 
 export const SheetSection: React.FC<ISheetSection> = ({ title, children }) => {
   return (
     <section className="flex flex-col gap-1.5">
-      <h2 className="text-18 font-medium leading-25 text-ink">
-        {title}
-      </h2>
+      <h2 className="text-18 font-medium leading-25 text-ink">{title}</h2>
       {children}
     </section>
-  );
-};
+  )
+}
 
 interface ISheetBadge {
-  children: ReactNode;
-  tone?: "card" | "success" | "danger" | "teal" | "deleted";
+  children: ReactNode
+  tone?: 'card' | 'success' | 'danger' | 'teal' | 'deleted'
 }
 
 export const SheetBadge: React.FC<ISheetBadge> = ({
   children,
-  tone = "card",
+  tone = 'card',
 }) => {
   const tones = {
-    card: "bg-surface-card text-ink",
-    success: "bg-semantic-success text-ink",
-    danger: "bg-semantic-error text-ink-on-primary",
-    teal: "bg-brand-teal text-ink",
-    deleted: "bg-deleted-badge text-ink-muted uppercase tracking-pill",
-  } as const;
+    card: 'bg-surface-card text-ink',
+    success: 'bg-semantic-success text-ink',
+    danger: 'bg-semantic-error text-ink-on-primary',
+    teal: 'bg-brand-teal text-ink',
+    deleted: 'bg-deleted-badge text-ink-muted uppercase tracking-pill',
+  } as const
   return (
     <span
       className={`inline-flex items-center rounded-pill px-3 py-1 text-label font-medium ${tones[tone]}`}
     >
       {children}
     </span>
-  );
-};
+  )
+}

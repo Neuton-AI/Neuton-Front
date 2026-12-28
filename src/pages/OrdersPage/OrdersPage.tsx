@@ -1,18 +1,18 @@
-import type React from "react";
-import { BottomNav } from "@/components/BottomNav/BottomNav";
-import { ErrorState } from "@/components/feedback";
-import { Layout } from "@/components/Layout/Layout";
-import { PageHeader } from "@/components/PageHeader/PageHeader";
-import { NewOrderAction } from "./components/NewOrderAction/NewOrderAction";
-import { OrderFilters } from "./components/OrderFilters/OrderFilters";
-import { OrderRow } from "./components/OrderRow/OrderRow";
-import { OrdersEmpty } from "./components/OrdersEmpty/OrdersEmpty";
-import { useOrdersPage } from "./OrdersPage.module";
-import { OrdersSkeleton } from "./components/OrdersSkeleton/OrdersSkeleton";
+import type React from 'react'
+import { BottomNav } from '@/components/BottomNav/BottomNav'
+import { ErrorState } from '@/components/feedback'
+import { Layout } from '@/components/Layout/Layout'
+import { PageHeader } from '@/components/PageHeader/PageHeader'
+import { NewOrderAction } from './components/NewOrderAction/NewOrderAction'
+import { OrderFilters } from './components/OrderFilters/OrderFilters'
+import { OrderRow } from './components/OrderRow/OrderRow'
+import { OrdersEmpty } from './components/OrdersEmpty/OrdersEmpty'
+import { OrdersSkeleton } from './components/OrdersSkeleton/OrdersSkeleton'
+import { useOrdersPage } from './OrdersPage.module'
 
 export const OrdersPage: React.FC = () => {
-  const model = useOrdersPage();
-  const hasOrders = model.visibleOrders.length > 0;
+  const model = useOrdersPage()
+  const hasOrders = model.visibleOrders.length > 0
   return (
     <Layout
       className="shell"
@@ -52,5 +52,5 @@ export const OrdersPage: React.FC = () => {
       }
       footer={<BottomNav />}
     />
-  );
-};
+  )
+}

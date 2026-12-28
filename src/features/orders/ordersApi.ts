@@ -1,22 +1,48 @@
-import { analyticsKeys } from '@/features/analytics/keys';
-import { ordersKeys } from '@/features/orders/keys';
-import type { CancelOrderBody, CancelOrderResult, CreateOrderResult, OrderEditSnapshot, RecordPaymentBody, ReviewedCreateOrderBody, StatusFilter, UpdateOrderBody } from '@/features/orders/types';
-import { type Order, type OrderDetail } from '@/features/orders/types';
-import { apiFetch as onlineFetch, requestScopeSignal } from '@/lib/api';
-import { changed, projectStoredOrder, result, transaction } from '@/features/sync/store';
-import { syncDocuments } from '@/features/sync/engine';
-import { documentKey, scopeFor, type LocalDocument, type PendingWrite } from '@/features/sync/types';
-import { documentFetch as apiFetch } from '@/features/sync/documentsApi';
-import type { ShopId, UserId } from '@/lib/queryTypes';
-import { enabled } from '@/lib/queryTypes';
 import {
+  type QueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
   useMutation,
   useQuery,
   useQueryClient,
-  type UseMutationResult,
-  type UseQueryResult,
-  type QueryClient,
-} from '@tanstack/react-query';
+} from '@tanstack/react-query'
+import { z } from 'zod'
+import { analyticsKeys } from '@/features/analytics/keys'
+import { ordersKeys } from '@/features/orders/keys'
+import {
+  cancelOrderResultSchema,
+  createOrderResultSchema,
+  orderDetailSchema,
+  orderEditSnapshotSchema,
+  orderSchema,
+} from '@/features/orders/responseSchemas'
+import type {
+  CancelOrderBody,
+  CancelOrderResult,
+  CreateOrderResult,
+  Order,
+  OrderDetail,
+  OrderEditSnapshot,
+  RecordPaymentBody,
+  ReviewedCreateOrderBody,
+  StatusFilter,
+  UpdateOrderBody,
+} from '@/features/orders/types'
+import { documentFetchDecoded } from '@/features/sync/documentResponse'
+import { syncDocuments } from '@/features/sync/engine'
+import {
+  changed,
+  projectStoredOrder,
+  readDocument,
+  readPendingWrites,
+  transaction,
+} from '@/features/sync/store'
+import { documentKey, scopeFor } from '@/features/sync/types'
+import { requestScopeSignal } from '@/lib/api'
+import { apiFetchJson } from '@/lib/apiResponse'
+import type { ShopId, UserId } from '@/lib/queryTypes'
+import { enabled } from '@/lib/queryTypes'
+import { runInBackground } from '@/lib/runInBackground'
 
 export function useOrders(
   userId: UserId,
@@ -26,12 +52,18 @@ export function useOrders(
   return useQuery({
     queryKey: ordersKeys.orders(shopId, statusFilter),
     queryFn: ({ signal }) =>
-      apiFetch<{ orders: Order[]; total: number }>(
-        statusFilter === 'all' ? '/orders?limit=100' : `/orders?limit=100&status=${statusFilter}`,
+      documentFetchDecoded(
+        statusFilter === 'all'
+          ? '/orders?limit=100'
+          : `/orders?limit=100&status=${statusFilter}`,
         { userId, shopId, signal },
+        z.looseObject({
+          orders: z.array(orderSchema),
+          total: z.number(),
+        }),
       ),
     enabled: enabled(userId, shopId),
-  });
+  })
 }
 export function useOrder(
   userId: UserId,
@@ -41,39 +73,72 @@ export function useOrder(
   return useQuery({
     queryKey: ordersKeys.order(shopId, id),
     queryFn: ({ signal }) =>
-      apiFetch<{ order: OrderDetail }>(`/orders/${id}`, { userId, shopId, signal }),
+      documentFetchDecoded(
+        `/orders/${id}`,
+        {
+          userId,
+          shopId,
+          signal,
+        },
+        z.looseObject({
+          order: orderDetailSchema,
+        }),
+      ),
     enabled: enabled(userId, shopId) && Boolean(id),
-  });
+  })
 }
 
 export function useCreateOrder(
   userId: UserId,
   shopId: ShopId,
 ): UseMutationResult<CreateOrderResult, Error, ReviewedCreateOrderBody> {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
   return useMutation({
     retry: false,
     networkMode: 'always',
     mutationFn: (body: ReviewedCreateOrderBody) =>
-      apiFetch<CreateOrderResult>('/orders', {
-        method: 'POST',
-        userId,
-        shopId,
-        body,
-      }),
+      documentFetchDecoded(
+        '/orders',
+        {
+          method: 'POST',
+          userId,
+          shopId,
+          body,
+        },
+        createOrderResultSchema,
+      ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ordersKeys.ordersRoot });
-      void queryClient.invalidateQueries({ queryKey: analyticsKeys.dashboardRoot });
+      runInBackground(
+        queryClient.invalidateQueries({ queryKey: ordersKeys.ordersRoot }),
+      )
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.dashboardRoot,
+        }),
+      )
     },
-  });
+  })
 }
 
-export function useOrderForEdit(userId: UserId, shopId: ShopId, id: string, canEdit: boolean) {
+export function useOrderForEdit(
+  userId: UserId,
+  shopId: ShopId,
+  id: string,
+  canEdit: boolean,
+) {
   return useQuery({
     queryKey: ['order-for-edit', userId, shopId, id],
-    queryFn: ({ signal }) => onlineFetch<OrderEditSnapshot>(`/orders/${id}`, {
-      userId, shopId, signal, syncSnapshot: true,
-    }),
+    queryFn: ({ signal }) =>
+      apiFetchJson(
+        `/orders/${id}`,
+        {
+          userId,
+          shopId,
+          signal,
+          syncSnapshot: true,
+        },
+        orderEditSnapshotSchema,
+      ),
     enabled: canEdit && enabled(userId, shopId) && Boolean(id),
     staleTime: 0,
     gcTime: 0,
@@ -82,124 +147,240 @@ export function useOrderForEdit(userId: UserId, shopId: ShopId, id: string, canE
     networkMode: 'always',
     retry: false,
     refetchOnMount: 'always',
-  });
+  })
 }
 
 export function useUpdateOrder(userId: UserId, shopId: ShopId) {
-  return useOrderSnapshotMutation<UpdateOrderBody>(userId, shopId, 'PATCH', '');
+  return useOrderSnapshotMutation(userId, shopId, '', orderEditSnapshotSchema)
 }
 
 export function useUndoOrderDelivery(userId: UserId, shopId: ShopId) {
-  return useOrderSnapshotMutation<{ confirmedMarkedByMistake: true }>(userId, shopId, 'POST', '/undo-delivery');
+  return useOrderSnapshotMutation(
+    userId,
+    shopId,
+    '/undo-delivery',
+    orderEditSnapshotSchema,
+  )
 }
 
 export function useRecordOrderPayment(userId: UserId, shopId: ShopId) {
-  return useOrderSnapshotMutation<RecordPaymentBody>(userId, shopId, 'POST', '/payments');
+  return useOrderSnapshotMutation(
+    userId,
+    shopId,
+    '/payments',
+    orderEditSnapshotSchema,
+  )
 }
 
 export function useRecordOrderRefund(userId: UserId, shopId: ShopId) {
-  return useOrderSnapshotMutation<{ occurredAt: string }>(userId, shopId, 'POST', '/refund');
+  return useOrderSnapshotMutation(
+    userId,
+    shopId,
+    '/refund',
+    orderEditSnapshotSchema,
+  )
 }
 
 export function useCancelOrder(userId: UserId, shopId: ShopId) {
-  return useOrderSnapshotMutation<CancelOrderBody, CancelOrderResult>(userId, shopId, 'POST', '/cancel');
+  return useOrderSnapshotMutation(
+    userId,
+    shopId,
+    '/cancel',
+    cancelOrderResultSchema,
+  )
 }
 
-async function cacheOrderVersion(queryClient: QueryClient, userId: UserId, shopId: ShopId,
-  id: string, version: number, order: OrderDetail | null, signal?: AbortSignal) {
-  const scope = scopeFor(userId, shopId);
-  const key = documentKey(scope, 'order', id);
-  const queryKey = ordersKeys.order(shopId, id);
-  const data = order ?? { id };
+async function cacheOrderVersion(
+  queryClient: QueryClient,
+  userId: UserId,
+  shopId: ShopId,
+  id: string,
+  version: number,
+  order: OrderDetail | null,
+  signal?: AbortSignal,
+) {
+  const scope = scopeFor(userId, shopId)
+  const key = documentKey(scope, 'order', id)
+  const queryKey = ordersKeys.order(shopId, id)
+  const data = order ?? { id }
   const updateQuery = () => {
-    if (order) queryClient.setQueryData(queryKey, { order });
-    else queryClient.removeQueries({ queryKey, exact: true });
-  };
+    if (order) queryClient.setQueryData(queryKey, { order })
+    else queryClient.removeQueries({ queryKey, exact: true })
+  }
   try {
-    const accepted = await transaction(['documents', 'writes'], async tx => {
-      const docs = tx.objectStore('documents');
-      const current = await result<LocalDocument | undefined>(docs.get(key));
-      signal?.throwIfAborted();
-      if (order && current && (current.deleted || current.syncStatus === 'pending-push' || current.updatedAt > version)) {
-        return false;
+    const accepted = await transaction(['documents', 'writes'], async (tx) => {
+      const docs = tx.objectStore('documents')
+      const current = await readDocument(docs, key)
+      signal?.throwIfAborted()
+      if (
+        order &&
+        current &&
+        (current.deleted ||
+          current.syncStatus === 'pending-push' ||
+          current.updatedAt > version)
+      ) {
+        return false
       }
       if (!order) {
-        const writes = tx.objectStore('writes');
-        const pending = await result<PendingWrite[]>(writes.index('scope').getAll(scope.key));
-        signal?.throwIfAborted();
+        const writes = tx.objectStore('writes')
+        const pending = await readPendingWrites(writes, scope.key)
+        signal?.throwIfAborted()
         for (const write of pending) {
-          if (write.documentKey === key) writes.delete(write.key);
+          if (write.documentKey === key) writes.delete(write.key)
         }
       }
-      docs.put(projectStoredOrder({ key, scope: scope.key, kind: 'order', id, deleted: !order,
-        updatedAt: version, serverVersion: version, serverData: data, data, syncStatus: 'synced',
-        lastSyncedAt: Date.now() }));
-      return true;
-    });
-    signal?.throwIfAborted();
+      docs.put(
+        projectStoredOrder({
+          key,
+          scope: scope.key,
+          kind: 'order',
+          id,
+          deleted: !order,
+          updatedAt: version,
+          serverVersion: version,
+          serverData: data,
+          data,
+          syncStatus: 'synced',
+          lastSyncedAt: Date.now(),
+        }),
+      )
+      return true
+    })
+    signal?.throwIfAborted()
     if (accepted) {
-      updateQuery();
-      changed();
+      updateQuery()
+      changed()
     }
   } catch {
     if (!signal?.aborted) {
-      updateQuery();
-      void syncDocuments(scope, { userId, shopId }, { force: true, queueIfRunning: true }).catch(() => undefined);
+      updateQuery()
+      void syncDocuments(
+        scope,
+        { userId, shopId },
+        { force: true, queueIfRunning: true },
+      ).catch(() => undefined)
     }
   }
 }
 
 export function useCacheOrderSnapshot(userId: UserId, shopId: ShopId) {
-  const client = useQueryClient();
-  return (snapshot: OrderEditSnapshot) => cacheOrderVersion(client, userId, shopId, snapshot.order.id,
-    snapshot.syncVersion, snapshot.order, requestScopeSignal(userId, shopId));
+  const client = useQueryClient()
+  return (snapshot: OrderEditSnapshot) =>
+    cacheOrderVersion(
+      client,
+      userId,
+      shopId,
+      snapshot.order.id,
+      snapshot.syncVersion,
+      snapshot.order,
+      requestScopeSignal(userId, shopId),
+    )
 }
 
-function useOrderSnapshotMutation<Body, Result extends OrderEditSnapshot | CancelOrderResult = OrderEditSnapshot>(
-  userId: UserId, shopId: ShopId, method: 'PATCH' | 'POST', action: string,
-) {
-  const queryClient = useQueryClient();
+type OrderActionBodies = {
+  '': UpdateOrderBody
+  '/undo-delivery': { confirmedMarkedByMistake: true }
+  '/payments': RecordPaymentBody
+  '/refund': { occurredAt: string }
+  '/cancel': CancelOrderBody
+}
+type OrderAction = keyof OrderActionBodies
+function useOrderSnapshotMutation<
+  Action extends OrderAction,
+  Result extends OrderEditSnapshot | CancelOrderResult,
+>(userId: UserId, shopId: ShopId, action: Action, schema: z.ZodType<Result>) {
+  const queryClient = useQueryClient()
   return useMutation({
     retry: false,
     networkMode: 'always',
-    mutationFn: async ({ id, baseVersion, body, mutationId, version }: {
-      id: string; baseVersion: number; body: Body; mutationId: string; version: number;
+    mutationFn: async ({
+      id,
+      baseVersion,
+      body,
+      mutationId,
+      version,
+    }: {
+      id: string
+      baseVersion: number
+      body: OrderActionBodies[Action]
+      mutationId: string
+      version: number
     }) => {
-      const signal = requestScopeSignal(userId, shopId);
-      const snapshot = await onlineFetch<Result>(`/orders/${id}${action}`, {
-        method, userId, shopId, signal, body,
-        sync: { id: mutationId, updatedAt: version, baseVersion },
-      });
-      if ('order' in snapshot) await cacheOrderVersion(queryClient, userId, shopId, id, snapshot.syncVersion, snapshot.order, signal);
-      else await cacheOrderVersion(queryClient, userId, shopId, id, version, null, signal);
-      return snapshot;
+      const signal = requestScopeSignal(userId, shopId)
+      const snapshot = await apiFetchJson(
+        `/orders/${id}${action}`,
+        {
+          method: action === '' ? 'PATCH' : 'POST',
+          userId,
+          shopId,
+          signal,
+          body,
+          sync: { id: mutationId, updatedAt: version, baseVersion },
+        },
+        schema,
+      )
+      if ('order' in snapshot)
+        await cacheOrderVersion(
+          queryClient,
+          userId,
+          shopId,
+          id,
+          snapshot.syncVersion,
+          snapshot.order,
+          signal,
+        )
+      else
+        await cacheOrderVersion(
+          queryClient,
+          userId,
+          shopId,
+          id,
+          version,
+          null,
+          signal,
+        )
+      return snapshot
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ordersKeys.ordersRoot });
-      void queryClient.invalidateQueries({ queryKey: analyticsKeys.dashboardRoot });
+      runInBackground(
+        queryClient.invalidateQueries({ queryKey: ordersKeys.ordersRoot }),
+      )
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.dashboardRoot,
+        }),
+      )
     },
-  });
+  })
 }
 
 export function useMarkOrderDelivered(
   userId: UserId,
   shopId: ShopId,
-): UseMutationResult<{ order: OrderDetail }, Error, { id: string }> {
-  const queryClient = useQueryClient();
+): UseMutationResult<{ order: Pick<Order, 'status'> }, Error, { id: string }> {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id }) =>
-      apiFetch<{ order: OrderDetail }>(`/orders/${id}/verify`, {
-        method: 'POST',
-        userId,
-        shopId,
-      }),
+      documentFetchDecoded(
+        `/orders/${id}/verify`,
+        {
+          method: 'POST',
+          userId,
+          shopId,
+        },
+        z.looseObject({
+          order: orderSchema.pick({ status: true }),
+        }),
+      ),
     onSuccess: (data, { id }) => {
-      const key = ordersKeys.order(shopId, id);
+      const key = ordersKeys.order(shopId, id)
       queryClient.setQueryData<{ order: OrderDetail }>(key, (old) =>
         old ? { order: { ...old.order, status: data.order.status } } : old,
-      );
-      void queryClient.invalidateQueries({ queryKey: key });
-      void queryClient.invalidateQueries({ queryKey: ordersKeys.ordersRoot });
+      )
+      runInBackground(queryClient.invalidateQueries({ queryKey: key }))
+      runInBackground(
+        queryClient.invalidateQueries({ queryKey: ordersKeys.ordersRoot }),
+      )
     },
-  });
+  })
 }

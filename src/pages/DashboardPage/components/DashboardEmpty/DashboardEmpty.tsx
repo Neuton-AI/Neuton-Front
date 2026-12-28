@@ -1,8 +1,8 @@
-import type React from "react";
-import { BottomNav } from "@/components/BottomNav/BottomNav";
+import type React from 'react'
+import { BottomNav } from '@/components/BottomNav/BottomNav'
 
 interface IDashboardEmpty {
-  onSetUp: () => void;
+  onSetUp: () => void
 }
 
 export const DashboardEmpty: React.FC<IDashboardEmpty> = ({ onSetUp }) => {
@@ -24,5 +24,5 @@ export const DashboardEmpty: React.FC<IDashboardEmpty> = ({ onSetUp }) => {
       </div>
       <BottomNav />
     </div>
-  );
-};
+  )
+}

@@ -1,9 +1,9 @@
-import type React from "react";
-import { IconClose } from "@/components/icons";
-import type { RecipeEditPageModel } from "../../RecipeEditPage.module";
+import type React from 'react'
+import { IconClose } from '@/components/icons'
+import type { RecipeEditPageModel } from '../../RecipeEditPage.module'
 
 interface IRecipeEditHeader {
-  model: RecipeEditPageModel;
+  model: RecipeEditPageModel
 }
 
 export const RecipeEditHeader: React.FC<IRecipeEditHeader> = ({ model }) => {
@@ -32,11 +32,11 @@ export const RecipeEditHeader: React.FC<IRecipeEditHeader> = ({ model }) => {
         </button>
       ) : null}
     </header>
-  );
-};
+  )
+}
 
 interface IRecipeEditTabs {
-  model: RecipeEditPageModel;
+  model: RecipeEditPageModel
 }
 
 export const RecipeEditTabs: React.FC<IRecipeEditTabs> = ({ model }) => {
@@ -46,7 +46,7 @@ export const RecipeEditTabs: React.FC<IRecipeEditTabs> = ({ model }) => {
       role="tablist"
       aria-label="Recipe editor sections"
     >
-      {["Ingredients", "Preparation"].map((label, index) => (
+      {['Ingredients', 'Preparation'].map((label, index) => (
         <button
           key={label}
           type="button"
@@ -55,13 +55,17 @@ export const RecipeEditTabs: React.FC<IRecipeEditTabs> = ({ model }) => {
           aria-controls={`recipe-panel-${index}`}
           id={`recipe-tab-${index}`}
           tabIndex={model.page === index ? 0 : -1}
-          onClick={(event) => model.selectPage(index, event.detail > 0)}
-          onKeyDown={(event) => model.onTabKeyDown(event, index)}
-          className={`rounded-pill px-3 py-1 text-label ${model.page === index ? "bg-surface-dark text-ink-on-dark" : "text-ink-muted"}`}
+          onClick={(event) => {
+            model.selectPage(index, event.detail > 0)
+          }}
+          onKeyDown={(event) => {
+            model.onTabKeyDown(event, index)
+          }}
+          className={`rounded-pill px-3 py-1 text-label ${model.page === index ? 'bg-surface-dark text-ink-on-dark' : 'text-ink-muted'}`}
         >
           {label}
         </button>
       ))}
     </div>
-  );
-};
+  )
+}

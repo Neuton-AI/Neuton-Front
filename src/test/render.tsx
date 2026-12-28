@@ -1,7 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, renderHook, type RenderOptions, type RenderResult } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
-import { MemoryRouter, type MemoryRouterProps } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  type RenderOptions,
+  type RenderResult,
+  render,
+  renderHook,
+} from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { MemoryRouter, type MemoryRouterProps } from 'react-router-dom'
 
 export function createTestQueryClient(): QueryClient {
   return new QueryClient({
@@ -9,7 +14,7 @@ export function createTestQueryClient(): QueryClient {
       queries: { retry: false, gcTime: 0, staleTime: 0 },
       mutations: { retry: false },
     },
-  });
+  })
 }
 
 export function renderWithRouter(
@@ -21,25 +26,25 @@ export function renderWithRouter(
     initialIndex,
     ...options
   }: {
-    route?: string;
-    queryClient?: QueryClient;
-    initialEntries?: string[];
-    initialIndex?: number;
+    route?: string
+    queryClient?: QueryClient
+    initialEntries?: string[]
+    initialIndex?: number
   } & RenderOptions = {},
 ): RenderResult {
   const routerProps: MemoryRouterProps = {
     initialEntries: initialEntries ?? [route],
     initialIndex,
     future: { v7_startTransition: true, v7_relativeSplatPath: true },
-  };
-  const client = queryClient ?? createTestQueryClient();
+  }
+  const client = queryClient ?? createTestQueryClient()
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <MemoryRouter {...routerProps}>{children}</MemoryRouter>
     </QueryClientProvider>
-  );
+  )
 
-  return render(ui, { wrapper: Wrapper, ...options });
+  return render(ui, { wrapper: Wrapper, ...options })
 }
 
 export function renderHookWithProviders<T, P>(
@@ -59,14 +64,10 @@ export function renderHookWithProviders<T, P>(
         {children}
       </MemoryRouter>
     </QueryClientProvider>
-  );
-  return { ...renderHook(hook, { wrapper, initialProps }), queryClient };
+  )
+  return { ...renderHook(hook, { wrapper, initialProps }), queryClient }
 }
 
 export function makeFile(name: string, type: string, bytes = 'x'): File {
-  return new File([bytes], name, { type });
-}
-
-export function flush(): Promise<void> {
-  return Promise.resolve().then(() => undefined);
+  return new File([bytes], name, { type })
 }

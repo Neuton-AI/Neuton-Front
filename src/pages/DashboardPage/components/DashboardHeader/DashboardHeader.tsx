@@ -1,15 +1,16 @@
-import type React from "react";
-import { IconStore } from "@/components/icons";
-import type { DashboardPageModel } from "../../DashboardPage.module";
+import type React from 'react'
+import { IconStore } from '@/components/icons'
+import type { DashboardPageModel } from '../../DashboardPage.module'
 
-interface IDashboardHeader extends Pick<
-  DashboardPageModel,
-  "dateLabel" | "memberships" | "activeShopId" | "setActiveShopId"
-> {
+interface IDashboardHeader
+  extends Pick<
+    DashboardPageModel,
+    'dateLabel' | 'memberships' | 'activeShopId' | 'setActiveShopId'
+  > {
   memberships: Pick<
     DashboardPageModel,
-    "dateLabel" | "memberships" | "activeShopId" | "setActiveShopId"
-  >["memberships"];
+    'dateLabel' | 'memberships' | 'activeShopId' | 'setActiveShopId'
+  >['memberships']
 }
 
 export const DashboardHeader: React.FC<IDashboardHeader> = ({
@@ -24,16 +25,16 @@ export const DashboardHeader: React.FC<IDashboardHeader> = ({
         {dateLabel}
       </p>
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-title text-ink">
-          Dashboard
-        </h1>
+        <h1 className="font-display text-title text-ink">Dashboard</h1>
         {memberships.length > 1 && activeShopId ? (
           <label className="flex items-center gap-1.5 rounded-full border border-hairline bg-surface-canvas py-1.5 pl-3 pr-2 text-13 font-medium text-ink">
             <IconStore className="h-4 w-4 text-ink-on-dark-soft" />
             <span className="sr-only">Active shop</span>
             <select
               value={activeShopId}
-              onChange={(event) => setActiveShopId(event.target.value)}
+              onChange={(event) => {
+                setActiveShopId(event.target.value)
+              }}
               className="max-w-28 bg-transparent font-medium text-ink"
             >
               {memberships.map((row) => (
@@ -46,5 +47,5 @@ export const DashboardHeader: React.FC<IDashboardHeader> = ({
         ) : null}
       </div>
     </header>
-  );
-};
+  )
+}

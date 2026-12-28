@@ -1,60 +1,58 @@
-import { useState, type FormEvent } from "react";
-import type { ManualProductInput } from "@/features/recipes/types";
+import { type FormEvent, useState } from 'react'
 import {
   measurementUnits,
   packageBaseUnit,
   type RecipeUsageContext,
-} from "@/features/recipes/measurementUnits";
+} from '@/features/recipes/measurementUnits'
+import type { ManualProductInput } from '@/features/recipes/types'
 
 export type ProductDetails = Pick<
   ManualProductInput,
-  "name" | "price" | "packageSize" | "packageUnit" | "quantity" | "rawSrcUnit"
->;
+  'name' | 'price' | 'packageSize' | 'packageUnit' | 'quantity' | 'rawSrcUnit'
+>
 
 export const packageUnits = [
-  ["g", "Grams"],
-  ["kg", "Kilograms"],
-  ["ml", "Milliliters"],
-  ["l", "Liters"],
-  ["pcs", "Pieces"],
-] as const;
+  ['g', 'Grams'],
+  ['kg', 'Kilograms'],
+  ['ml', 'Milliliters'],
+  ['l', 'Liters'],
+  ['pcs', 'Pieces'],
+] as const
 
-export function useManualProductForm({
-  onSave,
-  busy,
-  currency,
-}: {
-  onSave: (details: ProductDetails) => void;
-  busy: boolean;
-  currency: string;
-  ingredient?: { rawMaterialName: string } & RecipeUsageContext;
+export function useManualProductForm(input: {
+  onSave: (details: ProductDetails) => void
+  busy: boolean
+  currency: string
+  ingredient?: { rawMaterialName: string } & RecipeUsageContext
 }) {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [size, setSize] = useState("");
-  const [unit, setUnit] = useState<ProductDetails["packageUnit"]>("g");
-  const [usageAmount, setUsageAmount] = useState("");
-  const [usageUnit, setUsageUnit] = useState("g");
-  const usageUnits = measurementUnits[packageBaseUnit(unit)];
-  const [open, setOpen] = useState(false);
-  const [validation, setValidation] = useState<string | null>(null);
+  const { onSave, busy, currency } = input
+  const [name, setName] = useState('')
+  const [price, setPrice] = useState('')
+  const [size, setSize] = useState('')
+  const [unit, setUnit] = useState<ProductDetails['packageUnit']>('g')
+  const [usageAmount, setUsageAmount] = useState('')
+  const [usageUnit, setUsageUnit] = useState('g')
+  const usageUnits = measurementUnits[packageBaseUnit(unit)]
+  const [open, setOpen] = useState(false)
+  const [validation, setValidation] = useState<string | null>(null)
   const currencySymbol =
-    new Intl.NumberFormat("en", { style: "currency", currency })
+    new Intl.NumberFormat('en', { style: 'currency', currency })
       .formatToParts(0)
-      .find((part) => part.type === "currency")?.value ?? currency;
+      .find((part) => part.type === 'currency')?.value ?? currency
 
-  function changePackageUnit(next: ProductDetails["packageUnit"]) {
+  function changePackageUnit(next: ProductDetails['packageUnit']) {
     if (packageBaseUnit(unit) !== packageBaseUnit(next)) {
-      setUsageAmount("");
-      setUsageUnit(packageBaseUnit(next));
+      setUsageAmount('')
+      setUsageUnit(packageBaseUnit(next))
     }
-    setUnit(next);
-    setOpen(false);
+    setUnit(next)
+    setOpen(false)
   }
 
   function changeUsageUnit(next: string) {
-    const from = usageUnits.find((entry) => entry.unit === usageUnit)!;
-    const to = usageUnits.find((entry) => entry.unit === next)!;
+    const from = usageUnits.find((entry) => entry.unit === usageUnit)
+    const to = usageUnits.find((entry) => entry.unit === next)
+    if (!from || !to) return
     if (usageAmount.trim() && Number.isFinite(Number(usageAmount))) {
       setUsageAmount(
         String(
@@ -62,14 +60,14 @@ export function useManualProductForm({
             ((Number(usageAmount) * from.ratio) / to.ratio).toPrecision(12),
           ),
         ),
-      );
+      )
     }
-    setUsageUnit(next);
+    setUsageUnit(next)
   }
 
   function submit(event: FormEvent) {
-    event.preventDefault();
-    if (busy) return;
+    event.preventDefault()
+    if (busy) return
     if (
       !usageAmount.trim() ||
       !Number.isFinite(Number(usageAmount)) ||
@@ -77,8 +75,8 @@ export function useManualProductForm({
       Number(usageAmount) > 999999999.999 ||
       !usageUnits.some((entry) => entry.unit === usageUnit)
     ) {
-      setValidation("Enter a positive amount used in this recipe.");
-      return;
+      setValidation('Enter a positive amount used in this recipe.')
+      return
     }
     if (
       !name.trim() ||
@@ -92,12 +90,12 @@ export function useManualProductForm({
       Number(size) > 999999999.999
     ) {
       setValidation(
-        "Enter a product name, valid price and positive package size.",
-      );
-      return;
+        'Enter a product name, valid price and positive package size.',
+      )
+      return
     }
-    setValidation(null);
-    setOpen(false);
+    setValidation(null)
+    setOpen(false)
     onSave({
       name: name.trim(),
       price: Number(price),
@@ -105,7 +103,7 @@ export function useManualProductForm({
       packageUnit: unit,
       quantity: Number(usageAmount),
       rawSrcUnit: usageUnit,
-    });
+    })
   }
 
   return {
@@ -127,5 +125,5 @@ export function useManualProductForm({
     changePackageUnit,
     changeUsageUnit,
     submit,
-  };
+  }
 }

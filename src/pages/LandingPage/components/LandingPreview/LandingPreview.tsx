@@ -1,9 +1,10 @@
-import type React from "react";
+import type React from 'react'
+
 const LINES = [
-  ["Butter, salted · 2 kg", "$16.40"],
-  ["Flour, pastry · 10 kg", "$14.20"],
-  ["Vanilla beans · 12", "$21.50"],
-];
+  ['Butter, salted · 2 kg', '$16.40'],
+  ['Flour, pastry · 10 kg', '$14.20'],
+  ['Vanilla beans · 12', '$21.50'],
+]
 
 export const LandingPreview: React.FC = () => {
   return (
@@ -79,5 +80,5 @@ export const LandingPreview: React.FC = () => {
         </svg>
       </div>
     </section>
-  );
-};
+  )
+}

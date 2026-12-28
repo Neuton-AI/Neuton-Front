@@ -1,27 +1,27 @@
-import type { ReceiptStatus } from "@/features/receipts/types";
-import { CatalogStatusIcon } from "./CatalogStatusIcon";
-import { useCatalogStatusTag } from "./CatalogStatusTag.module";
-import "./CatalogStatusTag.css";
+import type { ReceiptStatus } from '@/features/receipts/types'
+import { CatalogStatusIcon } from './CatalogStatusIcon'
+import { useCatalogStatusTag } from './CatalogStatusTag.module'
+import './CatalogStatusTag.css'
 
-export type CatalogStatus = ReceiptStatus | "uploading";
+export type CatalogStatus = ReceiptStatus | 'uploading'
 
 const LABELS: Record<CatalogStatus, string> = {
-  uploading: "Uploading",
-  pending: "Pending",
-  processing: "Processing",
-  unverified: "Unverified",
-  verified: "Verified",
-  failed: "Failed",
-};
+  uploading: 'Uploading',
+  pending: 'Pending',
+  processing: 'Processing',
+  unverified: 'Unverified',
+  verified: 'Verified',
+  failed: 'Failed',
+}
 
 export function CatalogStatusTag({ status }: { status: CatalogStatus }) {
-  return <StatusTag key={status} status={status} />;
+  return <StatusTag key={status} status={status} />
 }
 
 function StatusTag({ status }: { status: CatalogStatus }) {
   const { expanded, labelWidth, labelRef, toggle, handleTransitionEnd } =
-    useCatalogStatusTag();
-  const label = LABELS[status];
+    useCatalogStatusTag()
+  const label = LABELS[status]
 
   return (
     <button
@@ -39,5 +39,5 @@ function StatusTag({ status }: { status: CatalogStatus }) {
       </span>
       <CatalogStatusIcon status={status} />
     </button>
-  );
+  )
 }

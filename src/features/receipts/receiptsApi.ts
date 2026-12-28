@@ -1,23 +1,30 @@
-import { analyticsKeys } from '@/features/analytics/keys';
-import { inventoryKeys } from '@/features/inventory/keys';
-import { receiptsKeys } from '@/features/receipts/keys';
 import {
-  type Receipt,
-  type ReceiptDetail,
-  type ReceiptSummary,
-  type VerifyReceiptBody,
-  type VerifyReceiptOutcome,
-} from '@/features/receipts/types';
-import { documentFetch as apiFetch } from '@/features/sync/documentsApi';
-import type { ShopId, UserId } from '@/lib/queryTypes';
-import { enabled } from '@/lib/queryTypes';
-import {
+  type UseMutationResult,
+  type UseQueryResult,
   useMutation,
   useQuery,
   useQueryClient,
-  type UseMutationResult,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+} from '@tanstack/react-query'
+import { z } from 'zod'
+import { analyticsKeys } from '@/features/analytics/keys'
+import { inventoryKeys } from '@/features/inventory/keys'
+import { receiptsKeys } from '@/features/receipts/keys'
+import {
+  receiptDetailSchema,
+  receiptSchema,
+  receiptSummarySchema,
+  verifyReceiptOutcomeSchema,
+} from '@/features/receipts/responseSchemas'
+import type {
+  ReceiptDetail,
+  ReceiptSummary,
+  VerifyReceiptBody,
+  VerifyReceiptOutcome,
+} from '@/features/receipts/types'
+import { documentFetchDecoded } from '@/features/sync/documentResponse'
+import type { ShopId, UserId } from '@/lib/queryTypes'
+import { enabled } from '@/lib/queryTypes'
+import { runInBackground } from '@/lib/runInBackground'
 
 export function useReceipts(
   userId: UserId,
@@ -27,9 +34,19 @@ export function useReceipts(
   return useQuery({
     queryKey: receiptsKeys.receipts(shopId),
     queryFn: ({ signal }) =>
-      apiFetch<{ receipts: ReceiptSummary[] }>('/receipts?limit=50', { userId, shopId, signal }),
+      documentFetchDecoded(
+        '/receipts?limit=50',
+        {
+          userId,
+          shopId,
+          signal,
+        },
+        z.looseObject({
+          receipts: z.array(receiptSummarySchema),
+        }),
+      ),
     enabled: enabled(userId, shopId) && active,
-  });
+  })
 }
 
 export function useReceipt(
@@ -40,14 +57,20 @@ export function useReceipt(
   return useQuery({
     queryKey: receiptsKeys.receipt(shopId, id),
     queryFn: ({ signal }) =>
-      apiFetch<{ receipt: ReceiptDetail }>(`/receipts/${id}`, {
-        userId,
-        shopId,
-        signal,
-      }),
+      documentFetchDecoded(
+        `/receipts/${id}`,
+        {
+          userId,
+          shopId,
+          signal,
+        },
+        z.looseObject({
+          receipt: receiptDetailSchema,
+        }),
+      ),
     enabled: enabled(userId, shopId) && Boolean(id),
     networkMode: 'always',
-  });
+  })
 }
 
 export function useVerifyReceipt(
@@ -58,48 +81,72 @@ export function useVerifyReceipt(
   Error,
   { id: string; body: VerifyReceiptBody }
 > {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, body }) =>
-      apiFetch<VerifyReceiptOutcome>(`/receipts/${id}/verify`, {
-        method: 'POST',
-        userId,
-        shopId,
-        body,
-      }),
+      documentFetchDecoded(
+        `/receipts/${id}/verify`,
+        {
+          method: 'POST',
+          userId,
+          shopId,
+          body,
+        },
+        verifyReceiptOutcomeSchema,
+      ),
     onSuccess: (data, { id }) => {
-      const key = receiptsKeys.receipt(shopId, id);
+      const key = receiptsKeys.receipt(shopId, id)
       queryClient.setQueryData<{ receipt: ReceiptDetail }>(key, (old) =>
         old ? { receipt: { ...old.receipt, status: data.status } } : old,
-      );
-      void queryClient.invalidateQueries({ queryKey: key });
-      void queryClient.invalidateQueries({ queryKey: receiptsKeys.receipts(shopId) });
-      void queryClient.invalidateQueries({ queryKey: inventoryKeys.inventory(shopId) });
-      void queryClient.invalidateQueries({ queryKey: analyticsKeys.dashboardRoot });
+      )
+      runInBackground(queryClient.invalidateQueries({ queryKey: key }))
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: receiptsKeys.receipts(shopId),
+        }),
+      )
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: inventoryKeys.inventory(shopId),
+        }),
+      )
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.dashboardRoot,
+        }),
+      )
     },
-  });
+  })
 }
 
 export function useUpdateReceiptMerchant(userId: UserId, shopId: ShopId) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
   return useMutation({
     networkMode: 'always',
     mutationFn: ({ id, merchantName }: { id: string; merchantName: string }) =>
-      apiFetch<{ receipt: Receipt }>(`/receipts/${id}`, {
-        method: 'PATCH',
-        userId,
-        shopId,
-        body: { merchantName },
-      }),
+      documentFetchDecoded(
+        `/receipts/${id}`,
+        {
+          method: 'PATCH',
+          userId,
+          shopId,
+          body: { merchantName },
+        },
+        z.looseObject({
+          receipt: receiptSchema,
+        }),
+      ),
     onSuccess: (data, { id }) => {
-      const key = receiptsKeys.receipt(shopId, id);
+      const key = receiptsKeys.receipt(shopId, id)
       queryClient.setQueryData<{ receipt: ReceiptDetail }>(key, (old) =>
         old ? { receipt: { ...old.receipt, ...data.receipt } } : old,
-      );
-      void queryClient.invalidateQueries({ queryKey: key });
-      void queryClient.invalidateQueries({
-        queryKey: receiptsKeys.receipts(shopId),
-      });
+      )
+      runInBackground(queryClient.invalidateQueries({ queryKey: key }))
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: receiptsKeys.receipts(shopId),
+        }),
+      )
     },
-  });
+  })
 }

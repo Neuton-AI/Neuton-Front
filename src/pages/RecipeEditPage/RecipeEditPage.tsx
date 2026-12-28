@@ -1,80 +1,102 @@
-import type React from "react";
-import { BarcodeScanner } from "@/components/BarcodeScanner/BarcodeScanner";
-import { ErrorState, InlineNotice, Spinner } from "@/components/feedback";
-import { IngredientsPanel } from "./components/IngredientsPanel/IngredientsPanel";
-import { PreparationPanel } from "./components/PreparationPanel/PreparationPanel";
-import { RecipeEditFooter } from "./components/RecipeEditFooter/RecipeEditFooter";
+import type React from 'react'
+import { BarcodeScanner } from '@/components/BarcodeScanner/BarcodeScanner'
+import { ErrorState, InlineNotice, Spinner } from '@/components/feedback'
+import { runInBackground } from '@/lib/runInBackground'
+import { IngredientsPanel } from './components/IngredientsPanel/IngredientsPanel'
+import { PreparationPanel } from './components/PreparationPanel/PreparationPanel'
+import { RecipeEditFooter } from './components/RecipeEditFooter/RecipeEditFooter'
 import {
   RecipeEditHeader,
   RecipeEditTabs,
-} from "./components/RecipeEditHeader/RecipeEditHeader";
+} from './components/RecipeEditHeader/RecipeEditHeader'
 import {
-  useRecipeEditPage,
   type RecipeEditPageModel,
-} from "./RecipeEditPage.module";
+  useRecipeEditPage,
+} from './RecipeEditPage.module'
 
 export const RecipeEditPage: React.FC = () => {
-  return <RecipeEditView model={useRecipeEditPage()} />;
-};
-
-interface IRecipeEditView {
-  model: RecipeEditPageModel;
+  return <RecipeEditView model={useRecipeEditPage()} />
 }
 
-export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
-  const { draft, recipe, busy, canManage } = model;
-  const scanner = canManage && model.scanIngredient ? (
-    <BarcodeScanner
-      onDetected={(barcode) => void model.linkBarcode(barcode)}
-      onClose={model.closeScanner}
-      busy={model.scanBusy}
-      error={model.scanError}
-      ingredient={model.scanIngredient}
-      currency={model.scanCurrency}
-      onManualSave={(details) => void model.linkManualProduct(details)}
-      onModeChange={model.clearScanError}
-      startInManualMode={model.linkingFromDetails}
-    />
-  ) : null;
+interface IRecipeEditView {
+  model: RecipeEditPageModel
+}
+
+const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
+  const { draft, recipe, busy, canManage } = model
+  const scanner =
+    canManage && model.scanIngredient ? (
+      <BarcodeScanner
+        onDetected={(barcode) => {
+          runInBackground(model.linkBarcode(barcode))
+        }}
+        onClose={model.closeScanner}
+        busy={model.scanBusy}
+        error={model.scanError}
+        ingredient={model.scanIngredient}
+        currency={model.scanCurrency}
+        onManualSave={(details) => {
+          runInBackground(model.linkManualProduct(details))
+        }}
+        onModeChange={model.clearScanError}
+        startInManualMode={model.linkingFromDetails}
+      />
+    ) : null
 
   if (model.linkingFromDetails) {
-    if (!model.loading && scanner && !model.scanIngredient?.linked) return scanner;
+    if (!model.loading && scanner && !model.scanIngredient?.linked)
+      return scanner
     return (
       <main className="mx-auto flex min-h-dvh max-w-shell flex-col items-start gap-4 bg-surface-canvas px-4 pt-[max(var(--safe-top),16px)]">
-        <button type="button" className="text-brand-primary-active" onClick={model.close}>
+        <button
+          type="button"
+          className="text-brand-primary-active"
+          onClick={model.close}
+        >
           Back to recipe
         </button>
         {model.loading ? (
-          <div role="status" aria-label="Loading ingredient"><Spinner /></div>
+          <div role="status" aria-label="Loading ingredient">
+            <Spinner />
+          </div>
         ) : (
-          <ErrorState message={model.error ?? "This ingredient is unavailable for linking."} />
+          <ErrorState
+            message={
+              model.error ?? 'This ingredient is unavailable for linking.'
+            }
+          />
         )}
       </main>
-    );
+    )
   }
 
   return (
     <main className="mx-auto flex h-[100dvh] max-w-shell flex-col bg-surface-canvas pt-[max(var(--safe-top),16px)]">
       <RecipeEditHeader model={model} />
-      {canManage && model.conflicts?.map((field) => (
-        <div key={field} role="status" className="px-4 py-2 text-sm">
-          {field} changed elsewhere while you were editing.
-          <button
-            type="button"
-            className="mx-2 underline"
-            onClick={() => model.resolveConflict(field, "local")}
-          >
-            Keep my change
-          </button>
-          <button
-            type="button"
-            className="underline"
-            onClick={() => model.resolveConflict(field, "server")}
-          >
-            Use server change
-          </button>
-        </div>
-      ))}
+      {canManage &&
+        model.conflicts.map((field) => (
+          <div key={field} role="status" className="px-4 py-2 text-sm">
+            {field} changed elsewhere while you were editing.
+            <button
+              type="button"
+              className="mx-2 underline"
+              onClick={() => {
+                model.resolveConflict(field, 'local')
+              }}
+            >
+              Keep my change
+            </button>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                model.resolveConflict(field, 'server')
+              }}
+            >
+              Use server change
+            </button>
+          </div>
+        ))}
       {model.loading ? (
         <div
           role="status"
@@ -103,8 +125,8 @@ export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
         <form
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={(event) => {
-            event.preventDefault();
-            void model.save();
+            event.preventDefault()
+            runInBackground(model.save())
           }}
           noValidate
         >
@@ -127,5 +149,5 @@ export const RecipeEditView: React.FC<IRecipeEditView> = ({ model }) => {
       ) : null}
       {scanner}
     </main>
-  );
-};
+  )
+}

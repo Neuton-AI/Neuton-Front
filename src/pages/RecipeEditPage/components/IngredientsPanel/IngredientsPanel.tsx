@@ -1,19 +1,19 @@
-import type React from "react";
-import { IconPlus } from "@/components/icons";
-import type { RecipeEditPageModel } from "../../RecipeEditPage.module";
-import { IngredientRow } from "../IngredientRow/IngredientRow";
-import { RecipeIdentity } from "../RecipeIdentity/RecipeIdentity";
+import type React from 'react'
+import { IconPlus } from '@/components/icons'
+import type { RecipeEditPageModel } from '../../RecipeEditPage.module'
+import { IngredientRow } from '../IngredientRow/IngredientRow'
+import { RecipeIdentity } from '../RecipeIdentity/RecipeIdentity'
 
 const addClassName =
-  "flex h-10 w-full items-center justify-center gap-2 rounded-input border border-dashed border-ink-muted-soft text-sm font-medium text-brand-primary-active";
+  'flex h-10 w-full items-center justify-center gap-2 rounded-input border border-dashed border-ink-muted-soft text-sm font-medium text-brand-primary-active'
 
 interface IIngredientsPanel {
-  model: RecipeEditPageModel;
+  model: RecipeEditPageModel
 }
 
 export const IngredientsPanel: React.FC<IIngredientsPanel> = ({ model }) => {
-  const draft = model.draft;
-  if (!draft) return null;
+  const draft = model.draft
+  if (!draft) return null
   return (
     <div
       role="tabpanel"
@@ -28,10 +28,7 @@ export const IngredientsPanel: React.FC<IIngredientsPanel> = ({ model }) => {
           className="flex flex-col gap-2.5"
           aria-labelledby="edit-ingredients"
         >
-          <h2
-            id="edit-ingredients"
-            className="text-18 font-medium leading-6"
-          >
+          <h2 id="edit-ingredients" className="text-18 font-medium leading-6">
             Ingredients
           </h2>
           {draft.ingredients.map((ingredient, index) => (
@@ -41,8 +38,12 @@ export const IngredientsPanel: React.FC<IIngredientsPanel> = ({ model }) => {
               index={index}
               linked={model.isLinked(ingredient)}
               onChange={model.changeIngredient}
-              onRemove={() => model.removeIngredient(ingredient.key)}
-              onScan={() => model.openScanner(ingredient.key)}
+              onRemove={() => {
+                model.removeIngredient(ingredient.key)
+              }}
+              onScan={() => {
+                model.openScanner(ingredient.key)
+              }}
             />
           ))}
           <button
@@ -59,5 +60,5 @@ export const IngredientsPanel: React.FC<IIngredientsPanel> = ({ model }) => {
         </p>
       </div>
     </div>
-  );
-};
+  )
+}

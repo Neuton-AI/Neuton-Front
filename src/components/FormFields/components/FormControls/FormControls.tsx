@@ -1,12 +1,12 @@
-import type React from "react";
-import { Input, Textarea } from "@/components/ui";
-import type { ControlField, FormValues } from "../../schema";
+import type React from 'react'
+import { Input, Textarea } from '@/components/ui'
+import type { ControlField, FormValues } from '../../schema'
 
 interface ITextControl {
-  field: Omit<ControlField<FormValues>, "visible">;
-  value: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
+  field: Omit<ControlField<FormValues>, 'visible'>
+  value: string
+  disabled: boolean
+  onChange: (value: string) => void
 }
 
 const TextControl: React.FC<ITextControl> = ({
@@ -29,7 +29,7 @@ const TextControl: React.FC<ITextControl> = ({
     placeholder,
     dense,
     inputClassName,
-  } = field;
+  } = field
   return (
     <Input
       {...{
@@ -49,16 +49,18 @@ const TextControl: React.FC<ITextControl> = ({
       value={value}
       disabled={disabled}
       className={inputClassName}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => {
+        onChange(event.target.value)
+      }}
     />
-  );
-};
+  )
+}
 
 interface ITextareaControl {
-  field: Omit<ControlField<FormValues>, "visible">;
-  value: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
+  field: Omit<ControlField<FormValues>, 'visible'>
+  value: string
+  disabled: boolean
+  onChange: (value: string) => void
 }
 
 const TextareaControl: React.FC<ITextareaControl> = ({
@@ -77,12 +79,14 @@ const TextareaControl: React.FC<ITextareaControl> = ({
       placeholder={field.placeholder}
       value={value}
       disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => {
+        onChange(event.target.value)
+      }}
     />
-  );
-};
+  )
+}
 
 export const InputRegistry = {
   input: TextControl,
   textarea: TextareaControl,
-} as const;
+} as const

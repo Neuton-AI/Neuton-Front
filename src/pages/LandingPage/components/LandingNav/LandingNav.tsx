@@ -1,9 +1,9 @@
-import type React from "react";
-import { Link } from "react-router-dom";
+import type React from 'react'
+import { Link } from 'react-router-dom'
 
 interface ILandingNav {
-  menuOpen: boolean;
-  onToggle: () => void;
+  menuOpen: boolean
+  onToggle: () => void
 }
 
 export const LandingNav: React.FC<ILandingNav> = ({ menuOpen, onToggle }) => {
@@ -39,6 +39,7 @@ export const LandingNav: React.FC<ILandingNav> = ({ menuOpen, onToggle }) => {
         >
           {menuOpen ? (
             <svg
+              aria-hidden="true"
               width="24"
               height="24"
               viewBox="0 0 24 24"
@@ -51,6 +52,7 @@ export const LandingNav: React.FC<ILandingNav> = ({ menuOpen, onToggle }) => {
             </svg>
           ) : (
             <svg
+              aria-hidden="true"
               width="24"
               height="24"
               viewBox="0 0 24 24"
@@ -65,39 +67,45 @@ export const LandingNav: React.FC<ILandingNav> = ({ menuOpen, onToggle }) => {
         </button>
       </div>
     </header>
-  );
-};
-
-interface ILandingMenu {
-  onNavigate: () => void;
-  returnTo?: string;
+  )
 }
 
-export const LandingMenu: React.FC<ILandingMenu> = ({ onNavigate, returnTo }) => {
+interface ILandingMenu {
+  onNavigate: () => void
+  returnTo?: string
+}
+
+export const LandingMenu: React.FC<ILandingMenu> = ({
+  onNavigate,
+  returnTo,
+}) => {
   return (
     <div className="animate-in fade-in border-b border-hairline bg-surface-canvas px-6 py-4">
       <nav className="flex flex-col gap-3 font-sans text-15">
-        <a
-          href="#how-it-works"
+        <Link
+          to="/landing#how-it-works"
+          reloadDocument
           onClick={onNavigate}
           className="py-1 text-ink-body hover:text-ink"
         >
           How it works
-        </a>
-        <a
-          href="#features"
+        </Link>
+        <Link
+          to="/landing#features"
+          reloadDocument
           onClick={onNavigate}
           className="py-1 text-ink-body hover:text-ink"
         >
           Features
-        </a>
-        <a
-          href="#pricing"
+        </Link>
+        <Link
+          to="/landing#pricing"
+          reloadDocument
           onClick={onNavigate}
           className="py-1 text-ink-body hover:text-ink"
         >
           Pricing
-        </a>
+        </Link>
         <div className="my-1 h-px bg-hairline" />
         <Link
           to="/signin"
@@ -116,5 +124,5 @@ export const LandingMenu: React.FC<ILandingMenu> = ({ onNavigate, returnTo }) =>
         </Link>
       </nav>
     </div>
-  );
-};
+  )
+}

@@ -1,0 +1,3 @@
+{
+  "extends": ["./tsconfig.strict.app.json", "./tsconfig.functions.json"]
+}

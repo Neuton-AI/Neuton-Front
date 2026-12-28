@@ -1,30 +1,30 @@
-import type React from "react";
-import { IconClose, IconSearch } from "@/components/icons";
-import { useAllergenPicker } from "../AllergenPicker.module";
+import type React from 'react'
+import { IconClose, IconSearch } from '@/components/icons'
+import type { useAllergenPicker } from '../AllergenPicker.module'
 
-type Picker = ReturnType<typeof useAllergenPicker>;
+type Picker = ReturnType<typeof useAllergenPicker>
 
 interface IAllergenSuggestions {
-  picker: Picker;
+  picker: Picker
 }
 
 export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
   picker,
 }) => {
-  if (!picker.rendered) return null;
+  if (!picker.rendered) return null
   return (
     <dialog
       ref={picker.dialogRef}
       aria-label="Add allergen"
       aria-modal="true"
       aria-hidden={picker.exiting || undefined}
-      data-exiting={picker.exiting ? "true" : undefined}
+      data-exiting={picker.exiting ? 'true' : undefined}
       onCancel={(event) => {
-        event.preventDefault();
-        picker.dismiss();
+        event.preventDefault()
+        picker.dismiss()
       }}
       onClose={() => {
-        if (!picker.exiting) picker.dismiss();
+        if (!picker.exiting) picker.dismiss()
       }}
       onClick={picker.onBackdropClick}
       onTransitionEnd={picker.finishExit}
@@ -48,7 +48,9 @@ export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
           autoComplete="off"
           placeholder="Search allergens"
           value={picker.query}
-          onChange={(event) => picker.changeQuery(event.target.value)}
+          onChange={(event) => {
+            picker.changeQuery(event.target.value)
+          }}
           onKeyDown={picker.onKeyDown}
           className="min-w-0 flex-1 bg-transparent text-base leading-5"
         />
@@ -78,10 +80,16 @@ export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
             tabIndex={-1}
             aria-label={name}
             aria-selected={index === picker.activeIndex}
-            onClick={() => picker.choose(name)}
-            onMouseDown={(event) => event.preventDefault()}
-            onPointerMove={() => picker.setActiveIndex(index)}
-            className={`flex h-10 w-full shrink-0 items-center rounded-input px-3 text-left text-body leading-5 text-ink-body ${index === picker.activeIndex ? "bg-surface-soft" : ""}`}
+            onClick={() => {
+              picker.choose(name)
+            }}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+            onPointerMove={() => {
+              picker.setActiveIndex(index)
+            }}
+            className={`flex h-10 w-full shrink-0 items-center rounded-input px-3 text-left text-body leading-5 text-ink-body ${index === picker.activeIndex ? 'bg-surface-soft' : ''}`}
           >
             <span>
               <strong className="font-bold text-ink">
@@ -98,5 +106,5 @@ export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
         </p>
       ) : null}
     </dialog>
-  );
-};
+  )
+}

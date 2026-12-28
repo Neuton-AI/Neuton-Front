@@ -1,25 +1,27 @@
-import type React from "react";
-import { IconProductLink } from "@/components/icons";
-import type { RecipeUsageContext } from "@/features/recipes/measurementUnits";
+import type React from 'react'
+import { IconProductLink } from '@/components/icons'
+import type { RecipeUsageContext } from '@/features/recipes/measurementUnits'
 import {
+  type ProductDetails,
   packageUnits,
   useManualProductForm,
-  type ProductDetails,
-} from "./ManualProductForm.module";
-
-export type { ProductDetails };
+} from './ManualProductForm.module'
 
 const fieldClass =
-  "h-11 min-w-0 rounded-lg border border-hairline bg-transparent px-3.5 text-base text-ink focus:border-brand-primary";
+  'h-11 min-w-0 rounded-lg border border-hairline bg-transparent px-3.5 text-base text-ink focus:border-brand-primary'
 const labelClass =
-  "flex min-w-0 flex-col gap-1.5 text-xs font-medium tracking-caps text-ink-muted";
+  'flex min-w-0 flex-col gap-1.5 text-xs font-medium tracking-caps text-ink-muted'
+
+function focusProductName(input: HTMLInputElement | null) {
+  input?.focus()
+}
 
 interface IManualProductForm {
-  onSave: (details: ProductDetails) => void;
-  busy: boolean;
-  error?: string | null;
-  currency: string;
-  ingredient?: { rawMaterialName: string } & RecipeUsageContext;
+  onSave: (details: ProductDetails) => void
+  busy: boolean
+  error?: string | null
+  currency: string
+  ingredient?: { rawMaterialName: string } & RecipeUsageContext
 }
 
 export const ManualProductForm: React.FC<IManualProductForm> = ({
@@ -29,7 +31,7 @@ export const ManualProductForm: React.FC<IManualProductForm> = ({
   currency,
   ingredient,
 }) => {
-  const form = useManualProductForm({ onSave, busy, currency, ingredient });
+  const form = useManualProductForm({ onSave, busy, currency, ingredient })
   return (
     <form
       onSubmit={form.submit}
@@ -52,7 +54,7 @@ export const ManualProductForm: React.FC<IManualProductForm> = ({
                 LINKING TO INGREDIENT
               </p>
               <p className="text-15 font-medium leading-5">
-                {ingredient.rawMaterialName} · {ingredient.quantity}{" "}
+                {ingredient.rawMaterialName} · {ingredient.quantity}{' '}
                 {ingredient.rawSrcUnit} in this recipe
               </p>
             </div>
@@ -61,12 +63,14 @@ export const ManualProductForm: React.FC<IManualProductForm> = ({
         <label className={labelClass}>
           PRODUCT NAME
           <input
-            autoFocus
+            ref={focusProductName}
             aria-label="Product name"
             required
             maxLength={160}
             value={form.name}
-            onChange={(event) => form.setName(event.target.value)}
+            onChange={(event) => {
+              form.setName(event.target.value)
+            }}
             placeholder="e.g. Président unsalted butter"
             className={fieldClass}
           />
@@ -88,15 +92,15 @@ export const ManualProductForm: React.FC<IManualProductForm> = ({
           disabled={busy}
           className="h-12 w-full rounded-lg bg-brand-primary text-sm font-medium text-white disabled:opacity-50"
         >
-          {busy ? "Saving…" : "Save & link"}
+          {busy ? 'Saving…' : 'Save & link'}
         </button>
       </footer>
     </form>
-  );
-};
+  )
+}
 
 interface IManualPriceRow {
-  form: ReturnType<typeof useManualProductForm>;
+  form: ReturnType<typeof useManualProductForm>
 }
 
 const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
@@ -117,7 +121,9 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
             max="99999999.99"
             step="0.01"
             value={form.price}
-            onChange={(event) => form.setPrice(event.target.value)}
+            onChange={(event) => {
+              form.setPrice(event.target.value)
+            }}
             placeholder="4.50"
             className="h-full w-0 min-w-0 flex-1 bg-transparent text-base tracking-normal text-ink"
           />
@@ -136,7 +142,9 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
             max="999999999.999"
             step="0.001"
             value={form.size}
-            onChange={(event) => form.setSize(event.target.value)}
+            onChange={(event) => {
+              form.setSize(event.target.value)
+            }}
             placeholder="250"
             className="h-full w-0 min-w-0 flex-1 bg-transparent pl-3.5 text-base tracking-normal text-ink"
           />
@@ -145,8 +153,10 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
             aria-label="Package unit"
             aria-expanded={form.open}
             aria-controls="manual-package-units"
-            onClick={() => form.setOpen(!form.open)}
-            className={`flex h-8.5 shrink-0 items-center gap-2 rounded-md border bg-surface-soft pl-3 pr-2.5 text-15 font-medium tracking-normal text-ink ${form.open ? "border-brand-primary" : "border-hairline"}`}
+            onClick={() => {
+              form.setOpen(!form.open)
+            }}
+            className={`flex h-8.5 shrink-0 items-center gap-2 rounded-md border bg-surface-soft pl-3 pr-2.5 text-15 font-medium tracking-normal text-ink ${form.open ? 'border-brand-primary' : 'border-hairline'}`}
           >
             {form.unit}
             <svg
@@ -154,7 +164,7 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
               width="14"
               height="14"
               viewBox="0 0 24 24"
-              className={`shrink-0 text-ink-muted ${form.open ? "rotate-180" : ""}`}
+              className={`shrink-0 text-ink-muted ${form.open ? 'rotate-180' : ''}`}
             >
               <path
                 d="m6 9 6 6 6-6"
@@ -168,9 +178,8 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
           </button>
         </div>
         {form.open ? (
-          <div
+          <fieldset
             id="manual-package-units"
-            role="group"
             aria-label="Package units"
             className="absolute right-0 top-18 z-10 w-43 rounded-control border border-hairline bg-surface-canvas p-1.25 shadow-lg"
           >
@@ -179,23 +188,25 @@ const ManualPriceRow: React.FC<IManualPriceRow> = ({ form }) => {
                 key={value}
                 type="button"
                 aria-pressed={form.unit === value}
-                onClick={() => form.changePackageUnit(value)}
-                className={`flex h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left tracking-normal ${form.unit === value ? "bg-surface-card text-brand-primary-active" : "text-ink"}`}
+                onClick={() => {
+                  form.changePackageUnit(value)
+                }}
+                className={`flex h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left tracking-normal ${form.unit === value ? 'bg-surface-card text-brand-primary-active' : 'text-ink'}`}
               >
                 <span className="w-7.5 shrink-0 text-15">{value}</span>
                 <span className="flex-1 text-sm">{label}</span>
                 {form.unit === value ? <span aria-hidden="true">✓</span> : null}
               </button>
             ))}
-          </div>
+          </fieldset>
         ) : null}
       </div>
     </div>
-  );
-};
+  )
+}
 
 interface IManualUsage {
-  form: ReturnType<typeof useManualProductForm>;
+  form: ReturnType<typeof useManualProductForm>
 }
 
 const ManualUsage: React.FC<IManualUsage> = ({ form }) => {
@@ -214,14 +225,18 @@ const ManualUsage: React.FC<IManualUsage> = ({ form }) => {
           max="999999999.999"
           step="any"
           value={form.usageAmount}
-          onChange={(event) => form.setUsageAmount(event.target.value)}
+          onChange={(event) => {
+            form.setUsageAmount(event.target.value)
+          }}
           placeholder="Enter recipe amount"
           className={`${fieldClass} flex-1`}
         />
         <select
           aria-label="Recipe amount unit"
           value={form.usageUnit}
-          onChange={(event) => form.changeUsageUnit(event.target.value)}
+          onChange={(event) => {
+            form.changeUsageUnit(event.target.value)
+          }}
           className={`${fieldClass} w-33 shrink-0 tracking-normal`}
         >
           {form.usageUnits.map(({ unit, label }) => (
@@ -238,5 +253,5 @@ const ManualUsage: React.FC<IManualUsage> = ({ form }) => {
         How much this recipe uses, separate from the package size.
       </p>
     </div>
-  );
-};
+  )
+}

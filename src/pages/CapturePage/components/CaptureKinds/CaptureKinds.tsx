@@ -1,16 +1,16 @@
-import type React from "react";
-import type { CaptureKind } from "../../CapturePage.module";
+import type React from 'react'
+import type { CaptureKind } from '../../CapturePage.module'
 
 const LABELS: Record<CaptureKind, string> = {
-  receipt: "Receipt",
-  recipe: "Recipe",
-};
+  receipt: 'Receipt',
+  recipe: 'Recipe',
+}
 
 interface ICaptureKinds {
-  kind: CaptureKind;
-  availableKinds: readonly CaptureKind[];
-  disabled: boolean;
-  onSelect: (kind: CaptureKind) => void;
+  kind: CaptureKind
+  availableKinds: readonly CaptureKind[]
+  disabled: boolean
+  onSelect: (kind: CaptureKind) => void
 }
 
 export const CaptureKinds: React.FC<ICaptureKinds> = ({
@@ -20,18 +20,20 @@ export const CaptureKinds: React.FC<ICaptureKinds> = ({
   onSelect,
 }) => {
   return (
-    <div className="capture-kinds" aria-label="Document type">
+    <fieldset className="capture-kinds" aria-label="Document type">
       {availableKinds.map((key) => (
         <button
           key={key}
           type="button"
           aria-pressed={kind === key}
           disabled={disabled}
-          onClick={() => onSelect(key)}
+          onClick={() => {
+            onSelect(key)
+          }}
         >
           {LABELS[key]}
         </button>
       ))}
-    </div>
-  );
-};
+    </fieldset>
+  )
+}

@@ -1,14 +1,14 @@
-import type React from "react";
-import { isInventoryEnabled } from "@/lib/featureFlags";
-import { formatMoney, formatQuantity } from "@/lib/format";
-import type { ReceiptDetailPageModel } from "../../ReceiptDetailPage.module";
-import { ReceiptDetailStatus } from "../ReceiptDetailStatus/ReceiptDetailStatus";
+import type React from 'react'
+import { isInventoryEnabled } from '@/lib/featureFlags'
+import { formatMoney, formatQuantity } from '@/lib/format'
+import type { ReceiptDetailPageModel } from '../../ReceiptDetailPage.module'
+import { ReceiptDetailStatus } from '../ReceiptDetailStatus/ReceiptDetailStatus'
 
-type Receipt = NonNullable<ReceiptDetailPageModel["receipt"]>;
+type Receipt = NonNullable<ReceiptDetailPageModel['receipt']>
 
 interface IReceiptLines {
-  receipt: Receipt;
-  currency: string;
+  receipt: Receipt
+  currency: string
 }
 
 export const ReceiptLines: React.FC<IReceiptLines> = ({
@@ -16,8 +16,8 @@ export const ReceiptLines: React.FC<IReceiptLines> = ({
   currency,
 }) => {
   const unverifiedDescription = isInventoryEnabled()
-    ? "Extracted, not reviewed. These numbers have not been added to inventory yet."
-    : "Extracted, not reviewed. These numbers have not been confirmed yet.";
+    ? 'Extracted, not reviewed. These numbers have not been added to inventory yet.'
+    : 'Extracted, not reviewed. These numbers have not been confirmed yet.'
   return (
     <section
       aria-labelledby="receipt-line-items"
@@ -32,35 +32,31 @@ export const ReceiptLines: React.FC<IReceiptLines> = ({
         </h2>
         <ReceiptDetailStatus status={receipt.status} />
       </div>
-      {receipt.status === "unverified" ? (
+      {receipt.status === 'unverified' ? (
         <p id="receipt-review-description" className="sr-only">
           {unverifiedDescription}
         </p>
       ) : null}
       {receipt.items.length === 0 ? (
         <p className="text-body text-ink-muted">
-          {receipt.status === "pending" || receipt.status === "processing"
-            ? "Waiting for extraction to finish."
-            : "No line items were extracted."}
+          {receipt.status === 'pending' || receipt.status === 'processing'
+            ? 'Waiting for extraction to finish.'
+            : 'No line items were extracted.'}
         </p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {receipt.items.map((item) => (
-            <ReceiptLine
-              key={item.id}
-              item={item}
-              currency={currency}
-            />
+            <ReceiptLine key={item.id} item={item} currency={currency} />
           ))}
         </ul>
       )}
     </section>
-  );
-};
+  )
+}
 
 interface IReceiptLine {
-  item: Receipt["items"][number];
-  currency: string;
+  item: Receipt['items'][number]
+  currency: string
 }
 
 const ReceiptLine: React.FC<IReceiptLine> = ({ item, currency }) => {
@@ -71,19 +67,19 @@ const ReceiptLine: React.FC<IReceiptLine> = ({ item, currency }) => {
           {item.rawName}
         </span>
         <span className="text-label font-medium text-ink-muted">
-          {formatQuantity(item.quantity)} ×{" "}
-          {item.unitPrice === null || item.unitPrice === undefined
-            ? "—"
+          {formatQuantity(item.quantity)} ×{' '}
+          {item.unitPrice === null
+            ? '—'
             : formatMoney(item.unitPrice, currency)}
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <span className="text-16 font-medium leading-140 text-ink">
-          {item.totalPrice === null || item.totalPrice === undefined
-            ? "—"
+          {item.totalPrice === null
+            ? '—'
             : formatMoney(item.totalPrice, currency)}
         </span>
       </div>
     </li>
-  );
-};
+  )
+}

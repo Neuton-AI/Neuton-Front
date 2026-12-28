@@ -1,19 +1,18 @@
-import type React from "react";
-import { VerificationStatusIcon } from "@/components/VerificationStatus/VerificationStatus";
-import { IconEdit, IconBox } from "@/components/icons";
-import { InlineNotice } from "@/components/feedback";
-import type { RecipeDetailPageModel } from "../../RecipeDetailPage.module";
+import type React from 'react'
+import { InlineNotice } from '@/components/feedback'
+import { IconBox, IconEdit } from '@/components/icons'
+import { VerificationStatusIcon } from '@/components/VerificationStatus/VerificationStatus'
+import { runInBackground } from '@/lib/runInBackground'
+import type { RecipeDetailPageModel } from '../../RecipeDetailPage.module'
 
 const actionClassName =
-  "inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-card text-body font-semibold";
+  'inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-card text-body font-semibold'
 
 interface IRecipeCostWarning {
-  exiting: boolean;
+  exiting: boolean
 }
 
-export const RecipeCostWarning: React.FC<IRecipeCostWarning> = ({
-  exiting,
-}) => {
+const RecipeCostWarning: React.FC<IRecipeCostWarning> = ({ exiting }) => {
   return (
     <div
       id="recipe-cost-warning"
@@ -34,17 +33,17 @@ export const RecipeCostWarning: React.FC<IRecipeCostWarning> = ({
         <path d="M0 0H12L6 6Z" />
       </svg>
     </div>
-  );
-};
+  )
+}
 
 interface IRecipeDetailActions {
-  model: RecipeDetailPageModel;
+  model: RecipeDetailPageModel
 }
 
 export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
   model,
 }) => {
-  if (!model.canEdit && !model.canVerify && !model.canArchive) return null;
+  if (!model.canEdit && !model.canVerify && !model.canArchive) return null
   return (
     <div className="relative flex shrink-0 flex-col gap-3 border-t border-hairline px-5 pt-3">
       {model.verifyError ? (
@@ -60,13 +59,12 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
         {model.canEdit && (
           <button
             type="button"
-            onClick={() => model.edit()}
+            onClick={() => {
+              model.edit()
+            }}
             className={`${actionClassName} border border-hairline bg-surface-canvas text-ink`}
           >
-            <IconEdit
-              className="h-4.5 w-4.5 shrink-0"
-              strokeWidth={1.5}
-            />
+            <IconEdit className="h-4.5 w-4.5 shrink-0" strokeWidth={1.5} />
             Edit Recipe
           </button>
         )}
@@ -75,15 +73,14 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             type="button"
             disabled={model.verifyPending || model.archivePending}
             aria-busy={model.verifyPending}
-            aria-describedby={`recipe-review-description${model.showCostWarning ? " recipe-cost-warning" : ""}`}
-            onClick={() => void model.verify()}
+            aria-describedby={`recipe-review-description${model.showCostWarning ? ' recipe-cost-warning' : ''}`}
+            onClick={() => {
+              runInBackground(model.verify())
+            }}
             className={`${actionClassName} pressable bg-brand-teal text-ink disabled:cursor-not-allowed disabled:opacity-45`}
           >
-            <VerificationStatusIcon
-              verified
-              className="h-4.5 w-4.5 shrink-0"
-            />
-            {model.verifyPending ? "Verifying…" : "Verify Recipe"}
+            <VerificationStatusIcon verified className="h-4.5 w-4.5 shrink-0" />
+            {model.verifyPending ? 'Verifying…' : 'Verify Recipe'}
           </button>
         )}
         {model.canArchive && (
@@ -91,17 +88,16 @@ export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
             type="button"
             disabled={model.archivePending}
             aria-busy={model.archivePending}
-            onClick={() => void model.archive()}
+            onClick={() => {
+              runInBackground(model.archive())
+            }}
             className={`${actionClassName} pressable border border-hairline bg-surface-card text-ink disabled:cursor-not-allowed disabled:opacity-45`}
           >
-            <IconBox
-              className="h-4.5 w-4.5 shrink-0"
-              strokeWidth={1.5}
-            />
-            {model.archivePending ? "Archiving…" : "Archive Recipe"}
+            <IconBox className="h-4.5 w-4.5 shrink-0" strokeWidth={1.5} />
+            {model.archivePending ? 'Archiving…' : 'Archive Recipe'}
           </button>
         )}
       </div>
     </div>
-  );
-};
+  )
+}

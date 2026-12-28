@@ -1,5 +1,5 @@
-import type React from "react";
-import { Skeleton } from "@/components/feedback";
+import type React from 'react'
+import { Skeleton } from '@/components/feedback'
 
 export const RecipeDetailSkeleton: React.FC = () => {
   return (
@@ -9,8 +9,8 @@ export const RecipeDetailSkeleton: React.FC = () => {
       <Skeleton className="h-40" />
       <Skeleton className="h-24" />
     </>
-  );
-};
+  )
+}
 
 export const RecipeImagePlaceholder: React.FC = () => {
   return (
@@ -28,5 +28,5 @@ export const RecipeImagePlaceholder: React.FC = () => {
       <circle cx="8.5" cy="8.5" r="1.5" />
       <path d="m21 15-5-5L5 21" />
     </svg>
-  );
-};
+  )
+}

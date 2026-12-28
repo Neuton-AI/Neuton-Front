@@ -1,13 +1,13 @@
-import type React from "react";
-import { IconChevronLeft } from "@/components/icons";
-import type { ReactNode } from "react";
+import type React from 'react'
+import type { ReactNode } from 'react'
+import { IconChevronLeft } from '@/components/icons'
 
 interface IPageHeader {
-  eyebrow?: string;
-  title: string;
-  action?: ReactNode;
-  onBack?: () => void;
-  className?: string;
+  eyebrow?: string
+  title: string
+  action?: ReactNode
+  onBack?: () => void
+  className?: string
 }
 
 export const PageHeader: React.FC<IPageHeader> = ({
@@ -15,7 +15,7 @@ export const PageHeader: React.FC<IPageHeader> = ({
   title,
   action,
   onBack,
-  className = "",
+  className = '',
 }) => {
   return (
     <header className={`page-header flex flex-col gap-0.5 ${className}`}>
@@ -39,5 +39,5 @@ export const PageHeader: React.FC<IPageHeader> = ({
         {action ? <div className="shrink-0 pt-1">{action}</div> : null}
       </div>
     </header>
-  );
-};
+  )
+}

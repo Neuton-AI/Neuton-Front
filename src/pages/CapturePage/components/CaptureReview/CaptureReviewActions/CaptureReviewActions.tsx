@@ -1,18 +1,15 @@
-import type React from "react";
-import {
-  CaptureAction,
-  CaptureIcon,
-} from "../../CaptureAction/CaptureAction";
-import type { CaptureSource } from "../../../CapturePage.module";
+import type React from 'react'
+import type { CaptureSource } from '../../../CapturePage.module'
+import { CaptureAction, CaptureIcon } from '../../CaptureAction/CaptureAction'
 
 interface ICaptureReviewActions {
-  selected: CaptureSource | null;
-  reviewIndex: number | null;
-  count: number;
-  disabled: boolean;
-  deleteSource: (id: string) => void;
-  replaceSource: (id: string) => void;
-  moveSource: (id: string, direction: -1 | 1) => void;
+  selected: CaptureSource | null
+  reviewIndex: number | null
+  count: number
+  disabled: boolean
+  deleteSource: (id: string) => void
+  replaceSource: (id: string) => void
+  moveSource: (id: string, direction: -1 | 1) => void
 }
 
 export const CaptureReviewActions: React.FC<ICaptureReviewActions> = ({
@@ -31,7 +28,7 @@ export const CaptureReviewActions: React.FC<ICaptureReviewActions> = ({
           label="Delete"
           disabled={!selected || disabled}
           onClick={() => {
-            if (selected) deleteSource(selected.id);
+            if (selected) deleteSource(selected.id)
           }}
         >
           <CaptureIcon kind="delete" />
@@ -40,18 +37,18 @@ export const CaptureReviewActions: React.FC<ICaptureReviewActions> = ({
           label="Replace"
           disabled={!selected || disabled}
           onClick={() => {
-            if (selected) replaceSource(selected.id);
+            if (selected) replaceSource(selected.id)
           }}
         >
           <CaptureIcon kind="replace" />
         </CaptureAction>
       </div>
-      <div className="capture-reorder" aria-label="Reorder source">
+      <fieldset className="capture-reorder" aria-label="Reorder source">
         <button
           type="button"
           disabled={reviewIndex === 0 || disabled}
           onClick={() => {
-            if (selected) moveSource(selected.id, -1);
+            if (selected) moveSource(selected.id, -1)
           }}
         >
           Move earlier
@@ -60,12 +57,12 @@ export const CaptureReviewActions: React.FC<ICaptureReviewActions> = ({
           type="button"
           disabled={reviewIndex === count - 1 || disabled}
           onClick={() => {
-            if (selected) moveSource(selected.id, 1);
+            if (selected) moveSource(selected.id, 1)
           }}
         >
           Move later
         </button>
-      </div>
+      </fieldset>
     </>
-  );
-};
+  )
+}

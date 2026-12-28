@@ -1,13 +1,13 @@
-import type React from "react";
-import type { CatalogPageModel } from "../../CatalogPage.module";
-import { ReceiptRow } from "../ReceiptRow/ReceiptRow";
+import type React from 'react'
+import type { CatalogPageModel } from '../../CatalogPage.module'
+import { ReceiptRow } from '../ReceiptRow/ReceiptRow'
 
 interface ICatalogReceipts {
-  model: CatalogPageModel;
+  model: CatalogPageModel
 }
 
 export const CatalogReceipts: React.FC<ICatalogReceipts> = ({ model }) => {
-  if (model.errors.receipts) return null;
+  if (model.errors.receipts) return null
   return (
     <>
       {model.receipts.map((receipt) => (
@@ -18,5 +18,5 @@ export const CatalogReceipts: React.FC<ICatalogReceipts> = ({ model }) => {
         />
       ))}
     </>
-  );
-};
+  )
+}

@@ -1,16 +1,22 @@
-import { createContext, useContext } from "react";
-import { useAuth } from "@/features/auth/auth";
-import { useIncomingInvitations, useInvitationEvents } from "./shopInvitationsApi";
+import { createContext, useContext } from 'react'
+import { useAuth } from '@/features/auth/auth'
+import {
+  useIncomingInvitations,
+  useInvitationEvents,
+} from './shopInvitationsApi'
 
-export const UnreadInvitations = createContext(false);
+export const UnreadInvitations = createContext(false)
 
 export function useHasUnreadInvitations() {
-  return useContext(UnreadInvitations);
+  return useContext(UnreadInvitations)
 }
 
 export function useInvitationNotifications() {
-  const { userId, sessionId } = useAuth();
-  const inbox = useIncomingInvitations(userId);
-  useInvitationEvents(userId, sessionId);
-  return inbox.data?.invitations.some((invitation) => invitation.readAt === null) ?? false;
+  const { userId, sessionId } = useAuth()
+  const inbox = useIncomingInvitations(userId)
+  useInvitationEvents(userId, sessionId)
+  return (
+    inbox.data?.invitations.some((invitation) => invitation.readAt === null) ??
+    false
+  )
 }

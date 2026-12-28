@@ -1,9 +1,11 @@
-import { inventoryKeys } from '@/features/inventory/keys';
-import { type InventoryItem } from '@/features/inventory/types';
-import { apiFetch } from '@/lib/api';
-import type { ShopId, UserId } from '@/lib/queryTypes';
-import { enabled } from '@/lib/queryTypes';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { type UseQueryResult, useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
+import { inventoryKeys } from '@/features/inventory/keys'
+import { inventoryItemSchema } from '@/features/inventory/responseSchemas'
+import type { InventoryItem } from '@/features/inventory/types'
+import { apiFetchJson } from '@/lib/apiResponse'
+import type { ShopId, UserId } from '@/lib/queryTypes'
+import { enabled } from '@/lib/queryTypes'
 
 export function useInventory(
   userId: UserId,
@@ -13,7 +15,17 @@ export function useInventory(
   return useQuery({
     queryKey: inventoryKeys.inventory(shopId),
     queryFn: ({ signal }) =>
-      apiFetch<{ items: InventoryItem[] }>('/inventory', { userId, shopId, signal }),
+      apiFetchJson(
+        '/inventory',
+        {
+          userId,
+          shopId,
+          signal,
+        },
+        z.looseObject({
+          items: z.array(inventoryItemSchema),
+        }),
+      ),
     enabled: enabled(userId, shopId) && active,
-  });
+  })
 }

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import type { DocumentSource, UploadContext } from '@/features/uploads/types'
 import {
   signedDownloadOptions,
   useSignedDownloadUrl,
-} from "@/features/uploads/uploadsApi";
-import type { DocumentSource, UploadContext } from "@/features/uploads/types";
+} from '@/features/uploads/uploadsApi'
 
 export function useDocumentPreview(
   source: DocumentSource,
@@ -13,73 +13,75 @@ export function useDocumentPreview(
   const query = useSignedDownloadUrl(
     userId,
     shopId,
-    source.preview?.storagePath ?? "",
-  );
-  const [failedUrl, setFailedUrl] = useState<string>();
-  const url = query.data?.url;
+    source.preview?.storagePath ?? '',
+  )
+  const [failedUrl, setFailedUrl] = useState<string>()
+  const url = query.data?.url
 
   return {
     url,
     failed: query.isError || Boolean(url && failedUrl === url),
-    handleImageError: () => setFailedUrl(url),
-  };
+    handleImageError: () => {
+      setFailedUrl(url)
+    },
+  }
 }
 
 export function useOriginalDocument(
   source: DocumentSource,
   { userId, shopId }: UploadContext,
 ) {
-  const queryClient = useQueryClient();
-  const [pending, setPending] = useState<"open" | "download" | null>(null);
-  const [error, setError] = useState<string>();
-  const filename = source.originalFilename ?? "document";
-  const canAccess = Boolean(userId && shopId);
+  const queryClient = useQueryClient()
+  const [pending, setPending] = useState<'open' | 'download' | null>(null)
+  const [error, setError] = useState<string>()
+  const filename = source.originalFilename ?? 'document'
+  const canAccess = Boolean(userId && shopId)
   const getOriginal = () =>
-    queryClient.fetchQuery(
-      signedDownloadOptions(userId, shopId, source.storagePath),
-    );
+    queryClient.query(signedDownloadOptions(userId, shopId, source.storagePath))
 
   async function openOriginal() {
-    if (!canAccess || pending) return;
-    const target = window.open("about:blank", "_blank");
-    if (target) target.opener = null;
-    setPending("open");
-    setError(undefined);
+    if (!canAccess || pending) return
+    const target = window.open('about:blank', '_blank')
+    if (target) target.opener = null
+    setPending('open')
+    setError(undefined)
     try {
-      const { url } = await getOriginal();
-      if (target) target.location.href = url;
-      else window.location.assign(url);
+      const { url } = await getOriginal()
+      if (target) target.location.href = url
+      else window.location.assign(url)
     } catch {
-      target?.close();
-      setError("The original could not be opened. Please try again.");
+      target?.close()
+      setError('The original could not be opened. Please try again.')
     } finally {
-      setPending(null);
+      setPending(null)
     }
   }
 
   async function downloadOriginal() {
-    if (!canAccess || pending) return;
-    setPending("download");
-    setError(undefined);
+    if (!canAccess || pending) return
+    setPending('download')
+    setError(undefined)
     try {
-      const { url } = await getOriginal();
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Original download failed");
-      const objectUrl = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = filename;
-      document.body.append(link);
+      const { url } = await getOriginal()
+      const response = await fetch(url)
+      if (!response.ok) throw new Error('Original download failed')
+      const objectUrl = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = filename
+      document.body.append(link)
       try {
-        link.click();
+        link.click()
       } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        link.remove()
+        window.setTimeout(() => {
+          URL.revokeObjectURL(objectUrl)
+        }, 1000)
       }
     } catch {
-      setError("The original could not be downloaded. Please try again.");
+      setError('The original could not be downloaded. Please try again.')
     } finally {
-      setPending(null);
+      setPending(null)
     }
   }
 
@@ -90,21 +92,20 @@ export function useOriginalDocument(
     error,
     openOriginal,
     downloadOriginal,
-  };
+  }
 }
 
 export function useFullscreenDocumentDialog() {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    const trigger = document.activeElement;
-    dialog.showModal();
+    const dialog = ref.current
+    if (!dialog) return
+    const trigger = document.activeElement
+    dialog.showModal()
     return () => {
-      dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus();
-    };
-  }, []);
-  return ref;
+      dialog.close()
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+    }
+  }, [])
+  return ref
 }

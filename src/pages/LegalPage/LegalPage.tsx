@@ -1,18 +1,18 @@
-import type React from "react";
-import { Link } from "react-router-dom";
+import type React from 'react'
+import { Link } from 'react-router-dom'
 import {
   billingTerms,
   paddleRefundPolicyUrl,
   subscriptionCatalog,
-} from "@/features/billing/catalog";
-import { legalInfo } from "@/features/legal/legalInfo";
-import { isInventoryEnabled } from "@/lib/featureFlags";
-import { LandingFooter } from "@/pages/LandingPage/components/LandingPricing/LandingPricing";
+} from '@/features/billing/catalog'
+import { legalInfo } from '@/features/legal/legalInfo'
+import { isInventoryEnabled } from '@/lib/featureFlags'
+import { LandingFooter } from '@/pages/LandingPage/components/LandingPricing/LandingPricing'
 
 interface ILegalLayout {
-  eyebrow: string;
-  title: string;
-  children: React.ReactNode;
+  eyebrow: string
+  title: string
+  children: React.ReactNode
 }
 
 const LegalLayout: React.FC<ILegalLayout> = ({ eyebrow, title, children }) => {
@@ -58,7 +58,7 @@ const LegalLayout: React.FC<ILegalLayout> = ({ eyebrow, title, children }) => {
             {title}
           </h1>
           <p className="font-sans text-13 leading-18 text-ink-muted">
-            Effective date: {legalInfo.effectiveDate} · Operator:{" "}
+            Effective date: {legalInfo.effectiveDate} · Operator:{' '}
             {legalInfo.operatorName} ({legalInfo.businessLocation})
           </p>
         </div>
@@ -88,8 +88,8 @@ const LegalLayout: React.FC<ILegalLayout> = ({ eyebrow, title, children }) => {
 
       <LandingFooter />
     </div>
-  );
-};
+  )
+}
 
 const Section: React.FC<{ heading: string; children: React.ReactNode }> = ({
   heading,
@@ -101,7 +101,7 @@ const Section: React.FC<{ heading: string; children: React.ReactNode }> = ({
     </h2>
     {children}
   </section>
-);
+)
 
 export const TermsPage: React.FC = () => {
   return (
@@ -110,7 +110,7 @@ export const TermsPage: React.FC = () => {
         <p>
           These Terms of Service (&ldquo;Terms&rdquo;) govern your access to and
           use of {legalInfo.brandName} ({legalInfo.siteUrl}), a subscription
-          business-management software service for food businesses operated by{" "}
+          business-management software service for food businesses operated by{' '}
           {legalInfo.operatorName} ({legalInfo.businessLocation}). By creating
           an account or using {legalInfo.brandName}, you agree to these Terms.
           You must be at least 18 years old and authorized to act on behalf of
@@ -122,7 +122,7 @@ export const TermsPage: React.FC = () => {
         <p>
           {legalInfo.brandName} provides tools for food businesses to organize
           recipes, upload supplier receipts, estimate ingredient costs, track
-          inventory{isInventoryEnabled() ? "" : " (in development)"}, and manage
+          inventory{isInventoryEnabled() ? '' : ' (in development)'}, and manage
           customer orders. {legalInfo.brandName} is software for managing your
           business; it does not process food sales or third-party consumer
           payments.
@@ -133,13 +133,13 @@ export const TermsPage: React.FC = () => {
         <p>
           You are responsible for maintaining the confidentiality of your login
           credentials and for all activity under your account and shops. You
-          must provide accurate account information and notify us promptly at{" "}
+          must provide accurate account information and notify us promptly at{' '}
           <a
             href={`mailto:${legalInfo.supportEmail}`}
             className="text-brand-primary-active underline"
           >
             {legalInfo.supportEmail}
-          </a>{" "}
+          </a>{' '}
           if you suspect unauthorized access.
         </p>
       </Section>
@@ -150,18 +150,21 @@ export const TermsPage: React.FC = () => {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>{subscriptionCatalog.free.name}:</strong>{" "}
-            {subscriptionCatalog.free.price} ({subscriptionCatalog.free.description})
+            <strong>{subscriptionCatalog.free.name}:</strong>{' '}
+            {subscriptionCatalog.free.price} (
+            {subscriptionCatalog.free.description})
           </li>
           <li>
-            <strong>{subscriptionCatalog.solo.name}:</strong>{" "}
+            <strong>{subscriptionCatalog.solo.name}:</strong>{' '}
             {subscriptionCatalog.solo.price} USD
-            {subscriptionCatalog.solo.period} ({subscriptionCatalog.solo.description})
+            {subscriptionCatalog.solo.period} (
+            {subscriptionCatalog.solo.description})
           </li>
           <li>
-            <strong>{subscriptionCatalog.team.name}:</strong>{" "}
+            <strong>{subscriptionCatalog.team.name}:</strong>{' '}
             {subscriptionCatalog.team.price} USD
-            {subscriptionCatalog.team.period} ({subscriptionCatalog.team.description})
+            {subscriptionCatalog.team.period} (
+            {subscriptionCatalog.team.description})
           </li>
         </ul>
         <p>
@@ -171,7 +174,7 @@ export const TermsPage: React.FC = () => {
           Our order process is conducted by our online reseller and Merchant of
           Record, <strong>Paddle.com</strong>. Paddle provides customer service
           inquiries and handles payment processing, invoicing, and applicable
-          sales/VAT taxes for paid subscriptions. Purchases are also subject to{" "}
+          sales/VAT taxes for paid subscriptions. Purchases are also subject to{' '}
           <a
             href={legalInfo.paddleBuyerTermsUrl}
             target="_blank"
@@ -196,10 +199,10 @@ export const TermsPage: React.FC = () => {
           Plan upgrades take effect immediately with proration handled by
           Paddle. Plan downgrades take effect at the start of your next billing
           period. If a renewal payment fails, a {legalInfo.renewalGraceDays}-day
-          grace period applies before the shop reverts to the Free plan. See our{" "}
+          grace period applies before the shop reverts to the Free plan. See our{' '}
           <Link to="/refunds" className="text-brand-primary-active underline">
             Refund &amp; Cancellation Policy
-          </Link>{" "}
+          </Link>{' '}
           for refund details.
         </p>
       </Section>
@@ -236,7 +239,7 @@ export const TermsPage: React.FC = () => {
 
       <Section heading="9. Limitation of Liability">
         <p>
-          To the maximum extent permitted by applicable law,{" "}
+          To the maximum extent permitted by applicable law,{' '}
           {legalInfo.operatorName} will not be liable for indirect, incidental,
           special, or consequential damages, or for lost profits or data. Our
           total aggregate liability arising out of these Terms will not exceed
@@ -248,9 +251,9 @@ export const TermsPage: React.FC = () => {
       <Section heading="10. Governing Law and Contact">
         <p>
           These Terms are governed by the laws of the {legalInfo.governingLaw},
-          and any disputes shall be subject to the exclusive jurisdiction of the{" "}
+          and any disputes shall be subject to the exclusive jurisdiction of the{' '}
           {legalInfo.jurisdiction}. For product support or legal inquiries,
-          contact{" "}
+          contact{' '}
           <a
             href={`mailto:${legalInfo.supportEmail}`}
             className="text-brand-primary-active underline"
@@ -261,18 +264,18 @@ export const TermsPage: React.FC = () => {
         </p>
       </Section>
     </LegalLayout>
-  );
-};
+  )
+}
 
 export const PrivacyPage: React.FC = () => {
   return (
     <LegalLayout eyebrow="Legal" title="Privacy Policy">
       <Section heading="1. Overview">
         <p>
-          This Privacy Policy explains how {legalInfo.operatorName} (&ldquo;we,&rdquo;
-          &ldquo;our,&rdquo; &ldquo;us&rdquo;) collects, uses, and protects
-          information when you use {legalInfo.brandName} ({legalInfo.siteUrl}).
-          For privacy questions or data requests, contact{" "}
+          This Privacy Policy explains how {legalInfo.operatorName}{' '}
+          (&ldquo;we,&rdquo; &ldquo;our,&rdquo; &ldquo;us&rdquo;) collects,
+          uses, and protects information when you use {legalInfo.brandName} (
+          {legalInfo.siteUrl}). For privacy questions or data requests, contact{' '}
           <a
             href={`mailto:${legalInfo.supportEmail}`}
             className="text-brand-primary-active underline"
@@ -301,9 +304,9 @@ export const PrivacyPage: React.FC = () => {
           <li>
             <strong>Subscription Metadata:</strong> Paddle customer,
             subscription, and transaction identifiers, plan tier, and billing
-            period dates. We do <strong>not</strong> collect or store raw payment
-            card numbers; Paddle processes payments directly as Merchant of
-            Record.
+            period dates. We do <strong>not</strong> collect or store raw
+            payment card numbers; Paddle processes payments directly as Merchant
+            of Record.
           </li>
           <li>
             <strong>Technical &amp; Telemetry Data:</strong> Request logs, error
@@ -319,8 +322,8 @@ export const PrivacyPage: React.FC = () => {
           <li>Authenticate you and operate your shops and team access.</li>
           <li>
             Extract line items from uploaded receipts/recipes and compute costs,
-            inventory{isInventoryEnabled() ? "" : " (in development)"}, and order
-            margins.
+            inventory{isInventoryEnabled() ? '' : ' (in development)'}, and
+            order margins.
           </li>
           <li>
             Enforce subscription entitlements, quotas, and billing status via
@@ -342,7 +345,7 @@ export const PrivacyPage: React.FC = () => {
           <li>
             <strong>Paddle (Paddle.com):</strong> Merchant of Record for
             subscription checkout, invoicing, tax calculation, and billing
-            portal. See{" "}
+            portal. See{' '}
             <a
               href={legalInfo.paddlePrivacyUrl}
               target="_blank"
@@ -379,7 +382,7 @@ export const PrivacyPage: React.FC = () => {
           controls, hashed passwords, and HTTP-only session cookies. Active
           account and shop data is retained while your account is active. You
           may request deletion of your account and associated shop data by
-          emailing{" "}
+          emailing{' '}
           <a
             href={`mailto:${legalInfo.supportEmail}`}
             className="text-brand-primary-active underline"
@@ -398,29 +401,29 @@ export const PrivacyPage: React.FC = () => {
         <p>
           Depending on your location (including Israel, the EEA/UK, or other
           jurisdictions), you may have the right to access, correct, export, or
-          request deletion of your personal data. Contact{" "}
+          request deletion of your personal data. Contact{' '}
           <a
             href={`mailto:${legalInfo.supportEmail}`}
             className="text-brand-primary-active underline"
           >
             {legalInfo.supportEmail}
-          </a>{" "}
+          </a>{' '}
           to submit a request.
         </p>
       </Section>
     </LegalLayout>
-  );
-};
+  )
+}
 
 export const RefundsPage: React.FC = () => {
   return (
     <LegalLayout eyebrow="Billing" title="Refund & Cancellation Policy">
       <Section heading="1. Merchant of Record">
         <p>
-          All paid {legalInfo.brandName} subscriptions are sold and billed by{" "}
+          All paid {legalInfo.brandName} subscriptions are sold and billed by{' '}
           <strong>Paddle.com</strong> as Merchant of Record. Paddle handles
           payment processing, tax collection, invoices, and refund execution.
-          Refunds are processed in accordance with{" "}
+          Refunds are processed in accordance with{' '}
           <a
             href={paddleRefundPolicyUrl}
             target="_blank"
@@ -429,7 +432,7 @@ export const RefundsPage: React.FC = () => {
           >
             Paddle&apos;s Refund Policy
           </a>
-          ,{" "}
+          ,{' '}
           <a
             href={legalInfo.paddleBuyerTermsUrl}
             target="_blank"
@@ -444,7 +447,7 @@ export const RefundsPage: React.FC = () => {
 
       <Section heading="2. Canceling Your Subscription">
         <p>
-          You can cancel your subscription at any time from{" "}
+          You can cancel your subscription at any time from{' '}
           <strong>Settings → Plan &amp; billing</strong> using the billing
           portal. Canceling stops future renewals immediately, and your shop
           retains paid plan access through the end of your current paid billing
@@ -454,7 +457,7 @@ export const RefundsPage: React.FC = () => {
         <p>
           Paid plans are currently billed monthly. If you upgrade from Solo to
           Team, Paddle charges the prorated difference immediately. That upgrade
-          charge is a separate transaction and follows the same{" "}
+          charge is a separate transaction and follows the same{' '}
           {legalInfo.refundWindowDays}-day refund window from its transaction
           date. Downgrades take effect at the next renewal. If annual billing is
           offered later, each annual charge, including a renewal, will use the
@@ -469,7 +472,7 @@ export const RefundsPage: React.FC = () => {
             <strong>{legalInfo.refundWindowDays}-Day Refund Window:</strong> All
             paid subscriptions purchased through Paddle are eligible for a full
             refund if requested within {legalInfo.refundWindowDays} days of the
-            transaction date, without usage restrictions, in accordance with{" "}
+            transaction date, without usage restrictions, in accordance with{' '}
             <a
               href={paddleRefundPolicyUrl}
               target="_blank"
@@ -477,18 +480,20 @@ export const RefundsPage: React.FC = () => {
               className="text-brand-primary-active underline"
             >
               Paddle&apos;s Refund Policy
-            </a>{" "}
+            </a>{' '}
             and applicable statutory consumer rights, including EU, UK, and
             Israeli consumer protection laws.
           </li>
           <li>
-            <strong>Duplicate Charges, Billing Errors &amp; Defects:</strong>{" "}
+            <strong>Duplicate Charges, Billing Errors &amp; Defects:</strong>{' '}
             Accidental duplicate charges, verified billing errors, or unresolved
             material technical defects are eligible for a full refund when
             reported promptly.
           </li>
           <li>
-            <strong>After {legalInfo.refundWindowDays} Days &amp; Abuse Prevention:</strong>{" "}
+            <strong>
+              After {legalInfo.refundWindowDays} Days &amp; Abuse Prevention:
+            </strong>{' '}
             Requests submitted more than {legalInfo.refundWindowDays} days after
             the transaction date are generally non-refundable, except where
             required by applicable law. Consistent with Paddle&apos;s Refund
@@ -497,7 +502,7 @@ export const RefundsPage: React.FC = () => {
           </li>
           <li>
             <strong>Processing Time:</strong> Approved refunds are issued by
-            Paddle to the original payment method within{" "}
+            Paddle to the original payment method within{' '}
             {legalInfo.refundWindowDays} days of approval, typically appearing
             within 3–5 business days for cards and up to 48 hours for PayPal.
           </li>
@@ -507,16 +512,16 @@ export const RefundsPage: React.FC = () => {
       <Section heading="4. Effect of a Refund or Chargeback">
         <p>
           When a full refund or chargeback is approved for a billing period,
-          paid plan access for that period is revoked and the shop reverts to the
-          Free plan (or remains on an earlier unrefunded period if applicable).
-          Existing shop data, including recipes, receipts, and orders, is
-          preserved, subject to Free-plan limits.
+          paid plan access for that period is revoked and the shop reverts to
+          the Free plan (or remains on an earlier unrefunded period if
+          applicable). Existing shop data, including recipes, receipts, and
+          orders, is preserved, subject to Free-plan limits.
         </p>
       </Section>
 
       <Section heading="5. How to Request a Refund">
         <p>
-          For billing and refund requests, use{" "}
+          For billing and refund requests, use{' '}
           <a
             href={legalInfo.paddleBuyerSupportUrl}
             target="_blank"
@@ -524,17 +529,17 @@ export const RefundsPage: React.FC = () => {
             className="text-brand-primary-active underline"
           >
             Paddle Buyer Support
-          </a>{" "}
-          (using the link in your Paddle receipt email) or email{" "}
+          </a>{' '}
+          (using the link in your Paddle receipt email) or email{' '}
           <a
             href={`mailto:${legalInfo.supportEmail}`}
             className="text-brand-primary-active underline"
           >
             {legalInfo.supportEmail}
-          </a>{" "}
+          </a>{' '}
           with your shop name and Paddle transaction/invoice ID.
         </p>
       </Section>
     </LegalLayout>
-  );
-};
+  )
+}

@@ -1,13 +1,14 @@
-import type React from "react";
-import { InlineNotice } from "@/components/feedback";
-import { Button, Field, Input } from "@/components/ui";
+import type React from 'react'
+import { InlineNotice } from '@/components/feedback'
+import { Button, Field, Input } from '@/components/ui'
+import { runInBackground } from '@/lib/runInBackground'
 import {
-  useReceiptMerchantEditor,
   type MerchantEditorProps,
-} from "./ReceiptMerchantEditor.module";
+  useReceiptMerchantEditor,
+} from './ReceiptMerchantEditor.module'
 
 interface IReceiptMerchantEditor extends MerchantEditorProps {
-  receipt: MerchantEditorProps["receipt"];
+  receipt: MerchantEditorProps['receipt']
 }
 
 export const ReceiptMerchantEditor: React.FC<IReceiptMerchantEditor> = ({
@@ -22,10 +23,12 @@ export const ReceiptMerchantEditor: React.FC<IReceiptMerchantEditor> = ({
     disabled,
     conflict,
     resolveConflict,
-  } = useReceiptMerchantEditor(props);
+  } = useReceiptMerchantEditor(props)
   return (
     <form
-      onSubmit={(event) => void save(event)}
+      onSubmit={(event) => {
+        runInBackground(save(event))
+      }}
       className="flex shrink-0 flex-col gap-2 rounded-card bg-surface-card p-4"
     >
       <Field htmlFor="receipt-merchant" label="Merchant name">
@@ -34,7 +37,9 @@ export const ReceiptMerchantEditor: React.FC<IReceiptMerchantEditor> = ({
           value={name}
           maxLength={200}
           disabled={pending}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value)
+          }}
           placeholder="Enter merchant name"
           autoComplete="organization"
         />
@@ -45,14 +50,18 @@ export const ReceiptMerchantEditor: React.FC<IReceiptMerchantEditor> = ({
           <button
             type="button"
             className="mx-2 underline"
-            onClick={() => resolveConflict("local")}
+            onClick={() => {
+              resolveConflict('local')
+            }}
           >
             Keep my change
           </button>
           <button
             type="button"
             className="underline"
-            onClick={() => resolveConflict("server")}
+            onClick={() => {
+              resolveConflict('server')
+            }}
           >
             Use server change
           </button>
@@ -69,5 +78,5 @@ export const ReceiptMerchantEditor: React.FC<IReceiptMerchantEditor> = ({
       </Button>
       {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
     </form>
-  );
-};
+  )
+}

@@ -1,32 +1,34 @@
-import type React from "react";
-import { Spinner } from "@/components/feedback";
-import { IconClose } from "@/components/icons";
-import { CaptureAction, CaptureIcon } from "../CaptureAction/CaptureAction";
-import type { CapturePageModel } from "../../CapturePage.module";
+import type React from 'react'
+import { Spinner } from '@/components/feedback'
+import { IconClose } from '@/components/icons'
+import { runInBackground } from '@/lib/runInBackground'
+import type { CapturePageModel } from '../../CapturePage.module'
+import { CaptureAction, CaptureIcon } from '../CaptureAction/CaptureAction'
 
-interface ICaptureControls extends Pick<
-  CapturePageModel,
-  | "current"
-  | "stacked"
-  | "total"
-  | "policy"
-  | "busy"
-  | "adding"
-  | "locked"
-  | "capturing"
-  | "retake"
-  | "addCurrent"
-  | "submit"
-  | "handleShutter"
-> {
-  instant: boolean;
+interface ICaptureControls
+  extends Pick<
+    CapturePageModel,
+    | 'current'
+    | 'stacked'
+    | 'total'
+    | 'policy'
+    | 'busy'
+    | 'adding'
+    | 'locked'
+    | 'capturing'
+    | 'retake'
+    | 'addCurrent'
+    | 'submit'
+    | 'handleShutter'
+  > {
+  instant: boolean
 }
 
 export const CaptureControls: React.FC<ICaptureControls> = ({ ...props }) => {
-  const { current, busy } = props;
+  const { current, busy } = props
   return (
     <div
-      className={`capture-controls${current ? " capture-controls--captured" : ""}`}
+      className={`capture-controls${current ? ' capture-controls--captured' : ''}`}
     >
       {current ? (
         <CapturedControls {...props} />
@@ -34,25 +36,26 @@ export const CaptureControls: React.FC<ICaptureControls> = ({ ...props }) => {
         <LiveControls {...props} busy={busy} />
       )}
     </div>
-  );
-};
+  )
+}
 
-interface ICapturedControls extends Pick<
-  CapturePageModel,
-  | "current"
-  | "stacked"
-  | "total"
-  | "policy"
-  | "busy"
-  | "adding"
-  | "locked"
-  | "capturing"
-  | "retake"
-  | "addCurrent"
-  | "submit"
-  | "handleShutter"
-> {
-  instant: boolean;
+interface ICapturedControls
+  extends Pick<
+    CapturePageModel,
+    | 'current'
+    | 'stacked'
+    | 'total'
+    | 'policy'
+    | 'busy'
+    | 'adding'
+    | 'locked'
+    | 'capturing'
+    | 'retake'
+    | 'addCurrent'
+    | 'submit'
+    | 'handleShutter'
+  > {
+  instant: boolean
 }
 
 const CapturedControls: React.FC<ICapturedControls> = ({
@@ -80,7 +83,9 @@ const CapturedControls: React.FC<ICapturedControls> = ({
         label="Add"
         variant="capture-action--add"
         disabled={locked || total >= policy.maxFiles}
-        onClick={() => void addCurrent(instant)}
+        onClick={() => {
+          runInBackground(addCurrent(instant))
+        }}
       >
         <CaptureIcon kind="plus" />
       </CaptureAction>
@@ -88,31 +93,34 @@ const CapturedControls: React.FC<ICapturedControls> = ({
         label="Send"
         variant="capture-action--send"
         disabled={busy || adding}
-        onClick={() => void submit()}
+        onClick={() => {
+          runInBackground(submit())
+        }}
       >
         {busy ? <Spinner className="h-6 w-6" /> : <CaptureIcon kind="send" />}
         {total > 1 && <span className="capture-send-count">{total}</span>}
       </CaptureAction>
     </>
-  );
-};
+  )
+}
 
-interface ILiveControls extends Pick<
-  CapturePageModel,
-  | "current"
-  | "stacked"
-  | "total"
-  | "policy"
-  | "busy"
-  | "adding"
-  | "locked"
-  | "capturing"
-  | "retake"
-  | "addCurrent"
-  | "submit"
-  | "handleShutter"
-> {
-  instant: boolean;
+interface ILiveControls
+  extends Pick<
+    CapturePageModel,
+    | 'current'
+    | 'stacked'
+    | 'total'
+    | 'policy'
+    | 'busy'
+    | 'adding'
+    | 'locked'
+    | 'capturing'
+    | 'retake'
+    | 'addCurrent'
+    | 'submit'
+    | 'handleShutter'
+  > {
+  instant: boolean
 }
 
 const LiveControls: React.FC<ILiveControls> = ({
@@ -133,21 +141,25 @@ const LiveControls: React.FC<ILiveControls> = ({
         className="capture-shutter"
         aria-label="Take photo"
         disabled={locked || total >= policy.maxFiles}
-        onClick={handleShutter}
+        onClick={() => {
+          runInBackground(handleShutter())
+        }}
       >
         <span />
       </button>
       {stacked.length > 0 && (
         <CaptureAction
-          label={busy ? "Saving…" : "Send"}
+          label={busy ? 'Saving…' : 'Send'}
           variant="capture-action--send capture-send-saved"
           disabled={busy || adding || capturing}
-          onClick={() => void submit()}
+          onClick={() => {
+            runInBackground(submit())
+          }}
         >
           {busy ? <Spinner className="h-4 w-4" /> : <CaptureIcon kind="send" />}
           <span className="capture-send-count">{total}</span>
         </CaptureAction>
       )}
     </>
-  );
-};
+  )
+}

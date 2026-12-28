@@ -1,4 +1,5 @@
-import type { Order } from '@/features/orders/types';
+import type { Order } from '@/features/orders/types'
+
 const sampleOrder: Order = {
   id: '1048',
   orderNumber: 1048,
@@ -14,10 +15,9 @@ const sampleOrder: Order = {
   status: 'processing',
   netProfit: 22.12,
   createdAt: '2026-09-28T10:00:00.000Z',
-};
+}
 
 export const buildOrder = (overrides: Partial<Order> = {}): Order => ({
   ...sampleOrder,
   ...overrides,
-});
-export const STUB_ORDER = buildOrder();
+})

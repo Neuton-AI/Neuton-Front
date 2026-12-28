@@ -1,23 +1,23 @@
-import type React from "react";
-import { VerificationStatus } from "@/components/VerificationStatus/VerificationStatus";
+import type React from 'react'
+import { VerificationStatus } from '@/components/VerificationStatus/VerificationStatus'
 import {
   getReceiptStatusLabel,
   RECEIPT_STATUS_PILL_STYLES,
-} from "@/features/receipts/receiptStatus";
-import { formatMoney } from "@/lib/format";
-import type { RecipeDetailPageModel } from "../../RecipeDetailPage.module";
-import { RecipeIngredients } from "../RecipeIngredients/RecipeIngredients";
+} from '@/features/receipts/receiptStatus'
+import { formatMoney } from '@/lib/format'
+import type { RecipeDetailPageModel } from '../../RecipeDetailPage.module'
+import { RecipeIngredients } from '../RecipeIngredients/RecipeIngredients'
 
-type Recipe = NonNullable<RecipeDetailPageModel["recipe"]>;
+type Recipe = NonNullable<RecipeDetailPageModel['recipe']>
 
 interface IRecipeIngredientsSection {
-  recipe: Recipe;
-  currency: string;
-  incomplete: boolean;
-  total: number;
-  linked: number;
-  canEdit: boolean;
-  onLink: RecipeDetailPageModel["linkIngredient"];
+  recipe: Recipe
+  currency: string
+  incomplete: boolean
+  total: number
+  linked: number
+  canEdit: boolean
+  onLink: RecipeDetailPageModel['linkIngredient']
 }
 
 export const RecipeIngredientsSection: React.FC<IRecipeIngredientsSection> = ({
@@ -29,8 +29,8 @@ export const RecipeIngredientsSection: React.FC<IRecipeIngredientsSection> = ({
   canEdit,
   onLink,
 }) => {
-  const isUnverified = recipe.status === "unverified";
-  const isReviewedState = isUnverified || recipe.status === "verified";
+  const isUnverified = recipe.status === 'unverified'
+  const isReviewedState = isUnverified || recipe.status === 'verified'
   return (
     <section
       aria-labelledby="recipe-ingredients"
@@ -67,10 +67,10 @@ export const RecipeIngredientsSection: React.FC<IRecipeIngredientsSection> = ({
       {recipe.costing.ingredients.length > 0 ? (
         <p className="text-label font-medium text-ink-muted">
           Ingredients {formatMoney(recipe.costing.ingredientsCost, currency)}
-          {incomplete ? " (partial)" : ""} · Labor{" "}
+          {incomplete ? ' (partial)' : ''} · Labor{' '}
           {formatMoney(recipe.costing.laborCost, currency)}
         </p>
       ) : null}
     </section>
-  );
-};
+  )
+}

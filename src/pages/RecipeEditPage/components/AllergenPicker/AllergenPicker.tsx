@@ -1,19 +1,19 @@
-import type React from "react";
-import { IconPlus } from "@/components/icons";
-import { useAllergenPicker } from "./AllergenPicker.module";
-import { AllergenSuggestions } from "./AllergenSuggestions/AllergenSuggestions";
-import "./AllergenPicker.css";
+import type React from 'react'
+import { IconPlus } from '@/components/icons'
+import { useAllergenPicker } from './AllergenPicker.module'
+import { AllergenSuggestions } from './AllergenSuggestions/AllergenSuggestions'
+import './AllergenPicker.css'
 
 interface IAllergenPicker {
-  selected: string[];
-  onToggle: (allergen: string) => void;
+  selected: string[]
+  onToggle: (allergen: string) => void
 }
 
 export const AllergenPicker: React.FC<IAllergenPicker> = ({
   selected,
   onToggle,
 }) => {
-  const picker = useAllergenPicker(selected, onToggle);
+  const picker = useAllergenPicker(selected, onToggle)
   return (
     <section
       ref={picker.sectionRef}
@@ -36,8 +36,10 @@ export const AllergenPicker: React.FC<IAllergenPicker> = ({
             type="button"
             key={allergen}
             aria-pressed={selected.includes(allergen)}
-            onClick={() => onToggle(allergen)}
-            className={`flex h-8.5 items-center gap-1.5 rounded-pill pl-2.5 pr-3.5 text-sm font-medium leading-18 ${selected.includes(allergen) ? "bg-surface-dark text-ink-on-dark" : "bg-surface-card text-ink-body"}`}
+            onClick={() => {
+              onToggle(allergen)
+            }}
+            className={`flex h-8.5 items-center gap-1.5 rounded-pill pl-2.5 pr-3.5 text-sm font-medium leading-18 ${selected.includes(allergen) ? 'bg-surface-dark text-ink-on-dark' : 'bg-surface-card text-ink-body'}`}
           >
             {selected.includes(allergen) ? (
               <svg
@@ -65,12 +67,12 @@ export const AllergenPicker: React.FC<IAllergenPicker> = ({
           aria-haspopup="dialog"
           aria-expanded={picker.open}
           onClick={picker.show}
-          className={`flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-pill bg-surface-card ${picker.open ? "border border-brand-primary text-brand-primary-active" : "text-ink-body"}`}
+          className={`flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-pill bg-surface-card ${picker.open ? 'border border-brand-primary text-brand-primary-active' : 'text-ink-body'}`}
         >
           <IconPlus className="h-4 w-4" />
         </button>
       </div>
       <AllergenSuggestions picker={picker} />
     </section>
-  );
-};
+  )
+}

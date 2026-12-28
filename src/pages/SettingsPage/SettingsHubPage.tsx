@@ -1,6 +1,6 @@
-import type React from "react";
-import { BottomNav } from "@/components/BottomNav/BottomNav";
-import { InlineNotice } from "@/components/feedback";
+import type React from 'react'
+import { BottomNav } from '@/components/BottomNav/BottomNav'
+import { InlineNotice } from '@/components/feedback'
 import {
   IconCreditCard,
   IconEnvelope,
@@ -10,25 +10,26 @@ import {
   IconSmartphone,
   IconStore,
   IconUsers,
-} from "@/components/icons";
-import { Layout } from "@/components/Layout/Layout";
-import { PageHeader } from "@/components/PageHeader/PageHeader";
-import type { CreateShopBody } from "@/features/shops/shopsApi";
-import type { SessionShop, ShopMembership } from "@/features/shops/types";
-import { CreateShopForm } from "./components/CreateShopForm/CreateShopForm";
-import { SettingsRow } from "./components/SettingsRow";
-import { SwitchShopSheet } from "./components/SwitchShopSheet";
-import { buildShopSubtitle } from "./components/SwitchShopSheet.module";
+} from '@/components/icons'
+import { Layout } from '@/components/Layout/Layout'
+import { PageHeader } from '@/components/PageHeader/PageHeader'
+import type { CreateShopBody } from '@/features/shops/shopsApi'
+import type { SessionShop, ShopMembership } from '@/features/shops/types'
+import { runInBackground } from '@/lib/runInBackground'
+import { CreateShopForm } from './components/CreateShopForm/CreateShopForm'
+import { SettingsRow } from './components/SettingsRow'
+import { SwitchShopSheet } from './components/SwitchShopSheet'
+import { buildShopSubtitle } from './components/SwitchShopSheet.module'
 import {
   useActiveShopSummaries,
   useSettingsHubPage,
   useTeamSummary,
-} from "./SettingsHubPage.module";
+} from './SettingsHubPage.module'
 
 interface TeamSummaryRowProps {
-  userId: string;
-  shopId: string;
-  canViewInvitations: boolean;
+  userId: string
+  shopId: string
+  canViewInvitations: boolean
 }
 
 const TeamSummaryRow: React.FC<TeamSummaryRowProps> = ({
@@ -36,7 +37,7 @@ const TeamSummaryRow: React.FC<TeamSummaryRowProps> = ({
   shopId,
   canViewInvitations,
 }) => {
-  const summary = useTeamSummary({ userId, shopId, canViewInvitations });
+  const summary = useTeamSummary({ userId, shopId, canViewInvitations })
 
   return (
     <SettingsRow
@@ -45,24 +46,24 @@ const TeamSummaryRow: React.FC<TeamSummaryRowProps> = ({
       title="Team"
       summary={summary}
     />
-  );
-};
+  )
+}
 
 interface ActiveShopWorkspaceProps {
-  userId: string;
-  activeShopId: string;
-  activeShop: SessionShop;
-  activeMembership: ShopMembership;
-  memberships: ShopMembership[];
-  canViewSettings: boolean;
-  canViewTeam: boolean;
-  canViewInvitations: boolean;
-  switchSheetOpen: boolean;
-  creating: boolean;
-  onOpenSwitchSheet: () => void;
-  onCloseSwitchSheet: () => void;
-  onSelectShop: (shopId: string, name: string) => void;
-  onCreateShop: (body: CreateShopBody) => void;
+  userId: string
+  activeShopId: string
+  activeShop: SessionShop
+  activeMembership: ShopMembership
+  memberships: ShopMembership[]
+  canViewSettings: boolean
+  canViewTeam: boolean
+  canViewInvitations: boolean
+  switchSheetOpen: boolean
+  creating: boolean
+  onOpenSwitchSheet: () => void
+  onCloseSwitchSheet: () => void
+  onSelectShop: (shopId: string, name: string) => void
+  onCreateShop: (body: CreateShopBody) => void
 }
 
 const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
@@ -86,13 +87,13 @@ const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
       userId,
       shopId: activeShopId,
       canViewSettings,
-    });
+    })
 
   const heroSubtitle = buildShopSubtitle(
     activeMembership,
     true,
     activePlanLabel,
-  );
+  )
 
   return (
     <>
@@ -122,7 +123,9 @@ const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
           className="pressable inline-flex shrink-0 items-center gap-1 rounded-pill border border-ink-on-dark/15 bg-surface-dark-elevated px-2.5 py-1.5 text-12 font-medium text-ink-on-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"
         >
           <span>Switch</span>
-          <span aria-hidden="true" className="text-ink-on-dark-soft">▾</span>
+          <span aria-hidden="true" className="text-ink-on-dark-soft">
+            ▾
+          </span>
         </button>
       </section>
 
@@ -131,7 +134,10 @@ const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
         className="flex flex-col gap-1.5"
       >
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 id="settings-shop-section" className="truncate text-11 font-semibold uppercase tracking-caps text-ink-muted">
+          <h2
+            id="settings-shop-section"
+            className="truncate text-11 font-semibold uppercase tracking-caps text-ink-muted"
+          >
             {activeShop.name}
           </h2>
           <span className="shrink-0 text-11 font-medium text-ink-muted-soft">
@@ -174,8 +180,8 @@ const ActiveShopWorkspace: React.FC<ActiveShopWorkspaceProps> = ({
         onClose={onCloseSwitchSheet}
       />
     </>
-  );
-};
+  )
+}
 
 export const SettingsHubPage: React.FC = () => {
   const {
@@ -201,7 +207,7 @@ export const SettingsHubPage: React.FC = () => {
     sessionNotice,
     signingOut,
     handleSignOut,
-  } = useSettingsHubPage();
+  } = useSettingsHubPage()
 
   const hasActiveShop = Boolean(
     memberships.length > 0 &&
@@ -209,7 +215,7 @@ export const SettingsHubPage: React.FC = () => {
       activeShopId &&
       activeShop &&
       activeMembership,
-  );
+  )
 
   return (
     <Layout
@@ -229,7 +235,11 @@ export const SettingsHubPage: React.FC = () => {
             <InlineNotice tone={notice.tone}>{notice.message}</InlineNotice>
           ) : null}
 
-          {hasActiveShop && userId && activeShopId && activeShop && activeMembership ? (
+          {hasActiveShop &&
+          userId &&
+          activeShopId &&
+          activeShop &&
+          activeMembership ? (
             <ActiveShopWorkspace
               userId={userId}
               activeShopId={activeShopId}
@@ -244,7 +254,9 @@ export const SettingsHubPage: React.FC = () => {
               onOpenSwitchSheet={openSwitchSheet}
               onCloseSwitchSheet={closeSwitchSheet}
               onSelectShop={handleSelectShop}
-              onCreateShop={(body) => void handleCreateShop(body)}
+              onCreateShop={(body) => {
+                runInBackground(handleCreateShop(body))
+              }}
             />
           ) : (
             <section
@@ -256,7 +268,9 @@ export const SettingsHubPage: React.FC = () => {
               </h2>
               <CreateShopForm
                 busy={createShopPending}
-                onSubmit={(body) => void handleCreateShop(body)}
+                onSubmit={(body) => {
+                  runInBackground(handleCreateShop(body))
+                }}
               />
             </section>
           )}
@@ -266,12 +280,13 @@ export const SettingsHubPage: React.FC = () => {
             className="flex flex-col gap-1.5"
           >
             <div className="flex items-center justify-between gap-2 px-0.5">
-              <h2 id="settings-account-section" className="shrink-0 text-11 font-semibold uppercase tracking-caps text-ink-muted">
+              <h2
+                id="settings-account-section"
+                className="shrink-0 text-11 font-semibold uppercase tracking-caps text-ink-muted"
+              >
                 ACCOUNT
               </h2>
-              <span className="truncate text-12 text-ink-muted">
-                {email}
-              </span>
+              <span className="truncate text-12 text-ink-muted">{email}</span>
             </div>
             <div className="divide-y divide-hairline-soft overflow-hidden rounded-input border border-hairline bg-surface-canvas">
               <SettingsRow
@@ -294,7 +309,9 @@ export const SettingsHubPage: React.FC = () => {
                   title="Install app"
                   summary="Add Neuton to your home screen"
                   disabled={installApp.busy}
-                  onClick={() => void installApp.install()}
+                  onClick={() => {
+                    runInBackground(installApp.install())
+                  }}
                 />
               ) : null}
             </div>
@@ -303,7 +320,9 @@ export const SettingsHubPage: React.FC = () => {
           <button
             type="button"
             disabled={signingOut}
-            onClick={() => void handleSignOut()}
+            onClick={() => {
+              runInBackground(handleSignOut())
+            }}
             className="pressable mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-control border border-hairline bg-surface-canvas text-14 font-medium text-semantic-error disabled:opacity-50"
           >
             <IconLogout className="size-4" />
@@ -313,5 +332,5 @@ export const SettingsHubPage: React.FC = () => {
       }
       footer={<BottomNav />}
     />
-  );
-};
+  )
+}

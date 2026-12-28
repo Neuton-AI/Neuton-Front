@@ -1,17 +1,23 @@
-import { BottomNav } from "@/components/BottomNav/BottomNav";
-import { Layout } from "@/components/Layout/Layout";
-import { Navigate } from "react-router-dom";
-import { usePlanBillingPage } from "./PlanBillingPage.module";
-import { PlanUsage } from "./PlanUsage";
-import { SettingsSubpageHeader } from "./SettingsSubpageHeader";
+import { Navigate } from 'react-router-dom'
+import { BottomNav } from '@/components/BottomNav/BottomNav'
+import { Layout } from '@/components/Layout/Layout'
+import { usePlanBillingPage } from './PlanBillingPage.module'
+import { PlanUsage } from './PlanUsage'
+import { SettingsSubpageHeader } from './SettingsSubpageHeader'
 
 export function PlanBillingPage() {
-  const { userId, email, activeShopId, activeShop, canArchiveRecipes, headingRef } =
-    usePlanBillingPage();
+  const {
+    userId,
+    email,
+    activeShopId,
+    activeShop,
+    canArchiveRecipes,
+    headingRef,
+  } = usePlanBillingPage()
 
-  if (!userId) return null;
+  if (!userId) return null
   if (!activeShopId || !activeShop) {
-    return <Navigate to="/settings" replace />;
+    return <Navigate to="/settings" replace />
   }
 
   return (
@@ -35,5 +41,5 @@ export function PlanBillingPage() {
       }
       footer={<BottomNav />}
     />
-  );
+  )
 }

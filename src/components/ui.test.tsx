@@ -1,3 +1,6 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import {
   Button,
   ButtonLink,
@@ -5,84 +8,81 @@ import {
   Input,
   Select,
   Textarea,
-} from "@/components/ui";
-import { renderWithRouter } from "@/test/render";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+} from '@/components/ui'
+import { renderWithRouter } from '@/test/render'
 
-describe("Button", () => {
+describe('Button', () => {
   it('defaults to type="button" so it never submits a form by accident', () => {
-    render(<Button>Save</Button>);
+    render(<Button>Save</Button>)
 
-    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute(
-      "type",
-      "button",
-    );
-  });
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute(
+      'type',
+      'button',
+    )
+  })
 
-  it("honours an explicit type", () => {
-    render(<Button type="submit">Sign in</Button>);
+  it('honours an explicit type', () => {
+    render(<Button type="submit">Sign in</Button>)
 
-    expect(screen.getByRole("button", { name: "Sign in" })).toHaveAttribute(
-      "type",
-      "submit",
-    );
-  });
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
+      'type',
+      'submit',
+    )
+  })
 
-  it("is disabled while loading, even without an explicit disabled", () => {
-    render(<Button loading>Upload</Button>);
+  it('is disabled while loading, even without an explicit disabled', () => {
+    render(<Button loading>Upload</Button>)
 
-    expect(screen.getByRole("button", { name: /upload/i })).toBeDisabled();
-  });
+    expect(screen.getByRole('button', { name: /upload/i })).toBeDisabled()
+  })
 
-  it("fires the click handler exactly once", async () => {
-    const user = userEvent.setup();
-    const onClick = vi.fn();
-    render(<Button onClick={onClick}>Retry</Button>);
+  it('fires the click handler exactly once', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    render(<Button onClick={onClick}>Retry</Button>)
 
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
 
-    expect(onClick).toHaveBeenCalledTimes(1);
-  });
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
 
-  it("does not fire while loading", async () => {
-    const user = userEvent.setup();
-    const onClick = vi.fn();
+  it('does not fire while loading', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
     render(
       <Button loading onClick={onClick}>
         Uploading
       </Button>,
-    );
+    )
 
-    await user.click(screen.getByRole("button", { name: /uploading/i }));
+    await user.click(screen.getByRole('button', { name: /uploading/i }))
 
-    expect(onClick).not.toHaveBeenCalled();
-  });
+    expect(onClick).not.toHaveBeenCalled()
+  })
 
-  it("keeps an aria-label from the caller when the visible text is not the name", () => {
-    render(<Button aria-label="Delete receipt">×</Button>);
+  it('keeps an aria-label from the caller when the visible text is not the name', () => {
+    render(<Button aria-label="Delete receipt">×</Button>)
 
     expect(
-      screen.getByRole("button", { name: "Delete receipt" }),
-    ).toBeInTheDocument();
-  });
-});
+      screen.getByRole('button', { name: 'Delete receipt' }),
+    ).toBeInTheDocument()
+  })
+})
 
-describe("ButtonLink", () => {
-  it("renders a real link so it can be middle-clicked and is reachable by href", () => {
+describe('ButtonLink', () => {
+  it('renders a real link so it can be middle-clicked and is reachable by href', () => {
     renderWithRouter(
       <ButtonLink to="/capture?kind=receipt">Scan a receipt</ButtonLink>,
-    );
+    )
 
     expect(
-      screen.getByRole("link", { name: "Scan a receipt" }),
-    ).toHaveAttribute("href", "/capture?kind=receipt");
-  });
-});
+      screen.getByRole('link', { name: 'Scan a receipt' }),
+    ).toHaveAttribute('href', '/capture?kind=receipt')
+  })
+})
 
-describe("Field", () => {
-  it("associates its label with the control it names", () => {
+describe('Field', () => {
+  it('associates its label with the control it names', () => {
     render(
       <Field
         label="Shop name"
@@ -91,27 +91,25 @@ describe("Field", () => {
       >
         <Input id="shop-name" />
       </Field>,
-    );
+    )
 
-    expect(screen.getByLabelText("Shop name")).toBe(
-      screen.getByRole("textbox"),
-    );
-    expect(screen.getByText("Shown on every receipt.")).toBeInTheDocument();
-  });
+    expect(screen.getByLabelText('Shop name')).toBe(screen.getByRole('textbox'))
+    expect(screen.getByText('Shown on every receipt.')).toBeInTheDocument()
+  })
 
-  it("renders no hint paragraph when none is given", () => {
+  it('renders no hint paragraph when none is given', () => {
     render(
       <Field label="Email" htmlFor="email">
         <Input id="email" />
       </Field>,
-    );
+    )
 
-    expect(screen.getByRole("textbox")).toBeInTheDocument();
-  });
-});
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+  })
+})
 
-describe("form controls", () => {
-  it("renders each control with the type its element implies", () => {
+describe('form controls', () => {
+  it('renders each control with the type its element implies', () => {
     render(
       <>
         <Input aria-label="Email" type="email" />
@@ -120,16 +118,16 @@ describe("form controls", () => {
           <option value="7d">7 days</option>
         </Select>
       </>,
-    );
+    )
 
-    expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
-    expect(screen.getByLabelText("Notes").tagName).toBe("TEXTAREA");
-    expect(screen.getByLabelText("Period").tagName).toBe("SELECT");
-  });
+    expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
+    expect(screen.getByLabelText('Notes').tagName).toBe('TEXTAREA')
+    expect(screen.getByLabelText('Period').tagName).toBe('SELECT')
+  })
 
-  it("passes through disabled", () => {
-    render(<Input aria-label="Shop" disabled />);
+  it('passes through disabled', () => {
+    render(<Input aria-label="Shop" disabled />)
 
-    expect(screen.getByLabelText("Shop")).toBeDisabled();
-  });
-});
+    expect(screen.getByLabelText('Shop')).toBeDisabled()
+  })
+})

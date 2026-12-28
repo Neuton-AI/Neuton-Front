@@ -1,57 +1,73 @@
 import {
-  ALLOWED_CONTENT_TYPES,
-  type GroupPresignResponse,
-  type MediaKind,
-  type PresignedUploadSource,
-  type UploadCompleteResponse,
-} from './types';
-import type { UploadContext } from './types';
-import { apiFetch, ApiError, requestScopeSignal } from '@/lib/api';
+  legacyCapturePolicy,
+  type UploadPolicy,
+} from '@/features/shops/uploadPolicy'
+import {
+  groupPresignResponseSchema,
+  uploadCompleteResponseSchema,
+} from '@/features/uploads/responseSchemas'
+import { ApiError, requestScopeSignal } from '@/lib/api'
+import { apiFetchJson } from '@/lib/apiResponse'
+import type {
+  GroupPresignResponse,
+  MediaKind,
+  PresignedUploadSource,
+  UploadCompleteResponse,
+  UploadContext,
+} from './types'
+import { ALLOWED_CONTENT_TYPES } from './types'
 
-import { legacyCapturePolicy, type UploadPolicy } from '@/features/shops/uploadPolicy';
-
-export type UploadSourceState = {
-  file: File;
-  status: 'pending' | 'uploading' | 'uploaded' | 'failed';
-  error: string | null;
-  presign: PresignedUploadSource | null;
-};
+type UploadSourceState = {
+  file: File
+  status: 'pending' | 'uploading' | 'uploaded' | 'failed'
+  error: string | null
+  presign: PresignedUploadSource | null
+}
 
 export type UploadSession = {
-  clientRequestId: string;
-  kind: MediaKind;
-  uploadId: string | null;
-  receiptId: string | null;
-  recipeId: string | null;
-  phase: 'presigning' | 'uploading' | 'queueing' | 'done' | 'failed';
-  ratio: number | null;
-  sources: UploadSourceState[];
-  result?: UploadCompleteResponse;
-};
+  clientRequestId: string
+  kind: MediaKind
+  uploadId: string | null
+  receiptId: string | null
+  recipeId: string | null
+  phase: 'presigning' | 'uploading' | 'queueing' | 'done' | 'failed'
+  ratio: number | null
+  sources: UploadSourceState[]
+  result?: UploadCompleteResponse
+}
 
 type UploadSourcesOptions = {
-  signal?: AbortSignal;
-  context: UploadContext;
-  policy?: UploadPolicy;
-  session?: UploadSession | null;
-  onProgress?: (session: UploadSession) => void;
-  persistProgress?: (session: UploadSession) => Promise<void>;
-};
+  signal?: AbortSignal
+  context: UploadContext
+  policy?: UploadPolicy
+  session?: UploadSession | null
+  onProgress?: (session: UploadSession) => void
+  persistProgress?: (session: UploadSession) => Promise<void>
+}
+
+type UploadSourceFailure = {
+  error: unknown
+  phase: 'presign' | 'storage-put' | 'completion' | 'local-persistence'
+  sourceIndex: number | null
+  sourceId: string | null
+}
 
 export class UploadSourcesError extends Error {
+  readonly session: UploadSession
+  override readonly cause?: unknown
+  readonly failures: UploadSourceFailure[]
+
   constructor(
     message: string,
-    readonly session: UploadSession,
-    readonly cause?: unknown,
-    readonly failures: {
-      error: unknown;
-      phase: 'presign' | 'storage-put' | 'completion' | 'local-persistence';
-      sourceIndex: number | null;
-      sourceId: string | null;
-    }[] = [],
+    session: UploadSession,
+    cause?: unknown,
+    failures: UploadSourceFailure[] = [],
   ) {
-    super(message);
-    this.name = 'UploadSourcesError';
+    super(message)
+    this.session = session
+    this.cause = cause
+    this.failures = failures
+    this.name = 'UploadSourcesError'
   }
 }
 
@@ -59,26 +75,27 @@ export function validateUploadFiles(
   files: readonly File[],
   policy = legacyCapturePolicy,
 ): string | null {
-  if (files.length === 0) return 'Add files';
-  if (files.length > policy.maxFiles) return `${policy.maxFiles} files maximum. Remove files and try again.`;
+  if (files.length === 0) return 'Add files'
+  if (files.length > policy.maxFiles)
+    return `${policy.maxFiles} files maximum. Remove files and try again.`
   for (const file of files) {
     if (
       !ALLOWED_CONTENT_TYPES.some((contentType) => contentType === file.type)
     ) {
-      return 'Unsupported format';
+      return 'Unsupported format'
     }
-    if (file.size === 0) return 'Empty file';
+    if (file.size === 0) return 'Empty file'
     if (file.size > policy.maxFileBytes) {
-      return `File oversized. Choose a file no larger than ${formatUploadSize(policy.maxFileBytes)}.`;
+      return `File oversized. Choose a file no larger than ${formatUploadSize(policy.maxFileBytes)}.`
     }
   }
-  return null;
+  return null
 }
 
 export function formatUploadSize(bytes: number): string {
-  const mebibytes = bytes / (1024 * 1024);
-  if (Number.isInteger(mebibytes)) return `${mebibytes} MiB`;
-  return `${bytes.toLocaleString()} bytes`;
+  const mebibytes = bytes / (1024 * 1024)
+  if (Number.isInteger(mebibytes)) return `${mebibytes} MiB`
+  return `${bytes.toLocaleString()} bytes`
 }
 
 export async function uploadSources(
@@ -93,19 +110,23 @@ export async function uploadSources(
     signal: callerSignal,
   }: UploadSourcesOptions,
 ): Promise<UploadCompleteResponse> {
-  const signal = requestScopeSignal(context.userId, context.shopId, callerSignal);
-  signal?.throwIfAborted();
-  const validationError = validateUploadFiles(files, policy);
-  if (validationError) throw new Error(validationError);
+  const signal = requestScopeSignal(
+    context.userId,
+    context.shopId,
+    callerSignal,
+  )
+  signal?.throwIfAborted()
+  const validationError = validateUploadFiles(files, policy)
+  if (validationError) throw new Error(validationError)
   if (
     previous &&
     (previous.kind !== kind ||
       previous.sources.length !== files.length ||
       previous.sources.some((source, index) => source.file !== files[index]))
   ) {
-    throw new Error('Sources changed');
+    throw new Error('Sources changed')
   }
-  if (previous?.result) return previous.result;
+  if (previous?.result) return previous.result
 
   let session: UploadSession = previous
     ? {
@@ -126,59 +147,54 @@ export async function uploadSources(
           error: null,
           presign: null,
         })),
-      };
+      }
 
   async function publish(update: Partial<UploadSession> = {}) {
     session = {
       ...session,
       ...update,
       sources: session.sources.map((source) => ({ ...source })),
-    };
+    }
     onProgress?.({
       ...session,
       sources: session.sources.map((source) => ({ ...source })),
-    });
+    })
     try {
-      await persistProgress?.(session);
+      await persistProgress?.(session)
     } catch (error) {
       failures.push({
         error,
         phase: 'local-persistence',
         sourceId: null,
         sourceIndex: null,
-      });
-      throw error;
+      })
+      throw error
     }
   }
   function uploadedRatio() {
     return (
       session.sources.filter((source) => source.status === 'uploaded').length /
       files.length
-    );
+    )
   }
-  let phase: 'presign' | 'storage-put' | 'completion' = 'presign';
-  const failures: UploadSourcesError['failures'] = [];
+  let phase: 'presign' | 'storage-put' | 'completion' = 'presign'
+  const failures: UploadSourcesError['failures'] = []
 
-  try {
-    const pending = session.sources.filter(
-      (source) => source.status !== 'uploaded',
-    );
-    if (pending.length > 0) {
-      await publish({ phase: 'presigning', ratio: uploadedRatio() });
-      const presign = await apiFetch<GroupPresignResponse>('/uploads/presign', {
+  async function presignPendingSources(pending: UploadSourceState[]) {
+    const sourceIds = pending.flatMap((source) =>
+      source.presign ? [source.presign.sourceId] : [],
+    )
+    await publish({ phase: 'presigning', ratio: uploadedRatio() })
+    const presign = await apiFetchJson(
+      '/uploads/presign',
+      {
         method: 'POST',
         ...context,
         signal,
         body: session.uploadId
           ? {
               uploadId: session.uploadId,
-              ...(pending.every((source) => source.presign)
-                ? {
-                    sourceIds: pending.map(
-                      (source) => source.presign!.sourceId,
-                    ),
-                  }
-                : {}),
+              ...(sourceIds.length === pending.length ? { sourceIds } : {}),
             }
           : {
               clientRequestId: session.clientRequestId,
@@ -189,97 +205,124 @@ export async function uploadSources(
                 byteSize: file.size,
               })),
             },
-      });
+      },
+      groupPresignResponseSchema,
+    )
 
-      session.uploadId = presign.uploadId;
-      session.receiptId = presign.receiptId;
-      session.recipeId = presign.recipeId;
-      for (let index = 0; index < session.sources.length; index += 1) {
-        const source = session.sources[index];
-        if (source.status === 'uploaded') continue;
-        const signedSource = source.presign
-          ? presign.sources.find(
-              (signed) => signed.sourceId === source.presign!.sourceId,
-            )
-          : presign.sources[index];
-        if (!signedSource)
-          throw new Error(
-            'The server did not provide an upload link for every source.',
-          );
-        source.presign = signedSource;
-        source.error = null;
-        source.status = 'pending';
+    session.uploadId = presign.uploadId
+    session.receiptId = presign.receiptId
+    session.recipeId = presign.recipeId
+    for (const [index, source] of session.sources.entries()) {
+      if (source.status === 'uploaded') continue
+      const existing = source.presign
+      const signedSource = existing
+        ? presign.sources.find(
+            (signed) => signed.sourceId === existing.sourceId,
+          )
+        : presign.sources[index]
+      if (!signedSource) {
+        throw new Error(
+          'The server did not provide an upload link for every source.',
+        )
       }
-      await publish({ phase: 'uploading', ratio: uploadedRatio() });
-      phase = 'storage-put';
+      source.presign = signedSource
+      source.error = null
+      source.status = 'pending'
+    }
+    await publish({ phase: 'uploading', ratio: uploadedRatio() })
+    return presign.method
+  }
 
-      for (let index = 0; index < session.sources.length; index += 1) {
-        const source = session.sources[index];
-        if (source.status === 'uploaded') continue;
+  async function uploadPendingSources(method: GroupPresignResponse['method']) {
+    for (let index = 0; index < session.sources.length; index += 1) {
+      const source = session.sources.at(index)
+      if (!source) throw new Error('The upload is missing a source.')
+      if (source.status === 'uploaded') continue
+      session.sources[index] = {
+        ...source,
+        status: 'uploading',
+        error: null,
+      }
+      await publish({ phase: 'uploading', ratio: uploadedRatio() })
+      try {
+        if (!source.presign) {
+          throw new Error(
+            'The server did not provide an upload link for this source.',
+          )
+        }
+        const response = await fetch(source.presign.uploadUrl, {
+          method,
+          headers: { 'Content-Type': source.file.type },
+          body: source.file,
+          signal,
+        })
+        if (!response.ok)
+          throw new ApiError('Storage upload failed', response.status)
         session.sources[index] = {
           ...source,
-          status: 'uploading',
+          status: 'uploaded',
           error: null,
-        };
-        await publish({ phase: 'uploading', ratio: uploadedRatio() });
-        try {
-          const response = await fetch(source.presign!.uploadUrl, {
-            method: presign.method,
-            headers: { 'Content-Type': source.file.type },
-            body: source.file,
-            signal,
-          });
-          if (!response.ok)
-            throw new ApiError('Storage upload failed', response.status);
-          session.sources[index] = {
-            ...source,
-            status: 'uploaded',
-            error: null,
-          };
-        } catch (error) {
-          failures.push({
-            error,
-            phase: 'storage-put',
-            sourceIndex: index,
-            sourceId: source.presign?.sourceId ?? null,
-          });
-          session.sources[index] = {
-            ...source,
-            status: 'failed',
-            error: 'Upload failed',
-          };
         }
-        await publish({ ratio: uploadedRatio() });
+      } catch (error) {
+        failures.push({
+          error,
+          phase: 'storage-put',
+          sourceIndex: index,
+          sourceId: source.presign?.sourceId ?? null,
+        })
+        session.sources[index] = {
+          ...source,
+          status: 'failed',
+          error: 'Upload failed',
+        }
       }
+      await publish({ ratio: uploadedRatio() })
     }
+  }
 
-    const failed = session.sources.filter(
-      (source) => source.status !== 'uploaded',
-    );
-    if (failed.length > 0) {
-      throw new Error('Upload failed');
-    }
-    await publish({ phase: 'queueing', ratio: 1 });
-    phase = 'completion';
-    const result = await apiFetch<UploadCompleteResponse>('/uploads/complete', {
-      method: 'POST',
-      ...context,
-      signal,
-      body: { uploadId: session.uploadId },
-    });
+  async function completeUpload() {
+    const result = await apiFetchJson(
+      '/uploads/complete',
+      {
+        method: 'POST',
+        ...context,
+        signal,
+        body: { uploadId: session.uploadId },
+      },
+      uploadCompleteResponseSchema,
+    )
     if (!result.queued) {
       throw new Error(
         'Your files uploaded, but processing is unavailable. Retry to submit this document.',
-      );
+      )
     }
-    await publish({ phase: 'done', ratio: 1, result });
-    return result;
+    return result
+  }
+
+  try {
+    const pending = session.sources.filter(
+      (source) => source.status !== 'uploaded',
+    )
+    if (pending.length > 0) {
+      const method = await presignPendingSources(pending)
+      phase = 'storage-put'
+      await uploadPendingSources(method)
+    }
+
+    if (session.sources.some((source) => source.status !== 'uploaded')) {
+      throw new Error('Upload failed')
+    }
+    await publish({ phase: 'queueing', ratio: 1 })
+    phase = 'completion'
+    const result = await completeUpload()
+    await publish({ phase: 'done', ratio: 1, result })
+    return result
   } catch (error) {
     if (!failures.length)
-      failures.push({ error, phase, sourceIndex: null, sourceId: null });
+      failures.push({ error, phase, sourceIndex: null, sourceId: null })
     await publish({ phase: 'failed', ratio: uploadedRatio() }).catch(
       () => undefined,
-    );
-    throw new UploadSourcesError('Upload failed', session, error, failures);
+    )
+    throw new UploadSourcesError('Upload failed', session, error, failures)
   }
 }

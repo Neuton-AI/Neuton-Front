@@ -17,16 +17,16 @@ export const measurementUnits = {
     { unit: 'each', label: 'Pieces', ratio: 1 },
     { unit: 'dozen', label: 'Dozens', ratio: 12 },
   ],
-};
+}
 
 export function packageBaseUnit(unit: 'g' | 'kg' | 'ml' | 'l' | 'pcs') {
-  if (unit === 'pcs') return 'each';
-  return unit === 'g' || unit === 'kg' ? 'g' : 'ml';
+  if (unit === 'pcs') return 'each'
+  return unit === 'g' || unit === 'kg' ? 'g' : 'ml'
 }
 
 export type RecipeUsageContext = {
-  quantity: string;
-  rawSrcUnit: string;
-  baseUnit?: string | null;
-  baseUnitAmount?: string | null;
-};
+  quantity: string
+  rawSrcUnit: string
+  baseUnit?: string | null
+  baseUnitAmount?: string | null
+}

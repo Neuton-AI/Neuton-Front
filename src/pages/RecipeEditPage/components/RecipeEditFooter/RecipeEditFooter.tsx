@@ -1,10 +1,11 @@
-import type React from "react";
-import { IconBox } from "@/components/icons";
-import { Button } from "@/components/ui";
-import type { RecipeEditPageModel } from "../../RecipeEditPage.module";
+import type React from 'react'
+import { IconBox } from '@/components/icons'
+import { Button } from '@/components/ui'
+import { runInBackground } from '@/lib/runInBackground'
+import type { RecipeEditPageModel } from '../../RecipeEditPage.module'
 
 interface IRecipeEditFooter {
-  model: RecipeEditPageModel;
+  model: RecipeEditPageModel
 }
 
 export const RecipeEditFooter: React.FC<IRecipeEditFooter> = ({ model }) => {
@@ -16,7 +17,9 @@ export const RecipeEditFooter: React.FC<IRecipeEditFooter> = ({ model }) => {
           radius="input"
           aria-label="Archive recipe"
           disabled={model.busy}
-          onClick={() => void model.archive()}
+          onClick={() => {
+            runInBackground(model.archive())
+          }}
           className="h-12 w-12 shrink-0 p-0 text-ink"
         >
           <IconBox className="h-5 w-5" />
@@ -42,5 +45,5 @@ export const RecipeEditFooter: React.FC<IRecipeEditFooter> = ({ model }) => {
         Save changes
       </Button>
     </footer>
-  );
-};
+  )
+}

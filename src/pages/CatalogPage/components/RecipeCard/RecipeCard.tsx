@@ -1,16 +1,16 @@
-import type React from "react";
-import { formatMoney } from "@/lib/format";
-import { Link } from "react-router-dom";
-import type { CatalogPageModel } from "../../CatalogPage.module";
-import { RecipeStatusPill } from "../RecipeStatusPill/RecipeStatusPill";
-import { CatalogThumbnail } from "../CatalogThumbnail/CatalogThumbnail";
-import { useRecipeCardThumbnail } from "./RecipeCard.module";
-import "../CatalogCard.css";
+import type React from 'react'
+import { Link } from 'react-router-dom'
+import { formatMoney } from '@/lib/format'
+import type { CatalogPageModel } from '../../CatalogPage.module'
+import { CatalogThumbnail } from '../CatalogThumbnail/CatalogThumbnail'
+import { RecipeStatusPill } from '../RecipeStatusPill/RecipeStatusPill'
+import { useRecipeCardThumbnail } from './RecipeCard.module'
+import '../CatalogCard.css'
 
 interface IRecipeCard {
-  recipe: CatalogPageModel["recipes"][number];
-  currency: string;
-  state: CatalogPageModel["recipeNavigationState"];
+  recipe: CatalogPageModel['recipes'][number]
+  currency: string
+  state: CatalogPageModel['recipeNavigationState']
 }
 
 export const RecipeCard: React.FC<IRecipeCard> = ({
@@ -18,19 +18,19 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
   currency,
   state,
 }) => {
-  const { thumbnailUrl, onImageError } = useRecipeCardThumbnail(recipe);
-  const { incomplete } = recipe;
-  const status = recipe.localUpload ? "uploading" : recipe.status;
-  let recipeCost = recipe.costing.batchCost;
-  const partialUnitCost = recipe.orderPricing?.unitCost;
+  const { thumbnailUrl, onImageError } = useRecipeCardThumbnail(recipe)
+  const { incomplete } = recipe
+  const status = recipe.localUpload ? 'uploading' : recipe.status
+  let recipeCost = recipe.costing.batchCost
+  const partialUnitCost = recipe.orderPricing?.unitCost
   if (incomplete && recipeCost == null && partialUnitCost?.trim()) {
-    recipeCost = recipe.costing.ingredientsCost + recipe.costing.laborCost;
+    recipeCost = recipe.costing.ingredientsCost + recipe.costing.laborCost
   }
 
-  let costLabel = incomplete ? "incomplete" : "No price yet";
+  let costLabel = incomplete ? 'incomplete' : 'No price yet'
   if (recipeCost != null && Number.isFinite(recipeCost)) {
-    const suffix = incomplete ? " (Partial)" : "";
-    costLabel = `${formatMoney(recipeCost, currency)}${suffix}`;
+    const suffix = incomplete ? ' (Partial)' : ''
+    costLabel = `${formatMoney(recipeCost, currency)}${suffix}`
   }
   return (
     <article className="catalog-card">
@@ -39,10 +39,7 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
         state={state}
         className="catalog-card__link"
       >
-        <CatalogThumbnail
-          imageUrl={thumbnailUrl}
-          onImageError={onImageError}
-        />
+        <CatalogThumbnail imageUrl={thumbnailUrl} onImageError={onImageError} />
         <div className="catalog-card__body">
           <h2 dir="auto" className="catalog-card__title" title={recipe.name}>
             {recipe.name}
@@ -65,14 +62,12 @@ export const RecipeCard: React.FC<IRecipeCard> = ({
             {recipe.prepTimeMinutes} min
           </p>
           <p className="catalog-card__metadata flex flex-wrap items-center gap-x-1.5">
-            Recipe cost{" "}
-            <span className="catalog-card__amount">
-              {costLabel}
-            </span>
+            Recipe cost{' '}
+            <span className="catalog-card__amount">{costLabel}</span>
           </p>
         </div>
       </Link>
       <RecipeStatusPill status={status} />
     </article>
-  );
-};
+  )
+}

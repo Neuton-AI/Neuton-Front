@@ -1,5 +1,7 @@
-import type { DashboardSummary } from '@/features/analytics/types';
-export const buildDashboard = (overrides: Partial<DashboardSummary> = {}): DashboardSummary => ({
+import type { DashboardSummary } from '@/features/analytics/types'
+export const buildDashboard = (
+  overrides: Partial<DashboardSummary> = {},
+): DashboardSummary => ({
   period: '30d',
   range: { from: '2026-09-16', to: '2026-10-16' },
   summary: {
@@ -17,4 +19,4 @@ export const buildDashboard = (overrides: Partial<DashboardSummary> = {}): Dashb
   orderProfitability: { average: 5.5, median: 4, sampleSize: 2 },
   lowStock: [],
   ...overrides,
-});
+})

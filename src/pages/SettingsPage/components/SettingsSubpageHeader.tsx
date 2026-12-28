@@ -1,14 +1,14 @@
-import { IconChevronLeft } from "@/components/icons";
-import type { ReactNode, Ref } from "react";
-import { Link } from "react-router-dom";
+import type { ReactNode, Ref } from 'react'
+import { Link } from 'react-router-dom'
+import { IconChevronLeft } from '@/components/icons'
 
 export interface SettingsSubpageHeaderProps {
-  title: string;
-  subtitle?: string;
-  action?: ReactNode;
-  headingRef?: Ref<HTMLHeadingElement>;
-  backTo?: string;
-  backLabel?: string;
+  title: string
+  subtitle?: string
+  action?: ReactNode
+  headingRef?: Ref<HTMLHeadingElement>
+  backTo?: string
+  backLabel?: string
 }
 
 export function SettingsSubpageHeader({
@@ -16,8 +16,8 @@ export function SettingsSubpageHeader({
   subtitle,
   action,
   headingRef,
-  backTo = "/settings",
-  backLabel = "Settings",
+  backTo = '/settings',
+  backLabel = 'Settings',
 }: SettingsSubpageHeaderProps) {
   return (
     <header className="flex flex-col gap-1 pt-1">
@@ -46,5 +46,5 @@ export function SettingsSubpageHeader({
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
     </header>
-  );
+  )
 }

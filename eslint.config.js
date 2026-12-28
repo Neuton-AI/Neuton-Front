@@ -4,6 +4,11 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
+const {
+  'react-hooks/rules-of-hooks': rulesOfHooks,
+  'react-hooks/exhaustive-deps': exhaustiveDeps,
+} = reactHooks.configs.recommended.rules;
+
 /**
  * Lint is deliberately narrow: `tsc --noEmit` already owns type correctness,
  * so ESLint here exists to catch the class of defect that typechecking cannot
@@ -25,7 +30,8 @@ export default tseslint.config(
       'react-refresh': reactRefresh,
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      'react-hooks/rules-of-hooks': rulesOfHooks,
+      'react-hooks/exhaustive-deps': exhaustiveDeps,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': [
         'error',

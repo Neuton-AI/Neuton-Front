@@ -1,33 +1,34 @@
-import type React from "react";
-import { formatMoney, formatPercent } from "@/lib/format";
+import type React from 'react'
+import { formatMoney, formatPercent } from '@/lib/format'
 import {
   DASHBOARD_PERIODS,
   type DashboardPageModel,
-} from "../../DashboardPage.module";
-import { ProfitChart } from "../ProfitChart/ProfitChart";
+} from '../../DashboardPage.module'
+import { ProfitChart } from '../ProfitChart/ProfitChart'
 
-interface IProfitPanel extends Pick<
-  DashboardPageModel,
-  | "summary"
-  | "isLoading"
-  | "data"
-  | "currency"
-  | "trend"
-  | "series"
-  | "period"
-  | "setPeriod"
-> {
+interface IProfitPanel
+  extends Pick<
+    DashboardPageModel,
+    | 'summary'
+    | 'isLoading'
+    | 'data'
+    | 'currency'
+    | 'trend'
+    | 'series'
+    | 'period'
+    | 'setPeriod'
+  > {
   data: Pick<
     DashboardPageModel,
-    | "summary"
-    | "isLoading"
-    | "data"
-    | "currency"
-    | "trend"
-    | "series"
-    | "period"
-    | "setPeriod"
-  >["data"];
+    | 'summary'
+    | 'isLoading'
+    | 'data'
+    | 'currency'
+    | 'trend'
+    | 'series'
+    | 'period'
+    | 'setPeriod'
+  >['data']
 }
 
 export const ProfitPanel: React.FC<IProfitPanel> = ({
@@ -52,7 +53,7 @@ export const ProfitPanel: React.FC<IProfitPanel> = ({
           </p>
           <p className="font-display text-title text-ink-on-dark">
             {isLoading && !data
-              ? "—"
+              ? '—'
               : formatMoney(summary?.netProfit, currency)}
           </p>
         </div>
@@ -65,21 +66,25 @@ export const ProfitPanel: React.FC<IProfitPanel> = ({
       <div className="h-26 w-full">
         <ProfitChart points={series} currency={currency} />
       </div>
-      <div role="group" aria-label="Period" className="mt-0.5 flex gap-1.5">
+      <fieldset aria-label="Period" className="mt-0.5 flex gap-1.5">
         {DASHBOARD_PERIODS.map(({ key, label }) => (
           <button
             key={key}
             type="button"
             aria-pressed={period === key}
-            onClick={() => setPeriod(key)}
+            onClick={() => {
+              setPeriod(key)
+            }}
             className={`rounded-full px-3 py-1.5 text-13 font-medium leading-18 transition-colors duration-200 ${
-              period === key ? "bg-surface-dark-elevated text-ink-on-dark" : "text-ink-on-dark-soft"
+              period === key
+                ? 'bg-surface-dark-elevated text-ink-on-dark'
+                : 'text-ink-on-dark-soft'
             }`}
           >
             {label}
           </button>
         ))}
-      </div>
+      </fieldset>
     </section>
-  );
-};
+  )
+}

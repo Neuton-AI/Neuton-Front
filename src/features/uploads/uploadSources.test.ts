@@ -1,15 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { z } from 'zod'
+import { requireTestValue } from '@/test/requireTestValue'
 import {
+  type UploadSession,
   uploadSources,
   validateUploadFiles,
-  type UploadSession,
-} from './uploadSources';
+} from './uploadSources'
 
-const context = { userId: 'user-1', shopId: 'shop-1' };
-const first = new File(['page one'], 'first.jpg', { type: 'image/jpeg' });
+const context = { userId: 'user-1', shopId: 'shop-1' }
+const first = new File(['page one'], 'first.jpg', { type: 'image/jpeg' })
 const second = new File(['page two'], 'second.pdf', {
   type: 'application/pdf',
-});
+})
 const sources = [first, second].map((file, index) => ({
   sourceId: `source-${index}`,
   storagePath: `group/${index}`,
@@ -17,7 +19,7 @@ const sources = [first, second].map((file, index) => ({
   contentType: file.type,
   originalFilename: file.name,
   byteSize: file.size,
-}));
+}))
 const presign = {
   uploadId: 'group-1',
   receiptId: 'receipt-1',
@@ -25,30 +27,54 @@ const presign = {
   sources,
   method: 'PUT',
   expiresIn: 900,
-};
+}
 const complete = {
   uploadId: 'group-1',
   receiptId: 'receipt-1',
   recipeId: null,
   queued: true,
   jobId: 'job-1',
-};
+}
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status });
-function installFetch(fetchMock: ReturnType<typeof vi.fn>) {
+  new Response(JSON.stringify(body), { status })
+type FetchMock = Mock<
+  (path: string, options?: RequestInit) => Promise<Response>
+>
+const presignRequestSchema = z.looseObject({
+  clientRequestId: z.string(),
+  kind: z.string(),
+  sources: z.array(
+    z.object({
+      originalFilename: z.string(),
+      contentType: z.string(),
+      byteSize: z.number(),
+    }),
+  ),
+})
+function installFetch(fetchMock: FetchMock) {
   vi.stubGlobal('fetch', (path: string, options?: RequestInit) =>
-    path === '/api/v1/auth/csrf' ? Promise.resolve(json({ token: 'proof' })) : fetchMock(path, options));
+    path === '/api/v1/auth/csrf'
+      ? Promise.resolve(json({ token: 'proof' }))
+      : fetchMock(path, options),
+  )
 }
-function stub(...responses: Response[]) {
-  const fetchMock = vi.fn();
-  for (const response of responses) fetchMock.mockResolvedValueOnce(response);
-  installFetch(fetchMock);
-  return fetchMock;
+function stub(...responses: Response[]): FetchMock {
+  const fetchMock =
+    vi.fn<(path: string, options?: RequestInit) => Promise<Response>>()
+  for (const response of responses) fetchMock.mockResolvedValueOnce(response)
+  installFetch(fetchMock)
+  return fetchMock
 }
-function body(fetchMock: ReturnType<typeof vi.fn>, index: number) {
-  return JSON.parse(fetchMock.mock.calls[index][1].body);
+function requestBody(fetchMock: FetchMock, index: number): unknown {
+  return requireTestValue(requireTestValue(fetchMock.mock.calls[index])[1]).body
 }
-afterEach(() => vi.unstubAllGlobals());
+function jsonBody(fetchMock: FetchMock, index: number): unknown {
+  const body = requestBody(fetchMock, index)
+  if (typeof body !== 'string') throw new Error('Expected a JSON string body')
+  const parsed: unknown = JSON.parse(body)
+  return parsed
+}
+afterEach(() => vi.unstubAllGlobals())
 
 describe('uploadSources', () => {
   it('preserves visible source order and queues one document only after every PUT', async () => {
@@ -57,141 +83,141 @@ describe('uploadSources', () => {
       new Response(null),
       new Response(null),
       json(complete),
-    );
-    const progress: UploadSession[] = [];
+    )
+    const progress: UploadSession[] = []
     await expect(
       uploadSources([second, first], 'receipt', {
         context,
         onProgress: (session) => progress.push(session),
       }),
-    ).resolves.toEqual(complete);
-    expect(body(fetchMock, 0)).toEqual({
-      clientRequestId: expect.any(String),
-      kind: 'receipt',
-      sources: [second, first].map((file) => ({
+    ).resolves.toEqual(complete)
+    const presignRequest = presignRequestSchema.parse(jsonBody(fetchMock, 0))
+    expect(presignRequest.kind).toBe('receipt')
+    expect(presignRequest.sources).toEqual(
+      [second, first].map((file) => ({
         originalFilename: file.name,
         contentType: file.type,
         byteSize: file.size,
       })),
-    });
-    expect(fetchMock.mock.calls[1][1].body).toBe(second);
-    expect(fetchMock.mock.calls[2][1].body).toBe(first);
-    expect(body(fetchMock, 3)).toEqual({ uploadId: 'group-1' });
-    expect(progress[0].sources.map((source) => source.status)).toEqual([
-      'pending',
-      'pending',
-    ]);
+    )
+    expect(requestBody(fetchMock, 1)).toBe(second)
+    expect(requestBody(fetchMock, 2)).toBe(first)
+    expect(jsonBody(fetchMock, 3)).toEqual({ uploadId: 'group-1' })
+    expect(
+      requireTestValue(progress[0]).sources.map((source) => source.status),
+    ).toEqual(['pending', 'pending'])
     expect(progress.at(-1)?.sources.map((source) => source.status)).toEqual([
       'uploaded',
       'uploaded',
-    ]);
-    expect(progress.at(-1)?.phase).toBe('done');
-  });
+    ])
+    expect(progress.at(-1)?.phase).toBe('done')
+  })
 
   it('retries only a failed source with the same group and source identities', async () => {
     const fetchMock = stub(
       json(presign),
       new Response(null),
       new Response(null, { status: 503 }),
-    );
-    let session: UploadSession | undefined;
+    )
+    let session: UploadSession | undefined
     await expect(
       uploadSources([first, second], 'receipt', {
         context,
         onProgress: (value) => {
-          session = value;
+          session = value
         },
       }),
-    ).rejects.toThrow('Upload failed');
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    ).rejects.toThrow('Upload failed')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(session?.sources.map((source) => source.status)).toEqual([
       'uploaded',
       'failed',
-    ]);
-    expect(session?.sources[1].error).toBe('Upload failed');
+    ])
+    expect(requireTestValue(session?.sources[1]).error).toBe('Upload failed')
 
     fetchMock
       .mockResolvedValueOnce(json({ ...presign, sources: [sources[1]] }))
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json(complete));
-    await uploadSources([first, second], 'receipt', { context, session });
-    expect(body(fetchMock, 3)).toEqual({
+      .mockResolvedValueOnce(json(complete))
+    await uploadSources([first, second], 'receipt', { context, session })
+    expect(jsonBody(fetchMock, 3)).toEqual({
       uploadId: 'group-1',
       sourceIds: ['source-1'],
-    });
-    expect(fetchMock.mock.calls[4][1].body).toBe(second);
-    expect(body(fetchMock, 5)).toEqual({ uploadId: 'group-1' });
-    expect(fetchMock).toHaveBeenCalledTimes(6);
-  });
+    })
+    expect(requestBody(fetchMock, 4)).toBe(second)
+    expect(jsonBody(fetchMock, 5)).toEqual({ uploadId: 'group-1' })
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+  })
 
   it('reuses the original request identity when the first presign response is lost', async () => {
     const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError('Network disconnected'));
-    installFetch(fetchMock);
-    let session: UploadSession | undefined;
+      .fn<(path: string, options?: RequestInit) => Promise<Response>>()
+      .mockRejectedValueOnce(new TypeError('Network disconnected'))
+    installFetch(fetchMock)
+    let session: UploadSession | undefined
     await expect(
       uploadSources([first], 'receipt', {
         context,
         onProgress: (value) => {
-          session = value;
+          session = value
         },
       }),
-    ).rejects.toThrow('Upload failed');
-    const original = body(fetchMock, 0);
-    expect(original.clientRequestId).toBe(session?.clientRequestId);
-    expect(session?.uploadId).toBeNull();
+    ).rejects.toThrow('Upload failed')
+    const original = jsonBody(fetchMock, 0)
+    const originalRequest = presignRequestSchema.parse(original)
+    expect(originalRequest.clientRequestId).toBe(session?.clientRequestId)
+    expect(session?.uploadId).toBeNull()
     fetchMock
       .mockResolvedValueOnce(json({ ...presign, sources: [sources[0]] }))
       .mockResolvedValueOnce(new Response(null))
-      .mockResolvedValueOnce(json(complete));
-    await uploadSources([first], 'receipt', { context, session });
-    expect(body(fetchMock, 1)).toEqual(original);
-  });
+      .mockResolvedValueOnce(json(complete))
+    await uploadSources([first], 'receipt', { context, session })
+    expect(jsonBody(fetchMock, 1)).toEqual(original)
+  })
 
   it('continues later sources after one fails and preserves those successes for retry', async () => {
     const fetchMock = stub(
       json(presign),
       new Response(null, { status: 403 }),
       new Response(null),
-    );
-    let session: UploadSession | undefined;
+    )
+    let session: UploadSession | undefined
     await expect(
       uploadSources([first, second], 'receipt', {
         context,
         onProgress: (value) => {
-          session = value;
+          session = value
         },
       }),
-    ).rejects.toThrow();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    ).rejects.toThrow()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(session?.sources.map((source) => source.status)).toEqual([
       'failed',
       'uploaded',
-    ]);
-  });
+    ])
+  })
 
   it('retries completion without retransferring any source, and returns completed sessions directly', async () => {
     const fetchMock = stub(
       json({ ...presign, sources: [sources[0]] }),
       new Response(null),
       json({ error: 'Unavailable' }, 503),
-    );
-    let session: UploadSession | undefined;
+    )
+    let session: UploadSession | undefined
     const onProgress = (value: UploadSession) => {
-      session = value;
-    };
+      session = value
+    }
     await expect(
       uploadSources([first], 'receipt', { context, onProgress }),
-    ).rejects.toThrow('Upload failed');
-    fetchMock.mockResolvedValueOnce(json(complete));
-    await uploadSources([first], 'receipt', { context, session, onProgress });
-    expect(body(fetchMock, 3)).toEqual({ uploadId: 'group-1' });
+    ).rejects.toThrow('Upload failed')
+    fetchMock.mockResolvedValueOnce(json(complete))
+    await uploadSources([first], 'receipt', { context, session, onProgress })
+    expect(jsonBody(fetchMock, 3)).toEqual({ uploadId: 'group-1' })
     await expect(
       uploadSources([first], 'receipt', { context, session }),
-    ).resolves.toEqual(complete);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-  });
+    ).resolves.toEqual(complete)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
 
   it('retains uploaded sources for completion retry when the queue is unavailable', async () => {
     const fetchMock = stub(
@@ -203,62 +229,62 @@ describe('uploadSources', () => {
         jobId: null,
         reason: 'queue unavailable',
       }),
-    );
-    let session: UploadSession | undefined;
+    )
+    let session: UploadSession | undefined
     await expect(
       uploadSources([first], 'receipt', {
         context,
         onProgress: (value) => {
-          session = value;
+          session = value
         },
       }),
-    ).rejects.toThrow('Upload failed');
-    expect(session?.phase).toBe('failed');
-    expect(session?.sources[0].status).toBe('uploaded');
-    expect(session?.result).toBeUndefined();
-    fetchMock.mockResolvedValueOnce(json(complete));
-    await uploadSources([first], 'receipt', { context, session });
-    expect(body(fetchMock, 3)).toEqual({ uploadId: 'group-1' });
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-  });
+    ).rejects.toThrow('Upload failed')
+    expect(session?.phase).toBe('failed')
+    expect(requireTestValue(session?.sources[0]).status).toBe('uploaded')
+    expect(session?.result).toBeUndefined()
+    fetchMock.mockResolvedValueOnce(json(complete))
+    await uploadSources([first], 'receipt', { context, session })
+    expect(jsonBody(fetchMock, 3)).toEqual({ uploadId: 'group-1' })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
 
   it('rejects invalid collections before network access', async () => {
-    const fetchMock = stub();
+    const fetchMock = stub()
     await expect(
       uploadSources([first, first, first, first, first], 'receipt', {
         context,
       }),
-    ).rejects.toThrow('4 files maximum');
+    ).rejects.toThrow('4 files maximum')
     expect(
       validateUploadFiles([new File(['x'], 'bad.txt', { type: 'text/plain' })]),
-    ).toBe('Unsupported format');
-    const tooLarge = new File(['x'], 'large.jpg', { type: 'image/jpeg' });
-    Object.defineProperty(tooLarge, 'size', { value: 10 * 1024 * 1024 + 1 });
-    expect(validateUploadFiles([tooLarge])).toContain('10 MiB');
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+    ).toBe('Unsupported format')
+    const tooLarge = new File(['x'], 'large.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(tooLarge, 'size', { value: 10 * 1024 * 1024 + 1 })
+    expect(validateUploadFiles([tooLarge])).toContain('10 MiB')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 
   it('rejects reordered or changed files when resuming a document', async () => {
     const fetchMock = stub(
       json(presign),
       new Response(null),
       new Response(null, { status: 503 }),
-    );
-    let session: UploadSession | undefined;
+    )
+    let session: UploadSession | undefined
     await expect(
       uploadSources([first, second], 'receipt', {
         context,
         onProgress: (value) => {
-          session = value;
+          session = value
         },
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow()
     await expect(
       uploadSources([second, first], 'receipt', { context, session }),
-    ).rejects.toThrow('Sources changed');
+    ).rejects.toThrow('Sources changed')
     await expect(
       uploadSources([first, second], 'recipe', { context, session }),
-    ).rejects.toThrow('Sources changed');
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-  });
-});
+    ).rejects.toThrow('Sources changed')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+})

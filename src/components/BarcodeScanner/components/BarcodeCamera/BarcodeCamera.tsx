@@ -1,27 +1,27 @@
-import type React from "react";
-import { IconEdit, IconProductLink } from "@/components/icons";
-import { Spinner } from "@/components/feedback";
-import type { BarcodeScannerProps } from "../../BarcodeScanner.module";
-import { useBarcodeScanner } from "../../BarcodeScanner.module";
+import type React from 'react'
+import { Spinner } from '@/components/feedback'
+import { IconEdit, IconProductLink } from '@/components/icons'
+import type {
+  BarcodeScannerProps,
+  useBarcodeScanner,
+} from '../../BarcodeScanner.module'
 
-type Model = ReturnType<typeof useBarcodeScanner>;
+type Model = ReturnType<typeof useBarcodeScanner>
 
 const LOCAL_SHADES = [
-  "[--barcode-divider:47_45_41]",
-  "[--barcode-border:36_34_32]",
-  "[--barcode-input:26_25_23]",
-  "[--barcode-disabled:33_31_29]",
-  "[--barcode-error-bg:56_39_32]",
-  "[--barcode-error-text:247_210_198]",
-  "[--barcode-accent-soft:232_164_140]",
-  "[--barcode-accent-strong:242_173_148]",
-].join(" ");
+  '[--barcode-divider:47_45_41]',
+  '[--barcode-border:36_34_32]',
+  '[--barcode-input:26_25_23]',
+  '[--barcode-disabled:33_31_29]',
+  '[--barcode-error-bg:56_39_32]',
+  '[--barcode-error-text:247_210_198]',
+  '[--barcode-accent-soft:232_164_140]',
+  '[--barcode-accent-strong:242_173_148]',
+].join(' ')
 
-interface IBarcodeCamera extends Pick<
-  BarcodeScannerProps,
-  "ingredient" | "error" | "onManualSave"
-> {
-  model: Model;
+interface IBarcodeCamera
+  extends Pick<BarcodeScannerProps, 'ingredient' | 'error' | 'onManualSave'> {
+  model: Model
 }
 
 export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
@@ -34,7 +34,10 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
     <div className={`contents ${LOCAL_SHADES}`}>
       {ingredient ? (
         <p className="mb-4 inline-flex w-max max-w-[60vw] shrink-0 items-center gap-2 rounded-full bg-surface-dark-elevated px-3.5 py-1.75 text-13 leading-18">
-          <span className="shrink-0 text-[rgb(var(--barcode-accent-soft))]" aria-hidden="true">
+          <span
+            className="shrink-0 text-[rgb(var(--barcode-accent-soft))]"
+            aria-hidden="true"
+          >
             <IconProductLink />
           </span>
           <span className="shrink-0 whitespace-nowrap text-ink-on-dark-soft">
@@ -51,12 +54,12 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
       ) : null}
       <BarcodeViewfinder model={model} />
       <p
-        className={`mt-5 max-w-frame rounded-full px-3.5 py-2 text-center text-13 leading-18 ${error ? "bg-[rgb(var(--barcode-error-bg))] text-[rgb(var(--barcode-error-text))]" : "bg-surface-dark-elevated"}`}
-        role={error ? "alert" : "status"}
+        className={`mt-5 max-w-frame rounded-full px-3.5 py-2 text-center text-13 leading-18 ${error ? 'bg-[rgb(var(--barcode-error-bg))] text-[rgb(var(--barcode-error-text))]' : 'bg-surface-dark-elevated'}`}
+        role={error ? 'alert' : 'status'}
       >
         {error ??
           model.cameraNotice ??
-          "Hold steady · barcode scans automatically"}
+          'Hold steady · barcode scans automatically'}
       </p>
       <div className="min-h-6 flex-1" />
       <BarcodeEntry model={model} error={error} />
@@ -70,7 +73,9 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
           <button
             type="button"
             disabled={model.waiting}
-            onClick={() => model.changeMode(true)}
+            onClick={() => {
+              model.changeMode(true)
+            }}
             className="flex h-13 items-center justify-center gap-2.5 rounded-lg bg-surface-canvas text-15 font-semibold text-ink disabled:opacity-50"
           >
             <IconEdit className="h-4.5 w-4.5" />
@@ -79,11 +84,11 @@ export const BarcodeCamera: React.FC<IBarcodeCamera> = ({
         </div>
       ) : null}
     </div>
-  );
-};
+  )
+}
 
 interface IBarcodeViewfinder {
-  model: Model;
+  model: Model
 }
 
 const BarcodeViewfinder: React.FC<IBarcodeViewfinder> = ({ model }) => {
@@ -114,12 +119,12 @@ const BarcodeViewfinder: React.FC<IBarcodeViewfinder> = ({ model }) => {
         </div>
       ) : null}
     </div>
-  );
-};
+  )
+}
 
 interface IBarcodeEntry {
-  model: Model;
-  error?: string | null;
+  model: Model
+  error?: string | null
 }
 
 const BarcodeEntry: React.FC<IBarcodeEntry> = ({ model, error }) => {
@@ -156,7 +161,9 @@ const BarcodeEntry: React.FC<IBarcodeEntry> = ({ model, error }) => {
           autoComplete="off"
           maxLength={14}
           value={model.barcode}
-          onChange={(event) => model.setBarcode(event.target.value)}
+          onChange={(event) => {
+            model.setBarcode(event.target.value)
+          }}
           disabled={model.waiting}
           aria-invalid={Boolean(model.validationError)}
           aria-describedby={
@@ -184,5 +191,5 @@ const BarcodeEntry: React.FC<IBarcodeEntry> = ({ model, error }) => {
         </p>
       ) : null}
     </form>
-  );
-};
+  )
+}

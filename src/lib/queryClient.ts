@@ -1,8 +1,10 @@
-import { ApiError, subscribeRequestScope } from '@/lib/api';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query'
+import { ApiError, subscribeRequestScope } from '@/lib/api'
 
 export function bindRequestScopeCache(client: QueryClient) {
-  return subscribeRequestScope(() => client.clear());
+  return subscribeRequestScope(() => {
+    client.clear()
+  })
 }
 
 export function createQueryClient() {
@@ -13,13 +15,17 @@ export function createQueryClient() {
         gcTime: 5 * 60_000,
         refetchOnWindowFocus: true,
         retry: (failureCount, error) => {
-          if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-            return false;
+          if (
+            error instanceof ApiError &&
+            error.status >= 400 &&
+            error.status < 500
+          ) {
+            return false
           }
-          return failureCount < 1;
+          return failureCount < 1
         },
       },
       mutations: { retry: false },
     },
-  });
+  })
 }

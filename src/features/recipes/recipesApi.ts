@@ -1,28 +1,32 @@
-import { analyticsKeys } from '@/features/analytics/keys';
-import type {
-  ManualProduct,
-  ManualProductInput,
-  ManualProductUsage,
-} from './types';
-import { recipesKeys } from '@/features/recipes/keys';
 import {
-  type BarcodePrice,
-  type BarcodePriceInput,
-  type Recipe,
-  type RecipeGalleryDraftSave,
-  type RecipeUpdate,
-} from '@/features/recipes/types';
-import { documentFetch as apiFetch } from '@/features/sync/documentsApi';
-import { saveRecipeWithPhotos } from '@/features/sync/recipePhotosSync';
-import type { ShopId, UserId } from '@/lib/queryTypes';
-import { enabled } from '@/lib/queryTypes';
-import {
+  type UseMutationResult,
+  type UseQueryResult,
   useMutation,
   useQuery,
   useQueryClient,
-  type UseMutationResult,
-  type UseQueryResult,
-} from '@tanstack/react-query';
+} from '@tanstack/react-query'
+import { z } from 'zod'
+import { analyticsKeys } from '@/features/analytics/keys'
+import { recipesKeys } from '@/features/recipes/keys'
+import {
+  barcodePriceSchema,
+  manualProductSchema,
+  manualProductUsageSchema,
+  recipeSchema,
+} from '@/features/recipes/responseSchemas'
+import type {
+  BarcodePriceInput,
+  ManualProductInput,
+  Recipe,
+  RecipeGalleryDraftSave,
+  RecipeUpdate,
+} from '@/features/recipes/types'
+import { documentFetchDecoded } from '@/features/sync/documentResponse'
+import { documentFetch } from '@/features/sync/documentsApi'
+import { saveRecipeWithPhotos } from '@/features/sync/recipePhotosSync'
+import type { ShopId, UserId } from '@/lib/queryTypes'
+import { enabled } from '@/lib/queryTypes'
+import { runInBackground } from '@/lib/runInBackground'
 
 export function useRecipes(
   userId: UserId,
@@ -32,13 +36,19 @@ export function useRecipes(
   return useQuery({
     queryKey: recipesKeys.recipes(shopId),
     queryFn: ({ signal }) =>
-      apiFetch<{ recipes: Recipe[] }>('/recipes?includeUnverified=true', {
-        userId,
-        shopId,
-        signal,
-      }),
+      documentFetchDecoded(
+        '/recipes?includeUnverified=true',
+        {
+          userId,
+          shopId,
+          signal,
+        },
+        z.looseObject({
+          recipes: z.array(recipeSchema),
+        }),
+      ),
     enabled: enabled(userId, shopId) && active,
-  });
+  })
 }
 
 export function useRecipe(
@@ -49,26 +59,46 @@ export function useRecipe(
   return useQuery({
     queryKey: recipesKeys.recipe(shopId, id),
     queryFn: ({ signal }) =>
-      apiFetch<{ recipe: Recipe }>(`/recipes/${id}`, { userId, shopId, signal }),
+      documentFetchDecoded(
+        `/recipes/${id}`,
+        {
+          userId,
+          shopId,
+          signal,
+        },
+        z.looseObject({
+          recipe: recipeSchema,
+        }),
+      ),
     enabled: enabled(userId, shopId) && Boolean(id),
-  });
+  })
 }
 
 export function useVerifyRecipe(
   userId: UserId,
   shopId: ShopId,
-): UseMutationResult<{ recipe: Recipe }, Error, { id: string }> {
-  const queryClient = useQueryClient();
+): UseMutationResult<
+  { recipe: Pick<Recipe, 'status'> },
+  Error,
+  { id: string }
+> {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id }) =>
-      apiFetch<{ recipe: Recipe }>(`/recipes/${id}/verify`, {
-        method: 'POST',
-        userId,
-        shopId,
-        body: {},
-      }),
+      documentFetchDecoded(
+        `/recipes/${id}/verify`,
+        {
+          method: 'POST',
+          userId,
+          shopId,
+          body: {},
+        },
+        z.looseObject({
+          recipe: recipeSchema.pick({ status: true }),
+        }),
+      ),
     onSuccess: (data, { id }) => {
-      const key = recipesKeys.recipe(shopId, id);
+      const key = recipesKeys.recipe(shopId, id)
       queryClient.setQueryData<{ recipe: Recipe }>(key, (old) =>
         old
           ? {
@@ -78,101 +108,126 @@ export function useVerifyRecipe(
               },
             }
           : old,
-      );
-      void queryClient.invalidateQueries({ queryKey: key });
-      void queryClient.invalidateQueries({
-        queryKey: recipesKeys.recipes(shopId),
-      });
+      )
+      runInBackground(queryClient.invalidateQueries({ queryKey: key }))
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: recipesKeys.recipes(shopId),
+        }),
+      )
     },
-  });
+  })
 }
 
 export function useArchiveRecipe(
   userId: UserId,
   shopId: ShopId,
 ): UseMutationResult<{ ok: true }, Error, { id: string }> {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
   return useMutation({
     networkMode: 'always',
     mutationFn: ({ id }) =>
-      apiFetch<{ ok: true }>(`/recipes/${id}/archive`, {
-        method: 'POST',
-        userId,
-        shopId,
-      }),
+      documentFetchDecoded(
+        `/recipes/${id}/archive`,
+        {
+          method: 'POST',
+          userId,
+          shopId,
+        },
+        z.looseObject({
+          ok: z.literal(true),
+        }),
+      ),
     onSuccess: (_data, { id }) => {
-      const detailKey = recipesKeys.recipe(shopId, id);
+      const detailKey = recipesKeys.recipe(shopId, id)
       queryClient.setQueryData<{ recipe: Recipe }>(detailKey, (detail) =>
         detail ? { recipe: { ...detail.recipe, isActive: false } } : detail,
-      );
-      void queryClient.invalidateQueries({ queryKey: detailKey });
-      void queryClient.invalidateQueries({
-        queryKey: recipesKeys.recipes(shopId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: analyticsKeys.dashboardRoot,
-      });
+      )
+      runInBackground(queryClient.invalidateQueries({ queryKey: detailKey }))
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: recipesKeys.recipes(shopId),
+        }),
+      )
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.dashboardRoot,
+        }),
+      )
     },
-  });
+  })
 }
 
 export function useUpdateRecipe(userId: UserId, shopId: ShopId) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
   return useMutation({
     networkMode: 'always',
-    mutationFn: ({
+    mutationFn: async ({
       id,
       body,
       gallery,
     }: {
-      id: string;
-      body?: Partial<RecipeUpdate>;
-      gallery?: RecipeGalleryDraftSave;
+      id: string
+      body?: Partial<RecipeUpdate>
+      gallery?: RecipeGalleryDraftSave
     }) => {
       if (gallery) {
-        return saveRecipeWithPhotos(
+        await saveRecipeWithPhotos(
           id,
           { recipePatch: body, gallery },
           { userId, shopId },
-        );
+        )
+        return
       }
-      return apiFetch<{ recipe: Omit<Recipe, 'costing'> }>(`/recipes/${id}`, {
+      await documentFetch(`/recipes/${id}`, {
         method: 'PATCH',
         userId,
         shopId,
         body,
-      });
+      })
     },
     onSuccess: (_data, { id }) => {
-      void queryClient.invalidateQueries({
-        queryKey: recipesKeys.recipe(shopId, id),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: recipesKeys.recipes(shopId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: analyticsKeys.dashboardRoot,
-      });
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: recipesKeys.recipe(shopId, id),
+        }),
+      )
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: recipesKeys.recipes(shopId),
+        }),
+      )
+      runInBackground(
+        queryClient.invalidateQueries({
+          queryKey: analyticsKeys.dashboardRoot,
+        }),
+      )
     },
-  });
+  })
 }
 
 export function useBarcodePrice(userId: UserId, shopId: ShopId) {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: BarcodePriceInput }) =>
-      apiFetch<{ price: BarcodePrice }>(`/recipes/${id}/barcode-price`, {
-        method: 'POST',
-        userId,
-        shopId,
-        body,
-      }),
-  });
+      documentFetchDecoded(
+        `/recipes/${id}/barcode-price`,
+        {
+          method: 'POST',
+          userId,
+          shopId,
+          body,
+        },
+        z.looseObject({
+          price: barcodePriceSchema,
+        }),
+      ),
+  })
 }
 
 export function useManualProduct(userId: UserId, shopId: ShopId) {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: ManualProductInput }) =>
-      apiFetch<{ product: ManualProduct; usage: ManualProductUsage }>(
+      documentFetchDecoded(
         `/recipes/${id}/manual-product`,
         {
           method: 'POST',
@@ -180,6 +235,10 @@ export function useManualProduct(userId: UserId, shopId: ShopId) {
           shopId,
           body,
         },
+        z.looseObject({
+          product: manualProductSchema,
+          usage: manualProductUsageSchema,
+        }),
       ),
-  });
+  })
 }

@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.strict.app.json" },
+    { "path": "./tsconfig.strict.node.json" },
+    { "path": "./tsconfig.strict.functions.json" }
+  ]
+}

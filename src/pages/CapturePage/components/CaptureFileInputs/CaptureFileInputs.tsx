@@ -1,22 +1,23 @@
-import type React from "react";
-import type { CapturePageModel } from "../../CapturePage.module";
+import type React from 'react'
+import type { CapturePageModel } from '../../CapturePage.module'
 
-const ACCEPTED = "image/jpeg,image/png,image/webp,image/heic,application/pdf";
+const ACCEPTED = 'image/jpeg,image/png,image/webp,image/heic,application/pdf'
 
-interface ICaptureFileInputs extends Pick<
-  CapturePageModel,
-  | "galleryInputRef"
-  | "fileInputRef"
-  | "nativeCameraInputRef"
-  | "handleFileInput"
-> {
+interface ICaptureFileInputs
+  extends Pick<
+    CapturePageModel,
+    | 'galleryInputRef'
+    | 'fileInputRef'
+    | 'nativeCameraInputRef'
+    | 'handleFileInput'
+  > {
   galleryInputRef: Pick<
     CapturePageModel,
-    | "galleryInputRef"
-    | "fileInputRef"
-    | "nativeCameraInputRef"
-    | "handleFileInput"
-  >["galleryInputRef"];
+    | 'galleryInputRef'
+    | 'fileInputRef'
+    | 'nativeCameraInputRef'
+    | 'handleFileInput'
+  >['galleryInputRef']
 }
 
 export const CaptureFileInputs: React.FC<ICaptureFileInputs> = ({
@@ -55,5 +56,5 @@ export const CaptureFileInputs: React.FC<ICaptureFileInputs> = ({
         onChange={handleFileInput}
       />
     </>
-  );
-};
+  )
+}

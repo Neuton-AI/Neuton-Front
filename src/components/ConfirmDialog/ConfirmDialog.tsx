@@ -1,20 +1,21 @@
-import type React from "react";
-import { IconClose, IconWarning } from "@/components/icons";
-import type { ReactNode } from "react";
-import { useConfirmDialog } from "./ConfirmDialog.module";
+import type React from 'react'
+import type { ReactNode } from 'react'
+import { IconClose, IconWarning } from '@/components/icons'
+import { useConfirmDialog } from './ConfirmDialog.module'
+
 interface IConfirmDialog {
-  open: boolean;
-  title: string;
-  description: ReactNode;
-  confirmLabel: string;
-  cancelLabel?: string;
-  variant?: "destructive" | "standard";
-  confirmTone?: "danger";
-  pending?: boolean;
-  confirmDisabled?: boolean;
-  feedback?: ReactNode;
-  onConfirm: () => void;
-  onCancel: () => void;
+  open: boolean
+  title: string
+  description: ReactNode
+  confirmLabel: string
+  cancelLabel?: string
+  variant?: 'destructive' | 'standard'
+  confirmTone?: 'danger'
+  pending?: boolean
+  confirmDisabled?: boolean
+  feedback?: ReactNode
+  onConfirm: () => void
+  onCancel: () => void
 }
 
 export const ConfirmDialog: React.FC<IConfirmDialog> = ({
@@ -22,8 +23,8 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
   title,
   description,
   confirmLabel,
-  cancelLabel = "Cancel",
-  variant = "destructive",
+  cancelLabel = 'Cancel',
+  variant = 'destructive',
   confirmTone,
   pending = false,
   confirmDisabled = false,
@@ -41,26 +42,34 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
       pending,
       onConfirm,
       onCancel,
-    });
-  if (!rendered) return null;
-  const standard = variant === "standard";
-  const surfaceClass = standard ? "bg-surface-canvas" : "bg-white";
-  const titleClass = standard ? "font-display text-28 font-semibold" : "text-20 font-bold";
-  let confirmClass = "bg-semantic-error text-white hover:bg-semantic-danger-hover";
-  if (standard) confirmClass = "bg-brand-primary text-ink hover:bg-brand-primary/90";
-  if (confirmTone === "danger") confirmClass = "bg-semantic-danger text-white hover:bg-semantic-danger-hover";
+    })
+  if (!rendered) return null
+  const standard = variant === 'standard'
+  const surfaceClass = standard ? 'bg-surface-canvas' : 'bg-white'
+  const titleClass = standard
+    ? 'font-display text-28 font-semibold'
+    : 'text-20 font-bold'
+  let confirmClass =
+    'bg-semantic-error text-white hover:bg-semantic-danger-hover'
+  if (standard)
+    confirmClass = 'bg-brand-primary text-ink hover:bg-brand-primary/90'
+  if (confirmTone === 'danger')
+    confirmClass =
+      'bg-semantic-danger text-white hover:bg-semantic-danger-hover'
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center p-6 ${exiting ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-6 ${exiting ? 'pointer-events-none' : ''}`}
       aria-hidden={exiting || undefined}
     >
       <button
         type="button"
-        aria-label={standard ? undefined : "Close"}
+        aria-label={standard ? undefined : 'Close'}
         aria-hidden={standard ? true : undefined}
         tabIndex={standard ? -1 : undefined}
-        onClick={() => requestCancel()}
-        data-exiting={exiting ? "true" : undefined}
+        onClick={() => {
+          requestCancel()
+        }}
+        data-exiting={exiting ? 'true' : undefined}
         className="overlay-scrim absolute inset-0 bg-surface-dark/45 animate-fade-in"
       />
       <div
@@ -70,7 +79,7 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
         aria-busy={pending}
-        data-exiting={exiting ? "true" : undefined}
+        data-exiting={exiting ? 'true' : undefined}
         onTransitionEnd={finishExit}
         className={`dialog-panel relative flex max-h-[calc(100dvh-48px)] w-full max-w-dialog flex-col gap-4 rounded-dialog border border-hairline p-6 shadow-dialog ${surfaceClass}`}
       >
@@ -81,10 +90,22 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
         )}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 id="confirm-dialog-title" className={`leading-1.2 text-ink ${titleClass}`}>{title}</h2>
+            <h2
+              id="confirm-dialog-title"
+              className={`leading-1.2 text-ink ${titleClass}`}
+            >
+              {title}
+            </h2>
             {standard && (
-              <button type="button" aria-label="Close confirmation" onClick={() => requestCancel()} disabled={pending}
-                className="pressable flex size-9 shrink-0 items-center justify-center rounded-pill bg-surface-card text-ink">
+              <button
+                type="button"
+                aria-label="Close confirmation"
+                onClick={() => {
+                  requestCancel()
+                }}
+                disabled={pending}
+                className="pressable flex size-9 shrink-0 items-center justify-center rounded-pill bg-surface-card text-ink"
+              >
                 <IconClose className="size-4" />
               </button>
             )}
@@ -101,7 +122,9 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
           <button
             ref={cancelRef}
             type="button"
-            onClick={() => requestCancel()}
+            onClick={() => {
+              requestCancel()
+            }}
             disabled={pending}
             className="pressable inline-flex h-11 flex-1 items-center justify-center rounded-control border border-hairline bg-transparent text-14 font-semibold text-ink transition-colors hover:bg-surface-soft"
           >
@@ -118,5 +141,5 @@ export const ConfirmDialog: React.FC<IConfirmDialog> = ({
         </div>
       </div>
     </div>
-  );
-};
+  )
+}

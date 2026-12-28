@@ -1,12 +1,12 @@
-import type React from "react";
+import type React from 'react'
 import {
-  CatalogStatusTag,
   type CatalogStatus,
-} from "../CatalogStatusTag/CatalogStatusTag";
+  CatalogStatusTag,
+} from '../CatalogStatusTag/CatalogStatusTag'
 
 export const RecipeStatusPill: React.FC<{
-  status: CatalogStatus | undefined;
+  status: CatalogStatus | undefined
 }> = ({ status }) => {
-  if (!status) return null;
-  return <CatalogStatusTag status={status} />;
-};
+  if (!status) return null
+  return <CatalogStatusTag status={status} />
+}
