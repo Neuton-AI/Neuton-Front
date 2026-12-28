@@ -74,6 +74,17 @@
   },
   "overrides": [
     {
+      // Test modules render local fixtures outside the Fast Refresh module graph.
+      "includes": ["src/**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useComponentExportOnlyModules": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/index.css"],
       "linter": {
         "rules": {

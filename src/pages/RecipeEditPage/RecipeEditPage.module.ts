@@ -411,7 +411,7 @@ export function useRecipeEditPage() {
   function openScanner(key: string) {
     if (!canManage || busy) return
     const row = draft?.ingredients.find((ingredient) => ingredient.key === key)
-    if (!row || !row.rawMaterialName.trim()) {
+    if (!row?.rawMaterialName.trim()) {
       setError('Enter the ingredient name before linking a product.')
       return
     }
@@ -695,7 +695,7 @@ export function useRecipeEditPage() {
   function selectPreviewPhoto(photoId: string) {
     if (!canManage || busy) return
     setPhotoDraft((current) => {
-      if (!current || !current.photos.some((photo) => photo.id === photoId)) {
+      if (!current?.photos.some((photo) => photo.id === photoId)) {
         return current
       }
       return {

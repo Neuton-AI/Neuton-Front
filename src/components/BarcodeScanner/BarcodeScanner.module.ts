@@ -8,7 +8,7 @@ import {
 } from 'react'
 import type { RecipeUsageContext } from '@/features/recipes/measurementUnits'
 import { runInBackground } from '@/lib/runInBackground'
-import type { ProductDetails } from './components/ManualProductForm/ManualProductForm'
+import type { ProductDetails } from './components/ManualProductForm/ManualProductForm.module'
 
 export type BarcodeScannerProps = {
   onDetected: (barcode: string) => void

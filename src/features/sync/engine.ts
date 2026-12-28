@@ -778,15 +778,16 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
     for (const write of allPending) {
       if (write.operation === 'gallery') {
         const patch = extractGalleryPatch(write.body)
-        const alreadyApplied =
-          patch !== null &&
-          patch.addPhotoIds.every((photoId) => incomingPhotoIds.has(photoId)) &&
+        if (
+          patch?.addPhotoIds.every((photoId) =>
+            incomingPhotoIds.has(photoId),
+          ) &&
           patch.removePhotoIds.every(
             (photoId) => !incomingPhotoIds.has(photoId),
           ) &&
           (patch.previewPhotoId === undefined ||
             data.previewPhotoId === patch.previewPhotoId)
-        if (alreadyApplied) {
+        ) {
           tx.objectStore('writes').delete(write.key)
           for (const photoId of patch.addPhotoIds) {
             blobs.delete(recipePhotoBlobKey(scope.key, meta.id, photoId))

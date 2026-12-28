@@ -168,13 +168,6 @@
   line-height: 14px;
   font-weight: 500;
 }
-.capture-kinds button[aria-pressed="true"] {
-  background: rgb(var(--color-brand-primary));
-  color: white;
-}
-.capture-kinds button:disabled {
-  cursor: default;
-}
 .capture-controls {
   position: relative;
   display: flex;
@@ -225,6 +218,7 @@
   border-radius: 50%;
   background: rgb(var(--color-surface-dark-elevated));
   color: rgb(var(--color-ink-on-dark));
+  transition: transform 100ms var(--ease-out);
 }
 .capture-action--retake {
   padding-top: 18px;
@@ -242,10 +236,6 @@
 .capture-controls--captured .capture-action-circle {
   width: 64px;
   height: 64px;
-}
-.capture-controls--captured .capture-action svg {
-  width: 24px;
-  height: 24px;
 }
 .capture-action--send {
   width: 64px;
@@ -365,16 +355,10 @@
   height: 30px;
   width: 24px;
 }
-.capture-page button:disabled:not(.capture-kinds button) {
-  opacity: 0.45;
-  cursor: default;
+.capture-controls--captured .capture-action svg {
+  width: 24px;
+  height: 24px;
 }
-.capture-page button:focus-visible,
-.capture-dialog button:focus-visible {
-  outline: 2px solid rgb(var(--color-ink-on-dark));
-  outline-offset: 4px;
-}
-
 .capture-dialog {
   border: 0;
   padding: 0;
@@ -534,9 +518,6 @@
   line-height: 18px;
   color: rgb(var(--color-ink-on-dark-soft));
 }
-.capture-review button:disabled {
-  opacity: 0.4;
-}
 .capture-review-done {
   display: block;
   width: calc(100% - 32px);
@@ -551,11 +532,26 @@
 }
 
 .capture-close,
-.capture-action-circle,
 .capture-shutter,
 .capture-review-done,
 .capture-source-picker button {
   transition: transform 100ms var(--ease-out);
+}
+.capture-review button:disabled {
+  opacity: 0.4;
+}
+.capture-page button:focus-visible,
+.capture-dialog button:focus-visible {
+  outline: 2px solid rgb(var(--color-ink-on-dark));
+  outline-offset: 4px;
+}
+
+.capture-kinds button[aria-pressed="true"] {
+  background: rgb(var(--color-brand-primary));
+  color: white;
+}
+.capture-kinds button:disabled {
+  cursor: default;
 }
 .capture-close:active,
 .capture-action:active:not(:disabled) .capture-action-circle,
@@ -564,6 +560,10 @@
 .capture-source-picker button:active {
   transform: scale(0.97);
   transition-duration: 160ms;
+}
+.capture-page button:disabled:not(.capture-kinds button) {
+  opacity: 0.45;
+  cursor: default;
 }
 .capture-page[data-keyboard] *,
 .capture-dialog[data-instant],

@@ -86,7 +86,7 @@ export function reconcileOverlay(
         retained[id] = entry
       continue
     }
-    const localPrice = local && local.orderPricing
+    const localPrice = local?.orderPricing
     const equivalent =
       local &&
       eligibleRecipe(local) &&

@@ -70,6 +70,14 @@
   font-weight: 600;
   line-height: 22px;
 }
+.summary > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 18px;
+}
 .details > div:not(.fee) {
   gap: 5px;
   min-width: 0;
@@ -91,13 +99,6 @@
 }
 .details input::-webkit-date-and-time-value {
   text-align: left;
-}
-.details > div:has(input[type="date"]) {
-  gap: 12px;
-}
-.details > div:has(input[type="date"]) > div {
-  gap: 5px;
-  min-width: 0;
 }
 .fee {
   display: flex;
@@ -180,13 +181,12 @@
   padding: 12px 14px;
   border-radius: 10px;
 }
-.summary > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.details > div:has(input[type="date"]) {
   gap: 12px;
-  font-size: 13px;
-  line-height: 18px;
+}
+.details > div:has(input[type="date"]) > div {
+  gap: 5px;
+  min-width: 0;
 }
 .summary > div > span:first-child {
   @apply text-ink-muted;
@@ -229,11 +229,6 @@
 .saveButton:disabled {
   @apply bg-brand-primary-disabled text-ink-muted;
 }
-.page button:focus-visible,
-.feeInput:focus-within {
-  outline: 2px solid rgb(var(--color-brand-primary-active));
-  outline-offset: 2px;
-}
 .content input,
 .content button {
   scroll-margin-block: 8px;
@@ -269,15 +264,6 @@
   line-height: 18px;
   white-space: nowrap;
 }
-.unitPrice > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border-bottom: 1px dashed rgb(var(--color-ink-muted));
-}
-.unitPrice > span:last-child {
-  flex-shrink: 0;
-}
 .counter {
   display: flex;
   align-items: center;
@@ -292,9 +278,6 @@
   flex: 1;
   height: 42px;
   color: rgb(var(--color-ink-muted));
-}
-.counter button:disabled {
-  opacity: 0.4;
 }
 .counter output {
   text-align: center;
@@ -322,6 +305,23 @@
   height: 44px;
   flex-shrink: 0;
   color: rgb(var(--color-ink-muted));
+}
+.unitPrice > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px dashed rgb(var(--color-ink-muted));
+}
+.unitPrice > span:last-child {
+  flex-shrink: 0;
+}
+.counter button:disabled {
+  opacity: 0.4;
+}
+.page button:focus-visible,
+.feeInput:focus-within {
+  outline: 2px solid rgb(var(--color-brand-primary-active));
+  outline-offset: 2px;
 }
 .line[data-unavailable] {
   position: relative;

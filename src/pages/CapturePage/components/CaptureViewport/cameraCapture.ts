@@ -49,7 +49,7 @@ export function photoFile(
   blob: Blob | null,
   fallbackType?: string,
 ): File | null {
-  if (!blob || !blob.size) return null
+  if (!blob?.size) return null
   const rawType = blob.type.trim() ? blob.type : (fallbackType ?? '')
   const mimeType = normalizeImageMimeType(rawType)
   if (!Object.hasOwn(IMAGE_EXTENSIONS, mimeType)) return null

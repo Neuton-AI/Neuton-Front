@@ -7,8 +7,6 @@ import {
   useManualProductForm,
 } from './ManualProductForm.module'
 
-export type { ProductDetails }
-
 const fieldClass =
   'h-11 min-w-0 rounded-lg border border-hairline bg-transparent px-3.5 text-base text-ink focus:border-brand-primary'
 const labelClass =
