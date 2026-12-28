@@ -27,10 +27,10 @@ import { getCurrencySymbol } from './components/ShopSettingsPage.module'
 
 const PLAN_NAMES = { free: 'Free', solo: 'Solo', team: 'Team' } as const
 
-export const FALLBACK_PRICING_SUMMARY = 'Store address & pricing defaults'
-export const FALLBACK_TEAM_SUMMARY = 'Members & invitations'
-export const FALLBACK_PLAN_SUMMARY = 'Plan limits & billing'
-export const FALLBACK_SECURITY_SUMMARY = 'Password, Google & devices'
+const FALLBACK_PRICING_SUMMARY = 'Store address & pricing defaults'
+const FALLBACK_TEAM_SUMMARY = 'Members & invitations'
+const FALLBACK_PLAN_SUMMARY = 'Plan limits & billing'
+const FALLBACK_SECURITY_SUMMARY = 'Password, Google & devices'
 
 export type HubNotice = {
   tone: 'success' | 'error'
@@ -53,7 +53,7 @@ function formatHourlyAmount(value: number, symbol: string): string {
   return `${symbol}${value.toFixed(2)}/hr`
 }
 
-export function buildPricingSummary(shop: Shop | null | undefined): string {
+function buildPricingSummary(shop: Shop | null | undefined): string {
   if (!shop) return FALLBACK_PRICING_SUMMARY
 
   const symbol = getCurrencySymbol(shop.currency)
@@ -64,7 +64,7 @@ export function buildPricingSummary(shop: Shop | null | undefined): string {
   return `${margin}% margin · ${labor} · ${delivery}`
 }
 
-export function buildTeamSummary(
+function buildTeamSummary(
   memberCount: number | undefined,
   pendingInviteCount: number | undefined,
 ): string {
@@ -83,7 +83,7 @@ export function buildTeamSummary(
   return membersPart
 }
 
-export function buildPlanSummary(
+function buildPlanSummary(
   usage:
     | {
         plan: 'free' | 'solo' | 'team'
@@ -98,14 +98,14 @@ export function buildPlanSummary(
   return `${planName} · ${usage.recipes.used} / ${usage.recipes.limit} recipes used`
 }
 
-export function buildActivePlanLabel(
+function buildActivePlanLabel(
   plan: 'free' | 'solo' | 'team' | null | undefined,
 ): string | null {
   if (!plan) return null
   return `${PLAN_NAMES[plan]} plan`
 }
 
-export function buildInvitesSummary(
+function buildInvitesSummary(
   invitations: IncomingInvitation[] | undefined,
 ): InvitesSummary {
   if (!invitations) {
@@ -145,7 +145,7 @@ export function buildInvitesSummary(
   }
 }
 
-export function buildSecuritySummary(
+function buildSecuritySummary(
   session: { hasPassword?: boolean; googleLinked?: boolean } | null | undefined,
 ): string {
   if (!session) return FALLBACK_SECURITY_SUMMARY

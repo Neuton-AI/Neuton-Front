@@ -1,19 +1,19 @@
-import type React from "react";
-import { IconClose } from "@/components/icons";
-import { Input } from "@/components/ui";
-import type { RecipeEditPageModel } from "../../RecipeEditPage.module";
+import type React from 'react'
+import { IconClose } from '@/components/icons'
+import { Input } from '@/components/ui'
+import type { RecipeEditPageModel } from '../../RecipeEditPage.module'
 
 type Ingredient = NonNullable<
-  RecipeEditPageModel["draft"]
->["ingredients"][number];
+  RecipeEditPageModel['draft']
+>['ingredients'][number]
 
 interface IIngredientRow {
-  ingredient: Ingredient;
-  index: number;
-  linked: boolean;
-  onChange: RecipeEditPageModel["changeIngredient"];
-  onRemove: () => void;
-  onScan: () => void;
+  ingredient: Ingredient
+  index: number
+  linked: boolean
+  onChange: RecipeEditPageModel['changeIngredient']
+  onRemove: () => void
+  onScan: () => void
 }
 
 export const IngredientRow: React.FC<IIngredientRow> = ({
@@ -27,17 +27,17 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
   return (
     <div className="flex items-center gap-2">
       <div
-        className={`relative flex min-w-0 flex-1 items-center rounded-input border ${linked ? "border-hairline" : "border-brand-primary"}`}
+        className={`relative flex min-w-0 flex-1 items-center rounded-input border ${linked ? 'border-hairline' : 'border-brand-primary'}`}
       >
         <Input
           id={`ingredient-${ingredient.key}`}
           aria-label={`Ingredient ${index + 1} name`}
           value={ingredient.rawMaterialName}
           maxLength={160}
-          className={`border-0 ${linked ? "" : "pr-12"}`}
-          onChange={(event) =>
-            onChange(ingredient.key, "extractedName", event.target.value)
-          }
+          className={`border-0 ${linked ? '' : 'pr-12'}`}
+          onChange={(event) => {
+            onChange(ingredient.key, 'extractedName', event.target.value)
+          }}
         />
         {!linked ? (
           <IngredientScanButton index={index} onScan={onScan} />
@@ -51,9 +51,9 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
           step="any"
           value={ingredient.quantity}
           className="px-1 text-center"
-          onChange={(event) =>
-            onChange(ingredient.key, "quantity", event.target.value)
-          }
+          onChange={(event) => {
+            onChange(ingredient.key, 'quantity', event.target.value)
+          }}
         />
       </div>
       <div className="w-14.5 shrink-0">
@@ -62,9 +62,9 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
           value={ingredient.rawSrcUnit}
           maxLength={24}
           className="px-1 text-center"
-          onChange={(event) =>
-            onChange(ingredient.key, "rawSrcUnit", event.target.value)
-          }
+          onChange={(event) => {
+            onChange(ingredient.key, 'rawSrcUnit', event.target.value)
+          }}
         />
       </div>
       <button
@@ -76,12 +76,12 @@ export const IngredientRow: React.FC<IIngredientRow> = ({
         <IconClose className="h-3.5 w-3.5" />
       </button>
     </div>
-  );
-};
+  )
+}
 
 interface IIngredientScanButton {
-  index: number;
-  onScan: () => void;
+  index: number
+  onScan: () => void
 }
 
 const IngredientScanButton: React.FC<IIngredientScanButton> = ({
@@ -125,5 +125,5 @@ const IngredientScanButton: React.FC<IIngredientScanButton> = ({
         />
       </svg>
     </button>
-  );
-};
+  )
+}

@@ -1,25 +1,26 @@
-import type React from "react";
-import { IconClose, IconProductScan } from "@/components/icons";
+import type React from 'react'
+import { IconClose, IconProductScan } from '@/components/icons'
+import { runInBackground } from '@/lib/runInBackground'
 import {
-  useBarcodeScanner,
   type BarcodeScannerProps,
-} from "./BarcodeScanner.module";
-import { BarcodeCamera } from "./components/BarcodeCamera/BarcodeCamera";
-import { ManualProductForm } from "./components/ManualProductForm/ManualProductForm";
+  useBarcodeScanner,
+} from './BarcodeScanner.module'
+import { BarcodeCamera } from './components/BarcodeCamera/BarcodeCamera'
+import { ManualProductForm } from './components/ManualProductForm/ManualProductForm'
 
 interface IBarcodeScanner extends BarcodeScannerProps {
-  onDetected: BarcodeScannerProps["onDetected"];
+  onDetected: BarcodeScannerProps['onDetected']
 }
 
 export const BarcodeScanner: React.FC<IBarcodeScanner> = ({ ...props }) => {
-  const model = useBarcodeScanner(props);
+  const model = useBarcodeScanner(props)
   return (
     <div
       ref={model.dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby={model.titleId}
-      className={`fixed inset-0 z-60 flex flex-col items-center overflow-y-auto pt-[max(var(--safe-top)+16px,16px)] ${model.manual ? "bg-surface-canvas text-ink" : "bg-surface-dark px-4 pb-[max(var(--safe-bottom)+32px,32px)] text-ink-on-dark"}`}
+      className={`fixed inset-0 z-60 flex flex-col items-center overflow-y-auto pt-[max(var(--safe-top)+16px,16px)] ${model.manual ? 'bg-surface-canvas text-ink' : 'bg-surface-dark px-4 pb-[max(var(--safe-bottom)+32px,32px)] text-ink-on-dark'}`}
     >
       <BarcodeHeader {...props} model={model} />
       {model.manual && props.onManualSave ? (
@@ -27,35 +28,45 @@ export const BarcodeScanner: React.FC<IBarcodeScanner> = ({ ...props }) => {
           onSave={props.onManualSave}
           busy={Boolean(props.busy)}
           error={props.error}
-          currency={props.currency ?? "USD"}
+          currency={props.currency ?? 'USD'}
           ingredient={props.ingredient}
         />
       ) : (
         <BarcodeCamera {...props} model={model} />
       )}
     </div>
-  );
-};
-
-interface IBarcodeHeader extends BarcodeScannerProps {
-  model: ReturnType<typeof useBarcodeScanner>;
+  )
 }
 
-const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model, startInManualMode }) => {
-  const backToScanner = model.manual && !startInManualMode;
-  let closeLabel = model.manual ? "Close product form" : "Close barcode scanner";
-  if (backToScanner) closeLabel = "Back to barcode scanner";
+interface IBarcodeHeader extends BarcodeScannerProps {
+  model: ReturnType<typeof useBarcodeScanner>
+}
+
+const BarcodeHeader: React.FC<IBarcodeHeader> = ({
+  busy,
+  model,
+  startInManualMode,
+}) => {
+  const backToScanner = model.manual && !startInManualMode
+  let closeLabel = model.manual ? 'Close product form' : 'Close barcode scanner'
+  if (backToScanner) closeLabel = 'Back to barcode scanner'
   return (
     <header
-      className={`relative mb-4 flex min-h-9 w-full items-center gap-3 ${model.manual ? "max-w-stage px-4" : "max-w-frame"}`}
+      className={`relative mb-4 flex min-h-9 w-full items-center gap-3 ${model.manual ? 'max-w-stage px-4' : 'max-w-frame'}`}
     >
       <button
         ref={model.closeRef}
         type="button"
         aria-label={closeLabel}
         disabled={busy}
-        onClick={() => (backToScanner ? model.changeMode(false) : model.close())}
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${model.manual ? "bg-surface-card" : "bg-surface-dark-elevated"}`}
+        onClick={() => {
+          if (backToScanner) {
+            model.changeMode(false)
+          } else {
+            model.close()
+          }
+        }}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${model.manual ? 'bg-surface-card' : 'bg-surface-dark-elevated'}`}
       >
         {model.manual ? (
           <span aria-hidden="true">←</span>
@@ -67,17 +78,19 @@ const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model, startInManualMod
         id={model.titleId}
         className={
           model.manual
-            ? "flex-1 font-display text-card-value"
-            : "flex-1 text-center text-18 font-medium"
+            ? 'flex-1 font-display text-card-value'
+            : 'flex-1 text-center text-18 font-medium'
         }
       >
-        {model.manual ? "Add product" : "Scan barcode"}
+        {model.manual ? 'Add product' : 'Scan barcode'}
       </h2>
       {model.manual ? (
         <button
           type="button"
           disabled={busy}
-          onClick={() => model.changeMode(false)}
+          onClick={() => {
+            model.changeMode(false)
+          }}
           className="flex items-center gap-1.5 text-sm font-medium text-brand-primary-active"
         >
           <IconProductScan />
@@ -89,7 +102,9 @@ const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model, startInManualMod
           aria-label="Toggle flashlight"
           disabled={!model.torchAvailable || model.waiting}
           aria-pressed={model.torchOn}
-          onClick={() => void model.toggleTorch()}
+          onClick={() => {
+            runInBackground(model.toggleTorch())
+          }}
           className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-dark-elevated disabled:opacity-40"
         >
           <svg
@@ -106,5 +121,5 @@ const BarcodeHeader: React.FC<IBarcodeHeader> = ({ busy, model, startInManualMod
         </button>
       )}
     </header>
-  );
-};
+  )
+}

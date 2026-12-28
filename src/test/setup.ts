@@ -1,35 +1,48 @@
-import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
-import { transferableAbortController } from 'node:util';
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
-import { server } from './mocks/server';
+import '@testing-library/jest-dom/vitest'
+import { transferableAbortController } from 'node:util'
+import { cleanup } from '@testing-library/react'
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { server } from './mocks/server'
 
-globalThis.AbortController = transferableAbortController().constructor as typeof AbortController;
-globalThis.AbortSignal = transferableAbortController().signal.constructor as typeof AbortSignal;
+const transferable = transferableAbortController()
+Object.assign(globalThis, {
+  AbortController: transferable.constructor,
+  AbortSignal: transferable.signal.constructor,
+})
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' })
+})
+afterEach(() => {
+  server.resetHandlers()
+})
+afterAll(() => {
+  server.close()
+})
 
 afterEach(() => {
-  cleanup();
-});
+  cleanup()
+})
 
-if (!URL.createObjectURL) URL.createObjectURL = () => 'blob:mock';
-if (!URL.revokeObjectURL) URL.revokeObjectURL = () => {};
+const urlApi: {
+  createObjectURL?: (blob: Blob | MediaSource) => string
+  revokeObjectURL?: (url: string) => void
+} = URL
+if (!urlApi.createObjectURL) urlApi.createObjectURL = () => 'blob:mock'
+if (!urlApi.revokeObjectURL) urlApi.revokeObjectURL = () => undefined
 
-window.scrollTo = () => {};
+window.scrollTo = () => undefined
 
 if (!('idx' in (window.history.state ?? {}))) {
-  window.history.replaceState({ idx: 0 }, '');
+  window.history.replaceState({ idx: 0 }, '')
 }
 
-let previousHistory: { state: unknown; url: string };
+let previousHistory: { state: unknown; url: string }
 beforeEach(() => {
-  previousHistory = { state: window.history.state, url: window.location.href };
-});
+  previousHistory = { state: window.history.state, url: window.location.href }
+})
 afterEach(() => {
-  window.history.replaceState(previousHistory.state, '', previousHistory.url);
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
+  window.history.replaceState(previousHistory.state, '', previousHistory.url)
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})

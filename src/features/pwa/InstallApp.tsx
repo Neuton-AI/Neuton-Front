@@ -1,8 +1,9 @@
-import type React from "react";
-import { useInstallApp } from "./installContext";
+import type React from 'react'
+import { runInBackground } from '@/lib/runInBackground'
+import { useInstallApp } from './installContext'
 
 interface IInstallIcon {
-  className: string;
+  className: string
 }
 
 const InstallIcon: React.FC<IInstallIcon> = ({ className }) => {
@@ -19,28 +20,30 @@ const InstallIcon: React.FC<IInstallIcon> = ({ className }) => {
     >
       <path d="M9 2.5V11.5M5.25 8L9 11.75L12.75 8M3 14.5H15" />
     </svg>
-  );
-};
+  )
+}
 
 export const InstallAppButton: React.FC = () => {
-  const state = useInstallApp();
-  if (!state?.canInstall) return null;
+  const state = useInstallApp()
+  if (!state?.canInstall) return null
   return (
     <button
       type="button"
       disabled={state.busy}
-      onClick={() => void state.install()}
+      onClick={() => {
+        runInBackground(state.install())
+      }}
       className="pressable flex h-9 items-center gap-1.75 rounded-device bg-surface-card px-3.5 text-14 font-medium leading-5 text-brand-primary-active disabled:opacity-60"
     >
       <InstallIcon className="h-4 w-4" />
       Install app
     </button>
-  );
-};
+  )
+}
 
 export const InstallAppPopover: React.FC = () => {
-  const state = useInstallApp();
-  if (!state?.showPopover) return null;
+  const state = useInstallApp()
+  if (!state?.showPopover) return null
   return (
     <aside
       aria-label="Install Neuton"
@@ -73,7 +76,9 @@ export const InstallAppPopover: React.FC = () => {
         <button
           type="button"
           disabled={state.busy}
-          onClick={() => void state.install()}
+          onClick={() => {
+            runInBackground(state.install())
+          }}
           className="pressable flex h-11.5 flex-1 items-center justify-center gap-2 rounded-panel bg-brand-primary text-15 font-semibold text-white disabled:opacity-60"
         >
           <InstallIcon className="h-4.5 w-4.5" />
@@ -81,5 +86,5 @@ export const InstallAppPopover: React.FC = () => {
         </button>
       </div>
     </aside>
-  );
-};
+  )
+}

@@ -1,47 +1,53 @@
-import { authState, resetAuth } from "@/test/auth";
-import { buildRecipe } from "@/test/factories/recipes.factory";
-import { apiPath } from "@/test/mocks/handlers/context";
-import { server } from "@/test/mocks/server";
-import { renderHookWithProviders } from "@/test/render";
-import { act, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
-import { beforeEach, expect, it, vi } from "vitest";
-import { useRecipeDetailPage } from "../RecipeDetailPage.module";
+import { act, waitFor } from '@testing-library/react'
+import { HttpResponse, http } from 'msw'
+import type * as reactRouter from 'react-router-dom'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { authState, resetAuth } from '@/test/auth'
+import { buildRecipe } from '@/test/factories/recipes.factory'
+import { apiPath } from '@/test/mocks/handlers/context'
+import { server } from '@/test/mocks/server'
+import { renderHookWithProviders } from '@/test/render'
+import { useRecipeDetailPage } from '../RecipeDetailPage.module'
+
 vi.mock(
-  "@/features/auth/auth",
-  async () => (await import("@/test/auth")).authMock,
-);
-vi.mock("react-router-dom", async (original) => ({
-  ...(await original<typeof import("react-router-dom")>()),
-  useParams: () => ({ id: "rp-1" }),
-}));
-beforeEach(resetAuth);
-it("derives the preparation steps and exposes the saved link state", async () => {
+  '@/features/auth/auth',
+  async () => (await import('@/test/auth')).authMock,
+)
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof reactRouter>()),
+  useParams: () => ({ id: 'rp-1' }),
+}))
+beforeEach(resetAuth)
+it('derives the preparation steps and exposes the saved link state', async () => {
   const recipe = buildRecipe({
     steps: [
-      { stepNumber: 1, instruction: "Mix" },
-      { stepNumber: 2, instruction: "Bake" },
+      { stepNumber: 1, instruction: 'Mix' },
+      { stepNumber: 2, instruction: 'Bake' },
     ],
-  });
+  })
   server.use(
-    http.get(apiPath("/recipes/rp-1"), () => HttpResponse.json({ recipe })),
-  );
-  const { result } = renderHookWithProviders(() => useRecipeDetailPage());
-  await waitFor(() => expect(result.current.steps).toEqual(["Mix", "Bake"]));
-  expect(result.current.recipe?.costing.ingredients[0]?.linked).toBe(true);
-  expect(result.current.incomplete).toBe(false);
-});
-it("rejects member actions through the public hook as well as the UI", async () => {
-  authState.role = "member";
-  const { result } = renderHookWithProviders(() => useRecipeDetailPage());
-  await waitFor(() => expect(result.current.recipe).not.toBeNull());
-  expect(result.current.canVerify).toBe(false);
-  await act(() => result.current.verify());
-  await act(() => result.current.archive());
-  expect(result.current.verifyError).toBeNull();
-  expect(result.current.archiveError).toBeNull();
-});
+    http.get(apiPath('/recipes/rp-1'), () => HttpResponse.json({ recipe })),
+  )
+  const { result } = renderHookWithProviders(() => useRecipeDetailPage())
+  await waitFor(() => {
+    expect(result.current.steps).toEqual(['Mix', 'Bake'])
+  })
+  expect(result.current.recipe?.costing.ingredients[0]?.linked).toBe(true)
+  expect(result.current.incomplete).toBe(false)
+})
+it('rejects member actions through the public hook as well as the UI', async () => {
+  authState.role = 'member'
+  const { result } = renderHookWithProviders(() => useRecipeDetailPage())
+  await waitFor(() => {
+    expect(result.current.recipe).not.toBeNull()
+  })
+  expect(result.current.canVerify).toBe(false)
+  await act(() => result.current.verify())
+  await act(() => result.current.archive())
+  expect(result.current.verifyError).toBeNull()
+  expect(result.current.archiveError).toBeNull()
+})
 
-vi.mock("@/features/sync/documentsApi", async () => ({
-  documentFetch: (await import("@/lib/api")).apiFetch,
-}));
+vi.mock('@/features/sync/documentsApi', async () => ({
+  documentFetch: (await import('@/lib/api')).apiFetch,
+}))

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { requireTestValue } from '@/test/requireTestValue'
 import { RUNTIME_PALETTE } from './palette'
 
 const PROJECT_ROOT = process.cwd()
@@ -56,7 +57,7 @@ describe('design tokens', () => {
   it('wires every token into tailwind.config.js', () => {
     const wired = new Set<string>()
     for (const match of tailwindConfig.matchAll(CONFIG_COLOR)) {
-      wired.add(match[1])
+      wired.add(requireTestValue(match[1]))
     }
 
     expect(wired).toEqual(new Set(defined.keys()))
@@ -97,7 +98,7 @@ describe('design tokens', () => {
     const missing: string[] = []
     for (const [file, source] of stylesheets) {
       for (const match of source.matchAll(CSS_REFERENCE)) {
-        if (!defined.has(match[1])) {
+        if (!defined.has(requireTestValue(match[1]))) {
           missing.push(`${file}: ${match[1]}`)
         }
       }

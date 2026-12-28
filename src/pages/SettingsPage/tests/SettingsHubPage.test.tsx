@@ -1,62 +1,73 @@
-import { InstallContext, type InstallState } from "@/features/pwa/installContext";
-import type { ShopMembership, ShopPermission } from "@/features/shops/types";
-import { buildShop } from "@/test/factories/shops.factory";
-import { apiPath } from "@/test/mocks/handlers/context";
-import { server } from "@/test/mocks/server";
-import { renderWithRouter } from "@/test/render";
-import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
-import type React from "react";
-import { Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SettingsHubPage } from "../SettingsHubPage";
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { HttpResponse, http } from 'msw'
+import type React from 'react'
+import { Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  InstallContext,
+  type InstallState,
+} from '@/features/pwa/installContext'
+import type { ShopMembership, ShopPermission } from '@/features/shops/types'
+import { buildShop } from '@/test/factories/shops.factory'
+import { apiPath } from '@/test/mocks/handlers/context'
+import { server } from '@/test/mocks/server'
+import { renderWithRouter } from '@/test/render'
+import { SettingsHubPage } from '../SettingsHubPage'
 
 const OWNER_PERMISSIONS: ShopPermission[] = [
-  "orders.view_profit",
-  "orders.create",
-  "orders.edit",
-  "orders.mark_delivered",
-  "orders.undo_delivery",
-  "orders.cancel",
-  "settings.view",
-  "settings.edit",
-  "team.view",
-  "team.view_invitations",
-  "team.invite_member",
-  "team.invite_admin",
-  "team.cancel_member_invitation",
-  "team.cancel_admin_invitation",
-  "team.promote_member",
-  "team.demote_admin",
-  "team.remove_member",
-  "team.remove_admin",
-];
+  'orders.view_profit',
+  'orders.create',
+  'orders.edit',
+  'orders.mark_delivered',
+  'orders.undo_delivery',
+  'orders.cancel',
+  'settings.view',
+  'settings.edit',
+  'team.view',
+  'team.view_invitations',
+  'team.invite_member',
+  'team.invite_admin',
+  'team.cancel_member_invitation',
+  'team.cancel_admin_invitation',
+  'team.promote_member',
+  'team.demote_admin',
+  'team.remove_member',
+  'team.remove_admin',
+]
 
-const hubAuthState = {
-  user: { id: "u1", email: "baker@neuton.test" },
-  userId: "userId-1" as string | null,
+const hubAuthState: {
+  user: { id: string; email: string }
+  userId: string | null
+  session: { hasPassword?: boolean; googleLinked?: boolean } | null | undefined
+  message: string | undefined
+  memberships: ShopMembership[]
+  activeShopId: string | null
+  permissions: ShopPermission[]
+} = {
+  user: { id: 'u1', email: 'baker@neuton.test' },
+  userId: 'userId-1',
   session: {
     hasPassword: true,
     googleLinked: true,
-  } as { hasPassword?: boolean; googleLinked?: boolean } | null | undefined,
-  message: undefined as string | undefined,
-  memberships: [] as ShopMembership[],
-  activeShopId: "shop-1" as string | null,
-  permissions: [...OWNER_PERMISSIONS] as ShopPermission[],
-};
+  },
+  message: undefined,
+  memberships: [],
+  activeShopId: 'shop-1',
+  permissions: [...OWNER_PERMISSIONS],
+}
 
 const setActiveShopIdMock = vi.fn((shopId: string) => {
-  hubAuthState.activeShopId = shopId;
-});
-const reloadMock = vi.fn(async () => {});
-const signOutMock = vi.fn(async (_everywhere?: boolean) => {});
-const listSessionsMock = vi.fn(async () => []);
+  hubAuthState.activeShopId = shopId
+})
+const reloadMock = vi.fn(() => Promise.resolve(undefined))
+const signOutMock = vi.fn((_everywhere?: boolean) => Promise.resolve(undefined))
+const listSessionsMock = vi.fn(() => Promise.resolve([]))
 
-vi.mock("@/features/auth/auth", () => ({
+vi.mock('@/features/auth/auth', () => ({
   signOut: (everywhere?: boolean) => signOutMock(everywhere),
   listSessions: () => listSessionsMock(),
-  restoreSession: vi.fn(async () => {}),
+  restoreSession: vi.fn(() => Promise.resolve(undefined)),
   useAuth: () => ({
     user: hubAuthState.user,
     userId: hubAuthState.userId,
@@ -79,47 +90,47 @@ vi.mock("@/features/auth/auth", () => ({
     memberships: ShopMembership[],
     activeShopId: string | null,
   ) => {
-    const match = memberships.find((m) => m.shopId === activeShopId);
-    return match ? match.shops : null;
+    const match = memberships.find((m) => m.shopId === activeShopId)
+    return match ? match.shops : null
   },
-}));
+}))
 
 const defaultShop = buildShop({
-  id: "shop-1",
-  name: "Sunrise Bakery",
-  currency: "USD",
-  timezone: "America/New_York",
-  targetProfitMargin: "35",
-  hourlyLaborCost: "18.00",
-  deliveryBaseFee: "3.00",
-});
+  id: 'shop-1',
+  name: 'Sunrise Bakery',
+  currency: 'USD',
+  timezone: 'America/New_York',
+  targetProfitMargin: '35',
+  hourlyLaborCost: '18.00',
+  deliveryBaseFee: '3.00',
+})
 
 const secondShop = buildShop({
-  id: "shop-2",
-  name: "Flour & Co",
-  currency: "EUR",
-  timezone: "Europe/Paris",
-  targetProfitMargin: "40",
-  hourlyLaborCost: "22.50",
-  deliveryBaseFee: "4.50",
-});
+  id: 'shop-2',
+  name: 'Flour & Co',
+  currency: 'EUR',
+  timezone: 'Europe/Paris',
+  targetProfitMargin: '40',
+  hourlyLaborCost: '22.50',
+  deliveryBaseFee: '4.50',
+})
 
 function resetHubAuth() {
-  hubAuthState.user = { id: "u1", email: "baker@neuton.test" };
-  hubAuthState.userId = "userId-1";
-  hubAuthState.session = { hasPassword: true, googleLinked: true };
-  hubAuthState.message = undefined;
+  hubAuthState.user = { id: 'u1', email: 'baker@neuton.test' }
+  hubAuthState.userId = 'userId-1'
+  hubAuthState.session = { hasPassword: true, googleLinked: true }
+  hubAuthState.message = undefined
   hubAuthState.memberships = [
-    { shopId: "shop-1", role: "owner", shops: defaultShop },
-    { shopId: "shop-2", role: "admin", shops: secondShop },
-  ];
-  hubAuthState.activeShopId = "shop-1";
-  hubAuthState.permissions = [...OWNER_PERMISSIONS];
-  setActiveShopIdMock.mockClear();
-  reloadMock.mockClear();
-  signOutMock.mockReset();
-  signOutMock.mockResolvedValue(undefined);
-  listSessionsMock.mockClear();
+    { shopId: 'shop-1', role: 'owner', shops: defaultShop },
+    { shopId: 'shop-2', role: 'admin', shops: secondShop },
+  ]
+  hubAuthState.activeShopId = 'shop-1'
+  hubAuthState.permissions = [...OWNER_PERMISSIONS]
+  setActiveShopIdMock.mockClear()
+  reloadMock.mockClear()
+  signOutMock.mockReset()
+  signOutMock.mockResolvedValue(undefined)
+  listSessionsMock.mockClear()
 }
 
 function renderHub(options?: { installState?: InstallState | null }) {
@@ -129,375 +140,386 @@ function renderHub(options?: { installState?: InstallState | null }) {
     </InstallContext.Provider>
   ) : (
     <SettingsHubPage />
-  );
+  )
 
   return renderWithRouter(
     <Routes>
       <Route path="/settings" element={element} />
       <Route path="/signin" element={<div>Sign in screen</div>} />
     </Routes>,
-    { route: "/settings" },
-  );
+    { route: '/settings' },
+  )
 }
 
 function mockLiveEndpoints(overrides?: {
   invitations?: Array<{
-    id: string;
-    shopId: string;
-    shopName: string;
-    offeredRole: "member" | "admin";
-    createdAt: string;
-    readAt: string | null;
-  }>;
-  sessionsSpy?: () => void;
+    id: string
+    shopId: string
+    shopName: string
+    offeredRole: 'member' | 'admin'
+    createdAt: string
+    readAt: string | null
+  }>
+  sessionsSpy?: () => void
 }) {
   server.use(
-    http.get(apiPath("/shop"), () => HttpResponse.json({ shop: defaultShop })),
-    http.get(apiPath("/shop/team/members"), () =>
+    http.get(apiPath('/shop'), () => HttpResponse.json({ shop: defaultShop })),
+    http.get(apiPath('/shop/team/members'), () =>
       HttpResponse.json({
         members: [
-          { id: "m1", fullName: "Ada", email: "ada@neuton.test", role: "owner" },
-          { id: "m2", fullName: "Ben", email: "ben@neuton.test", role: "admin" },
-          { id: "m3", fullName: "Cleo", email: "cleo@neuton.test", role: "member" },
-        ],
-      }),
-    ),
-    http.get(apiPath("/shop/team/invitations"), () =>
-      HttpResponse.json({
-        invitations: [
           {
-            id: "out-1",
-            recipientId: "u9",
-            fullName: "Dana",
-            email: "dana@neuton.test",
-            offeredRole: "member",
-            createdAt: "2026-01-01T00:00:00Z",
+            id: 'm1',
+            fullName: 'Ada',
+            email: 'ada@neuton.test',
+            role: 'owner',
+          },
+          {
+            id: 'm2',
+            fullName: 'Ben',
+            email: 'ben@neuton.test',
+            role: 'admin',
+          },
+          {
+            id: 'm3',
+            fullName: 'Cleo',
+            email: 'cleo@neuton.test',
+            role: 'member',
           },
         ],
       }),
     ),
-    http.get(apiPath("/billing/usage"), () =>
+    http.get(apiPath('/shop/team/invitations'), () =>
       HttpResponse.json({
-        plan: "solo",
+        invitations: [
+          {
+            id: 'out-1',
+            recipientId: 'u9',
+            fullName: 'Dana',
+            email: 'dana@neuton.test',
+            offeredRole: 'member',
+            createdAt: '2026-01-01T00:00:00Z',
+          },
+        ],
+      }),
+    ),
+    http.get(apiPath('/billing/usage'), () =>
+      HttpResponse.json({
+        plan: 'solo',
         canManageBilling: true,
         recipes: { used: 12, reserved: 0, limit: 20 },
         receipts: {
           used: 5,
           reserved: 0,
           limit: 50,
-          resetsAt: "2026-02-01T00:00:00Z",
+          resetsAt: '2026-02-01T00:00:00Z',
         },
       }),
     ),
-    http.get(apiPath("/shop-invitations"), () =>
+    http.get(apiPath('/shop-invitations'), () =>
       HttpResponse.json({
         invitations: overrides?.invitations ?? [
           {
-            id: "inv-1",
-            shopId: "shop-9",
-            shopName: "Night Oven",
-            offeredRole: "member",
-            createdAt: "2026-01-02T00:00:00Z",
+            id: 'inv-1',
+            shopId: 'shop-9',
+            shopName: 'Night Oven',
+            offeredRole: 'member',
+            createdAt: '2026-01-02T00:00:00Z',
             readAt: null,
           },
         ],
       }),
     ),
-    http.get(apiPath("/auth/sessions"), () => {
-      overrides?.sessionsSpy?.();
-      return HttpResponse.json({ sessions: [] });
+    http.get(apiPath('/auth/sessions'), () => {
+      overrides?.sessionsSpy?.()
+      return HttpResponse.json({ sessions: [] })
     }),
-  );
+  )
 }
 
-beforeEach(resetHubAuth);
+beforeEach(resetHubAuth)
 
-describe("SettingsHubPage", () => {
-  it("renders active shop hero card, live summaries on all rows, no legacy controls, and zero listSessions calls", async () => {
-    const sessionsHttpSpy = vi.fn();
-    mockLiveEndpoints({ sessionsSpy: sessionsHttpSpy });
+describe('SettingsHubPage', () => {
+  it('renders active shop hero card, live summaries on all rows, no legacy controls, and zero listSessions calls', async () => {
+    const sessionsHttpSpy = vi.fn()
+    mockLiveEndpoints({ sessionsSpy: sessionsHttpSpy })
 
-    renderHub();
+    renderHub()
 
-    expect(screen.getByText("Workspace & account")).toBeInTheDocument();
+    expect(screen.getByText('Workspace & account')).toBeInTheDocument()
     expect(
-      screen.getByRole("heading", { level: 1, name: "Settings" }),
-    ).toBeInTheDocument();
+      screen.getByRole('heading', { level: 1, name: 'Settings' }),
+    ).toBeInTheDocument()
 
-    const hero = screen.getByRole("region", { name: "Active shop" });
-    expect(hero).toHaveClass("bg-surface-dark");
-    expect(within(hero).getByText("Sunrise Bakery")).toBeInTheDocument();
+    const hero = screen.getByRole('region', { name: 'Active shop' })
+    expect(hero).toHaveClass('bg-surface-dark')
+    expect(within(hero).getByText('Sunrise Bakery')).toBeInTheDocument()
     expect(
-      await within(hero).findByText("Owner · USD · Solo plan"),
-    ).toBeInTheDocument();
+      await within(hero).findByText('Owner · USD · Solo plan'),
+    ).toBeInTheDocument()
     expect(
-      within(hero).getByRole("button", { name: /Switch/i }),
-    ).toBeInTheDocument();
+      within(hero).getByRole('button', { name: /Switch/i }),
+    ).toBeInTheDocument()
 
-    const shopSection = screen.getByRole("region", { name: "Sunrise Bakery" });
-    expect(within(shopSection).getByText("Active shop")).toBeInTheDocument();
+    const shopSection = screen.getByRole('region', { name: 'Sunrise Bakery' })
+    expect(within(shopSection).getByText('Active shop')).toBeInTheDocument()
 
-    const shopLink = within(shopSection).getByRole("link", {
+    const shopLink = within(shopSection).getByRole('link', {
       name: /Shop & pricing/i,
-    });
-    expect(shopLink).toHaveAttribute("href", "/settings/shop");
+    })
+    expect(shopLink).toHaveAttribute('href', '/settings/shop')
     expect(
-      await within(shopLink).findByText("35% margin · $18/hr · $3.00 delivery"),
-    ).toBeInTheDocument();
+      await within(shopLink).findByText('35% margin · $18/hr · $3.00 delivery'),
+    ).toBeInTheDocument()
 
-    const teamLink = within(shopSection).getByRole("link", { name: /Team/i });
-    expect(teamLink).toHaveAttribute("href", "/settings/team");
+    const teamLink = within(shopSection).getByRole('link', { name: /Team/i })
+    expect(teamLink).toHaveAttribute('href', '/settings/team')
     expect(
-      await within(teamLink).findByText("3 members · 1 pending invite"),
-    ).toBeInTheDocument();
+      await within(teamLink).findByText('3 members · 1 pending invite'),
+    ).toBeInTheDocument()
 
-    const planLink = within(shopSection).getByRole("link", {
+    const planLink = within(shopSection).getByRole('link', {
       name: /Plan & billing/i,
-    });
-    expect(planLink).toHaveAttribute("href", "/settings/plan");
+    })
+    expect(planLink).toHaveAttribute('href', '/settings/plan')
     expect(
-      await within(planLink).findByText("Solo · 12 / 20 recipes used"),
-    ).toBeInTheDocument();
+      await within(planLink).findByText('Solo · 12 / 20 recipes used'),
+    ).toBeInTheDocument()
 
-    const accountSection = screen.getByRole("region", { name: "ACCOUNT" });
+    const accountSection = screen.getByRole('region', { name: 'ACCOUNT' })
     expect(
-      within(accountSection).getByText("baker@neuton.test"),
-    ).toBeInTheDocument();
+      within(accountSection).getByText('baker@neuton.test'),
+    ).toBeInTheDocument()
 
-    const invitesLink = within(accountSection).getByRole("link", {
+    const invitesLink = within(accountSection).getByRole('link', {
       name: /Shop invitations/i,
-    });
-    expect(invitesLink).toHaveAttribute("href", "/settings/invites");
-    const unreadText = await within(invitesLink).findByText("1 new invitation");
-    expect(unreadText).toHaveClass("text-brand-primary-active");
-    expect(
-      invitesLink.querySelector(".bg-semantic-error"),
-    ).not.toBeNull();
+    })
+    expect(invitesLink).toHaveAttribute('href', '/settings/invites')
+    const unreadText = await within(invitesLink).findByText('1 new invitation')
+    expect(unreadText).toHaveClass('text-brand-primary-active')
+    expect(invitesLink.querySelector('.bg-semantic-error')).not.toBeNull()
 
-    const securityLink = within(accountSection).getByRole("link", {
+    const securityLink = within(accountSection).getByRole('link', {
       name: /Sign-in & security/i,
-    });
-    expect(securityLink).toHaveAttribute("href", "/settings/security");
+    })
+    expect(securityLink).toHaveAttribute('href', '/settings/security')
     expect(
-      within(securityLink).getByText("Google · Password"),
-    ).toBeInTheDocument();
+      within(securityLink).getByText('Google · Password'),
+    ).toBeInTheDocument()
 
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Current password/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Delete shop/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Current password/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Delete shop/i)).not.toBeInTheDocument()
 
-    expect(listSessionsMock).not.toHaveBeenCalled();
-    expect(sessionsHttpSpy).not.toHaveBeenCalled();
-  });
+    expect(listSessionsMock).not.toHaveBeenCalled()
+    expect(sessionsHttpSpy).not.toHaveBeenCalled()
+  })
 
-  it("renders graceful static fallbacks when summary queries fail and omits plan in hero card", async () => {
-    hubAuthState.session = undefined;
+  it('renders graceful static fallbacks when summary queries fail and omits plan in hero card', async () => {
+    hubAuthState.session = undefined
 
     server.use(
-      http.get(apiPath("/shop"), () => new HttpResponse(null, { status: 500 })),
+      http.get(apiPath('/shop'), () => new HttpResponse(null, { status: 500 })),
       http.get(
-        apiPath("/shop/team/members"),
+        apiPath('/shop/team/members'),
         () => new HttpResponse(null, { status: 500 }),
       ),
       http.get(
-        apiPath("/shop/team/invitations"),
+        apiPath('/shop/team/invitations'),
         () => new HttpResponse(null, { status: 500 }),
       ),
       http.get(
-        apiPath("/billing/usage"),
+        apiPath('/billing/usage'),
         () => new HttpResponse(null, { status: 500 }),
       ),
       http.get(
-        apiPath("/shop-invitations"),
+        apiPath('/shop-invitations'),
         () => new HttpResponse(null, { status: 500 }),
       ),
-    );
+    )
 
-    renderHub();
+    renderHub()
 
-    const hero = screen.getByRole("region", { name: "Active shop" });
-    expect(within(hero).getByText("Owner · USD")).toBeInTheDocument();
-    expect(within(hero).queryByText(/plan/i)).not.toBeInTheDocument();
+    const hero = screen.getByRole('region', { name: 'Active shop' })
+    expect(within(hero).getByText('Owner · USD')).toBeInTheDocument()
+    expect(within(hero).queryByText(/plan/i)).not.toBeInTheDocument()
 
     expect(
-      screen.getByText("Store address & pricing defaults"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Members & invitations")).toBeInTheDocument();
-    expect(screen.getByText("Plan limits & billing")).toBeInTheDocument();
-    expect(screen.getByText("No pending invitations")).toBeInTheDocument();
-    expect(screen.getByText("Password, Google & devices")).toBeInTheDocument();
+      screen.getByText('Store address & pricing defaults'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Members & invitations')).toBeInTheDocument()
+    expect(screen.getByText('Plan limits & billing')).toBeInTheDocument()
+    expect(screen.getByText('No pending invitations')).toBeInTheDocument()
+    expect(screen.getByText('Password, Google & devices')).toBeInTheDocument()
 
     await waitFor(() => {
       expect(
-        screen.getByText("Store address & pricing defaults"),
-      ).toBeInTheDocument();
-    });
-    expect(listSessionsMock).not.toHaveBeenCalled();
-  });
+        screen.getByText('Store address & pricing defaults'),
+      ).toBeInTheDocument()
+    })
+    expect(listSessionsMock).not.toHaveBeenCalled()
+  })
 
-  it("opens SwitchShopSheet on Switch button, switches shops, and exposes + Create a new shop", async () => {
-    mockLiveEndpoints();
+  it('opens SwitchShopSheet on Switch button, switches shops, and exposes + Create a new shop', async () => {
+    mockLiveEndpoints()
     const createdShop = buildShop({
-      id: "shop-3",
-      name: "Sunday Bakes",
-      currency: "USD",
-    });
-    const createShopSpy = vi.fn();
+      id: 'shop-3',
+      name: 'Sunday Bakes',
+      currency: 'USD',
+    })
+    const createShopSpy = vi.fn()
 
     server.use(
-      http.post(apiPath("/shops"), async ({ request }) => {
-        createShopSpy(await request.json());
-        return HttpResponse.json({ shop: createdShop }, { status: 201 });
+      http.post(apiPath('/shops'), async ({ request }) => {
+        createShopSpy(await request.json())
+        return HttpResponse.json({ shop: createdShop }, { status: 201 })
       }),
-    );
+    )
 
-    const user = userEvent.setup();
-    renderHub();
+    const user = userEvent.setup()
+    renderHub()
 
-    const hero = screen.getByRole("region", { name: "Active shop" });
-    await within(hero).findByText("Owner · USD · Solo plan");
+    const hero = screen.getByRole('region', { name: 'Active shop' })
+    await within(hero).findByText('Owner · USD · Solo plan')
 
-    await user.click(within(hero).getByRole("button", { name: /Switch/i }));
+    await user.click(within(hero).getByRole('button', { name: /Switch/i }))
 
-    const dialog = screen.getByRole("dialog", { name: "Switch shop" });
-    expect(dialog).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'Switch shop' })
+    expect(dialog).toBeInTheDocument()
     expect(
-      within(dialog).getByRole("button", { name: /Sunrise Bakery/i }),
-    ).toHaveTextContent("Owner · USD · Solo plan");
+      within(dialog).getByRole('button', { name: /Sunrise Bakery/i }),
+    ).toHaveTextContent('Owner · USD · Solo plan')
 
     await user.click(
-      within(dialog).getByRole("button", { name: /Flour & Co/i }),
-    );
-    expect(setActiveShopIdMock).toHaveBeenCalledWith("shop-2");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByText("Switched to Flour & Co.")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(document.querySelector('[role="dialog"]')).toBeNull(),
-    );
+      within(dialog).getByRole('button', { name: /Flour & Co/i }),
+    )
+    expect(setActiveShopIdMock).toHaveBeenCalledWith('shop-2')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Switched to Flour & Co.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(document.querySelector('[role="dialog"]')).toBeNull()
+    })
 
-    await user.click(within(hero).getByRole("button", { name: /Switch/i }));
-    const reopened = screen.getByRole("dialog", { name: "Switch shop" });
+    await user.click(within(hero).getByRole('button', { name: /Switch/i }))
+    const reopened = screen.getByRole('dialog', { name: 'Switch shop' })
     await user.click(
-      within(reopened).getByRole("button", { name: /Create a new shop/i }),
-    );
+      within(reopened).getByRole('button', { name: /Create a new shop/i }),
+    )
     await user.type(
       within(reopened).getByLabelText(/Shop name/i),
-      "Sunday Bakes",
-    );
+      'Sunday Bakes',
+    )
     await user.click(
-      within(reopened).getByRole("button", { name: "Create shop" }),
-    );
+      within(reopened).getByRole('button', { name: 'Create shop' }),
+    )
 
-    await waitFor(() => expect(createShopSpy).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(createShopSpy).toHaveBeenCalledTimes(1)
+    })
     expect(createShopSpy).toHaveBeenCalledWith({
-      name: "Sunday Bakes",
-      countryCode: "US",
-    });
-    expect(reloadMock).toHaveBeenCalledTimes(1);
-    expect(setActiveShopIdMock).toHaveBeenCalledWith("shop-3");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByText("Sunday Bakes is ready.")).toBeInTheDocument();
-  });
+      name: 'Sunday Bakes',
+      countryCode: 'US',
+    })
+    expect(reloadMock).toHaveBeenCalledTimes(1)
+    expect(setActiveShopIdMock).toHaveBeenCalledWith('shop-3')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Sunday Bakes is ready.')).toBeInTheDocument()
+  })
 
-  it("renders CreateShopForm directly without hero card or shop section when memberships is empty", async () => {
-    hubAuthState.memberships = [];
-    hubAuthState.activeShopId = null;
+  it('renders CreateShopForm directly without hero card or shop section when memberships is empty', () => {
+    hubAuthState.memberships = []
+    hubAuthState.activeShopId = null
 
-    const shopApiSpy = vi.fn();
+    const shopApiSpy = vi.fn()
     server.use(
-      http.get(apiPath("/shop"), () => {
-        shopApiSpy();
-        return HttpResponse.json({ shop: defaultShop });
+      http.get(apiPath('/shop'), () => {
+        shopApiSpy()
+        return HttpResponse.json({ shop: defaultShop })
       }),
-      http.get(apiPath("/shop-invitations"), () =>
+      http.get(apiPath('/shop-invitations'), () =>
         HttpResponse.json({ invitations: [] }),
       ),
-    );
+    )
 
-    renderHub();
-
-    expect(
-      screen.getByRole("heading", { name: "Create your first shop" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Shop name/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Create shop" }),
-    ).toBeInTheDocument();
+    renderHub()
 
     expect(
-      screen.queryByRole("region", { name: "Active shop" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('heading', { name: 'Create your first shop' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(/Shop name/i)).toBeInTheDocument()
     expect(
-      screen.queryByRole("link", { name: /Shop & pricing/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /Plan & billing/i }),
-    ).not.toBeInTheDocument();
-    expect(shopApiSpy).not.toHaveBeenCalled();
+      screen.getByRole('button', { name: 'Create shop' }),
+    ).toBeInTheDocument()
 
     expect(
-      screen.getByRole("region", { name: "ACCOUNT" }),
-    ).toBeInTheDocument();
+      screen.queryByRole('region', { name: 'Active shop' }),
+    ).not.toBeInTheDocument()
     expect(
-      screen.getByRole("button", { name: "Sign out" }),
-    ).toBeInTheDocument();
-  });
+      screen.queryByRole('link', { name: /Shop & pricing/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Plan & billing/i }),
+    ).not.toBeInTheDocument()
+    expect(shopApiSpy).not.toHaveBeenCalled()
 
-  it("gates Shop & pricing and Team rows by role permissions", async () => {
-    const teamApiSpy = vi.fn();
-    mockLiveEndpoints();
+    expect(screen.getByRole('region', { name: 'ACCOUNT' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  it('gates Shop & pricing and Team rows by role permissions', async () => {
+    const teamApiSpy = vi.fn()
+    mockLiveEndpoints()
     server.use(
-      http.get(apiPath("/shop/team/members"), () => {
-        teamApiSpy();
-        return HttpResponse.json({ members: [] });
+      http.get(apiPath('/shop/team/members'), () => {
+        teamApiSpy()
+        return HttpResponse.json({ members: [] })
       }),
-    );
+    )
 
     hubAuthState.memberships = [
-      { shopId: "shop-1", role: "member", shops: defaultShop },
-    ];
-    hubAuthState.permissions = ["orders.create"];
+      { shopId: 'shop-1', role: 'member', shops: defaultShop },
+    ]
+    hubAuthState.permissions = ['orders.create']
 
-    renderHub();
+    renderHub()
 
-    const shopSection = screen.getByRole("region", { name: "Sunrise Bakery" });
+    const shopSection = screen.getByRole('region', { name: 'Sunrise Bakery' })
     expect(
-      within(shopSection).queryByRole("link", { name: /Shop & pricing/i }),
-    ).not.toBeInTheDocument();
+      within(shopSection).queryByRole('link', { name: /Shop & pricing/i }),
+    ).not.toBeInTheDocument()
     expect(
-      within(shopSection).queryByRole("link", { name: /Team/i }),
-    ).not.toBeInTheDocument();
+      within(shopSection).queryByRole('link', { name: /Team/i }),
+    ).not.toBeInTheDocument()
     expect(
-      within(shopSection).getByRole("link", { name: /Plan & billing/i }),
-    ).toBeInTheDocument();
+      within(shopSection).getByRole('link', { name: /Plan & billing/i }),
+    ).toBeInTheDocument()
 
-    await within(shopSection).findByText("Solo · 12 / 20 recipes used");
-    expect(teamApiSpy).not.toHaveBeenCalled();
-  });
+    await within(shopSection).findByText('Solo · 12 / 20 recipes used')
+    expect(teamApiSpy).not.toHaveBeenCalled()
+  })
 
-  it("shows read-only pending invitations without red dot and handles conditional Install app row", async () => {
+  it('shows read-only pending invitations without red dot and handles conditional Install app row', async () => {
     mockLiveEndpoints({
       invitations: [
         {
-          id: "inv-read-1",
-          shopId: "shop-8",
-          shopName: "Old Mill",
-          offeredRole: "member",
-          createdAt: "2026-01-01T00:00:00Z",
-          readAt: "2026-01-02T00:00:00Z",
+          id: 'inv-read-1',
+          shopId: 'shop-8',
+          shopName: 'Old Mill',
+          offeredRole: 'member',
+          createdAt: '2026-01-01T00:00:00Z',
+          readAt: '2026-01-02T00:00:00Z',
         },
         {
-          id: "inv-read-2",
-          shopId: "shop-9",
-          shopName: "Night Oven",
-          offeredRole: "admin",
-          createdAt: "2026-01-01T00:00:00Z",
-          readAt: "2026-01-02T00:00:00Z",
+          id: 'inv-read-2',
+          shopId: 'shop-9',
+          shopName: 'Night Oven',
+          offeredRole: 'admin',
+          createdAt: '2026-01-01T00:00:00Z',
+          readAt: '2026-01-02T00:00:00Z',
         },
       ],
-    });
+    })
 
-    const installMock = vi.fn(async () => {});
+    const installMock = vi.fn(() => Promise.resolve(undefined))
     const installState: InstallState = {
       canInstall: true,
       showPopover: false,
@@ -505,50 +527,50 @@ describe("SettingsHubPage", () => {
       error: null,
       install: installMock,
       dismiss: vi.fn(),
-    };
+    }
 
-    const user = userEvent.setup();
-    renderHub({ installState });
+    const user = userEvent.setup()
+    renderHub({ installState })
 
-    const invitesLink = screen.getByRole("link", { name: /Shop invitations/i });
-    const pendingText = await within(invitesLink).findByText("2 pending");
-    expect(pendingText).not.toHaveClass("text-semantic-error");
-    expect(invitesLink.querySelector(".bg-semantic-error")).toBeNull();
+    const invitesLink = screen.getByRole('link', { name: /Shop invitations/i })
+    const pendingText = await within(invitesLink).findByText('2 pending')
+    expect(pendingText).not.toHaveClass('text-semantic-error')
+    expect(invitesLink.querySelector('.bg-semantic-error')).toBeNull()
 
-    const installButton = screen.getByRole("button", { name: /Install app/i });
+    const installButton = screen.getByRole('button', { name: /Install app/i })
     expect(
-      within(installButton).getByText("Add Neuton to your home screen"),
-    ).toBeInTheDocument();
+      within(installButton).getByText('Add Neuton to your home screen'),
+    ).toBeInTheDocument()
 
-    await user.click(installButton);
-    expect(installMock).toHaveBeenCalledTimes(1);
-  });
+    await user.click(installButton)
+    expect(installMock).toHaveBeenCalledTimes(1)
+  })
 
-  it("omits Install app row when canInstall is false and signs out current device to /signin", async () => {
-    mockLiveEndpoints({ invitations: [] });
-    hubAuthState.session = { hasPassword: true, googleLinked: false };
+  it('omits Install app row when canInstall is false and signs out current device to /signin', async () => {
+    mockLiveEndpoints({ invitations: [] })
+    hubAuthState.session = { hasPassword: true, googleLinked: false }
 
     const installState: InstallState = {
       canInstall: false,
       showPopover: false,
       busy: false,
       error: null,
-      install: vi.fn(async () => {}),
+      install: vi.fn(() => Promise.resolve(undefined)),
       dismiss: vi.fn(),
-    };
+    }
 
-    const user = userEvent.setup();
-    renderHub({ installState });
+    const user = userEvent.setup()
+    renderHub({ installState })
 
     expect(
-      screen.queryByRole("button", { name: /Install app/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Password")).toBeInTheDocument();
+      screen.queryByRole('button', { name: /Install app/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Password')).toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
 
-    expect(signOutMock).toHaveBeenCalledTimes(1);
-    expect(signOutMock).toHaveBeenCalledWith(false);
-    expect(await screen.findByText("Sign in screen")).toBeInTheDocument();
-  });
-});
+    expect(signOutMock).toHaveBeenCalledTimes(1)
+    expect(signOutMock).toHaveBeenCalledWith(false)
+    expect(await screen.findByText('Sign in screen')).toBeInTheDocument()
+  })
+})

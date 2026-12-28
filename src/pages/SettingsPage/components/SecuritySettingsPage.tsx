@@ -1,25 +1,26 @@
-import { BottomNav } from '@/components/BottomNav/BottomNav';
-import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
-import { InlineNotice, Skeleton } from '@/components/feedback';
-import { IconLock, IconMonitor, IconSmartphone } from '@/components/icons';
-import { Layout } from '@/components/Layout/Layout';
-import { Button } from '@/components/ui';
-import { PasswordChangeForm } from './PasswordChangeForm';
+import { BottomNav } from '@/components/BottomNav/BottomNav'
+import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog'
+import { InlineNotice, Skeleton } from '@/components/feedback'
+import { IconLock, IconMonitor, IconSmartphone } from '@/components/icons'
+import { Layout } from '@/components/Layout/Layout'
+import { Button } from '@/components/ui'
+import { runInBackground } from '@/lib/runInBackground'
+import { PasswordChangeForm } from './PasswordChangeForm'
 import {
   isMobileDeviceLabel,
   useSecuritySettingsPage,
-} from './SecuritySettingsPage.module';
-import { SettingsSubpageHeader } from './SettingsSubpageHeader';
+} from './SecuritySettingsPage.module'
+import { SettingsSubpageHeader } from './SettingsSubpageHeader'
 
 function passwordActionLabel(open: boolean, hasPassword: boolean): string {
-  if (open) return 'Cancel';
-  if (hasPassword) return 'Change';
-  return 'Add';
+  if (open) return 'Cancel'
+  if (hasPassword) return 'Change'
+  return 'Add'
 }
 
 function sessionCountLabel(count: number): string {
-  if (count === 1) return '1 session';
-  return `${count} sessions`;
+  if (count === 1) return '1 session'
+  return `${count} sessions`
 }
 
 export function SecuritySettingsPage() {
@@ -49,7 +50,7 @@ export function SecuritySettingsPage() {
     endDeviceSession,
     signingOutAll,
     signOutAllDevices,
-  } = useSecuritySettingsPage();
+  } = useSecuritySettingsPage()
 
   return (
     <Layout
@@ -69,8 +70,14 @@ export function SecuritySettingsPage() {
             <InlineNotice tone={notice.tone}>{notice.text}</InlineNotice>
           ) : null}
 
-          <section aria-labelledby="security-sign-in-methods" className="flex flex-col gap-1.5">
-            <h2 id="security-sign-in-methods" className="px-0.5 text-11 font-semibold uppercase tracking-caps text-ink-muted">
+          <section
+            aria-labelledby="security-sign-in-methods"
+            className="flex flex-col gap-1.5"
+          >
+            <h2
+              id="security-sign-in-methods"
+              className="px-0.5 text-11 font-semibold uppercase tracking-caps text-ink-muted"
+            >
               Sign-in methods
             </h2>
 
@@ -84,7 +91,9 @@ export function SecuritySettingsPage() {
                     <IconLock className="size-4" />
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-15 font-medium leading-20 text-ink">Password</span>
+                    <span className="text-15 font-medium leading-20 text-ink">
+                      Password
+                    </span>
                     <span className="text-12 leading-16 text-ink-muted">
                       {hasPassword ? 'Password set' : 'No password set'}
                     </span>
@@ -135,7 +144,9 @@ export function SecuritySettingsPage() {
                     <button
                       type="button"
                       disabled={googlePending !== null}
-                      onClick={() => void startGoogleLink()}
+                      onClick={() => {
+                        runInBackground(startGoogleLink())
+                      }}
                       className="pressable shrink-0 rounded-chip px-1.5 py-1 text-13 font-medium text-brand-primary-active disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
                     >
                       {googlePending === 'link' ? 'Linking…' : 'Link'}
@@ -145,7 +156,9 @@ export function SecuritySettingsPage() {
                     <button
                       type="button"
                       disabled={googlePending !== null}
-                      onClick={() => setConfirmingUnlink(true)}
+                      onClick={() => {
+                        setConfirmingUnlink(true)
+                      }}
                       className="pressable shrink-0 rounded-chip px-1.5 py-1 text-13 font-medium text-ink-muted disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary-active"
                     >
                       {googlePending === 'unlink' ? 'Unlinking…' : 'Unlink'}
@@ -155,7 +168,8 @@ export function SecuritySettingsPage() {
 
                 {googleLinked && !hasPassword ? (
                   <p className="text-label text-ink-muted">
-                    Add a password before unlinking Google so you can still sign in.
+                    Add a password before unlinking Google so you can still sign
+                    in.
                   </p>
                 ) : null}
 
@@ -186,7 +200,10 @@ export function SecuritySettingsPage() {
             className="flex flex-col gap-1.5"
           >
             <div className="flex items-center justify-between gap-2 px-0.5">
-              <h2 id="security-active-devices" className="text-11 font-semibold uppercase tracking-caps text-ink-muted">
+              <h2
+                id="security-active-devices"
+                className="text-11 font-semibold uppercase tracking-caps text-ink-muted"
+              >
                 Active devices
               </h2>
               {!devicesLoading && !devicesError ? (
@@ -221,15 +238,20 @@ export function SecuritySettingsPage() {
               ) : null}
 
               {!devicesLoading && !devicesError && devices.length === 0 ? (
-                <p className="p-3.5 text-label text-ink-muted">No active sessions.</p>
+                <p className="p-3.5 text-label text-ink-muted">
+                  No active sessions.
+                </p>
               ) : null}
 
               {devices.length > 0 ? (
-                <ul aria-label="Active devices" className="divide-y divide-hairline-soft">
+                <ul
+                  aria-label="Active devices"
+                  className="divide-y divide-hairline-soft"
+                >
                   {devices.map((device) => {
-                    const label = device.deviceLabel || 'Unknown';
-                    const isMobile = isMobileDeviceLabel(device.deviceLabel);
-                    const isEnding = endingSessionId === device.id;
+                    const label = device.deviceLabel || 'Unknown'
+                    const isMobile = isMobileDeviceLabel(device.deviceLabel)
+                    const isEnding = endingSessionId === device.id
 
                     return (
                       <li
@@ -260,20 +282,23 @@ export function SecuritySettingsPage() {
                             </span>
                           ) : (
                             <span className="text-12 leading-16 text-ink-muted">
-                              Last seen {new Date(device.lastActivityAt).toLocaleString()}
+                              Last seen{' '}
+                              {new Date(device.lastActivityAt).toLocaleString()}
                             </span>
                           )}
                         </div>
                         <button
                           type="button"
                           disabled={endingSessionId !== null || signingOutAll}
-                          onClick={() => void endDeviceSession(device.id)}
+                          onClick={() => {
+                            runInBackground(endDeviceSession(device.id))
+                          }}
                           className="pressable shrink-0 rounded-chip border border-hairline bg-surface-canvas px-2.5 py-1.25 text-12 font-medium text-ink disabled:opacity-50"
                         >
                           {isEnding ? 'Ending…' : 'End'}
                         </button>
                       </li>
-                    );
+                    )
                   })}
                 </ul>
               ) : null}
@@ -282,24 +307,39 @@ export function SecuritySettingsPage() {
 
           <button
             type="button"
-            disabled={signingOutAll || endingSessionId !== null || googlePending !== null}
-            onClick={() => void signOutAllDevices()}
+            disabled={
+              signingOutAll ||
+              endingSessionId !== null ||
+              googlePending !== null
+            }
+            onClick={() => {
+              runInBackground(signOutAllDevices())
+            }}
             className="pressable flex h-11 w-full items-center justify-center rounded-control border border-hairline bg-surface-canvas text-14 font-medium text-semantic-error disabled:opacity-50"
           >
             {signingOutAll ? 'Signing out…' : 'Sign out of all devices'}
           </button>
 
           <ConfirmDialog
-            open={confirmingUnlink && showGoogleActions && googleLinked && hasPassword}
+            open={
+              confirmingUnlink &&
+              showGoogleActions &&
+              googleLinked &&
+              hasPassword
+            }
             title="Unlink Google?"
             description="Other sessions signed in with Google will be signed out. This session and your password sessions will stay signed in."
             confirmLabel="Unlink Google"
-            onCancel={() => setConfirmingUnlink(false)}
-            onConfirm={() => void confirmUnlinkGoogle()}
+            onCancel={() => {
+              setConfirmingUnlink(false)
+            }}
+            onConfirm={() => {
+              runInBackground(confirmUnlinkGoogle())
+            }}
           />
         </main>
       }
       footer={<BottomNav />}
     />
-  );
+  )
 }

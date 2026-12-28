@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, apiFetch } from '@/lib/api'
+import { z } from 'zod'
+import { ApiError } from '@/lib/api'
+import { apiFetchJson } from '@/lib/apiResponse'
+
+const quoteSchema = z.looseObject({
+  id: z.string(),
+  currency: z.literal('USD'),
+  dueNow: z.number(),
+  nextTotal: z.number(),
+  recurringTotal: z.number(),
+  renewsAt: z.string(),
+})
 
 type Quote = {
   id: string
@@ -9,7 +20,6 @@ type Quote = {
   recurringTotal: number
   renewsAt: string
 }
-type Result = { status: 'confirming' | 'declined' | 'failed' | 'completed' }
 
 export function useTeamUpgrade(
   userId: string,
@@ -37,13 +47,21 @@ export function useTeamUpgrade(
     }
     try {
       if (!confirmId) {
-        setQuote(await apiFetch<Quote>('/billing/upgrade/preview', scope))
+        setQuote(
+          await apiFetchJson('/billing/upgrade/preview', scope, quoteSchema),
+        )
         return
       }
-      const result = await apiFetch<Result>('/billing/upgrade', {
-        ...scope,
-        body: { id: confirmId },
-      })
+      const result = await apiFetchJson(
+        '/billing/upgrade',
+        {
+          ...scope,
+          body: { id: confirmId },
+        },
+        z.looseObject({
+          status: z.enum(['confirming', 'declined', 'failed', 'completed']),
+        }),
+      )
       setQuote(undefined)
       if (result.status === 'failed')
         setNotice('Paddle could not start the upgrade. Try again.')

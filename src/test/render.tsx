@@ -71,7 +71,3 @@ export function renderHookWithProviders<T, P>(
 export function makeFile(name: string, type: string, bytes = 'x'): File {
   return new File([bytes], name, { type })
 }
-
-export function flush(): Promise<void> {
-  return Promise.resolve().then(() => undefined)
-}

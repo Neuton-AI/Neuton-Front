@@ -1,56 +1,60 @@
+import { useMemo, useState } from 'react'
 import {
   useAuth,
   useCurrentShop,
   useShopMemberships,
-} from "@/features/auth/auth";
-import { useOrders } from "@/features/orders/ordersApi";
-import type { Order, OrderStatus } from "@/features/orders/types";
-import { useMemo, useState } from "react";
+} from '@/features/auth/auth'
+import { useOrders } from '@/features/orders/ordersApi'
+import type { Order, OrderStatus } from '@/features/orders/types'
+import { runInBackground } from '@/lib/runInBackground'
+
 function formatOrderHeader(order: Order): string {
-  const customer = order.customerName?.trim() || "Unnamed customer";
-  return `${customer} · #${order.orderNumber}`;
+  const customer = order.customerName?.trim() || 'Unnamed customer'
+  return `${customer} · #${order.orderNumber}`
 }
 
-type StatusFilter = "all" | OrderStatus;
+type StatusFilter = 'all' | OrderStatus
 export function useOrdersPage() {
-  const { user, userId } = useAuth();
+  const { user, userId } = useAuth()
 
-  const { memberships, activeShopId, hasPermission } = useShopMemberships(user?.id);
+  const { memberships, activeShopId, hasPermission } = useShopMemberships(
+    user?.id,
+  )
 
-  const shop = useCurrentShop(memberships, activeShopId);
+  const shop = useCurrentShop(memberships, activeShopId)
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
 
   const { data, isLoading, error, refetch } = useOrders(
     userId,
     activeShopId,
     statusFilter,
-  );
+  )
 
-  const loading = isLoading;
+  const loading = isLoading
 
   const message =
-    error instanceof Error ? error.message : "Could not load your orders";
+    error instanceof Error ? error.message : 'Could not load your orders'
 
-  const currency = shop?.currency ?? "USD";
+  const currency = shop?.currency ?? 'USD'
 
   const visibleOrders = useMemo(() => {
-    const fetched = data?.orders ?? [];
-    const orders = fetched;
+    const fetched = data?.orders ?? []
+    const orders = fetched
     return [...orders]
       .sort((a, b) => Date.parse(b.orderDate) - Date.parse(a.orderDate))
       .map((order) => ({
         ...order,
         header: formatOrderHeader(order),
-        isDeleted: order.status === "cancelled",
-      }));
-  }, [data]);
+        isDeleted: order.status === 'cancelled',
+      }))
+  }, [data])
 
   const handleRetry = () => {
-    void refetch();
-  };
+    runInBackground(refetch())
+  }
   return {
-    canCreate: hasPermission("orders.create"),
+    canCreate: hasPermission('orders.create'),
     statusFilter,
     setStatusFilter,
     error,
@@ -59,6 +63,6 @@ export function useOrdersPage() {
     message,
     currency,
     visibleOrders,
-  };
+  }
 }
-export type OrdersPageModel = ReturnType<typeof useOrdersPage>;
+export type OrdersPageModel = ReturnType<typeof useOrdersPage>

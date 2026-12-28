@@ -15,7 +15,7 @@ export type RecordPaymentBody = {
   occurredAt: string
 }
 
-export type OrderPayment = Omit<RecordPaymentBody, 'kind'> & {
+type OrderPayment = Omit<RecordPaymentBody, 'kind'> & {
   id: string
   kind: RecordPaymentBody['kind'] | 'refund'
   recordedAt: string
@@ -27,7 +27,7 @@ export type CancelOrderBody = {
   stockItems: { orderItemId: string; quantity: number }[]
 }
 
-export type FinishedStock = {
+type FinishedStock = {
   id: string
   recipeId: string
   sourceOrderItemId: string
@@ -55,16 +55,6 @@ export type Order = {
   paymentSummary?: OrderPaymentSummary
   netProfit?: number
   createdAt: string
-}
-
-export type OrderItem = {
-  id: string
-  orderId: string
-  recipeId: string
-  quantity: string
-  costComplete: boolean
-  unitCost: string
-  unitPrice: string
 }
 
 export type OrderDetailItem = {

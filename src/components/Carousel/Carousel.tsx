@@ -1,17 +1,17 @@
-import type { Key, ReactNode } from "react";
-import type { useCarousel } from "./Carousel.module";
-import "./Carousel.css";
+import type { Key, ReactNode } from 'react'
+import type { useCarousel } from './Carousel.module'
+import './Carousel.css'
 
 interface CarouselProps<T> {
-  label: string;
-  items: T[];
-  index: number | null;
-  itemKey: (item: T) => Key;
-  renderSlide: (item: T, index: number) => ReactNode;
-  overlay?: ReactNode;
-  controls: ReturnType<typeof useCarousel>;
-  className?: string;
-  instant?: boolean;
+  label: string
+  items: T[]
+  index: number | null
+  itemKey: (item: T) => Key
+  renderSlide: (item: T, index: number) => ReactNode
+  overlay?: ReactNode
+  controls: ReturnType<typeof useCarousel>
+  className?: string
+  instant?: boolean
 }
 
 export function Carousel<T>({
@@ -22,14 +22,12 @@ export function Carousel<T>({
   renderSlide,
   overlay,
   controls,
-  className = "",
+  className = '',
   instant,
 }: CarouselProps<T>) {
   return (
-    <div
+    <section
       className={`carousel ${className}`}
-      role="region"
-      tabIndex={0}
       aria-roledescription="carousel"
       aria-label={label}
       data-instant={instant || undefined}
@@ -53,6 +51,6 @@ export function Carousel<T>({
         ))}
       </div>
       {overlay}
-    </div>
-  );
+    </section>
+  )
 }

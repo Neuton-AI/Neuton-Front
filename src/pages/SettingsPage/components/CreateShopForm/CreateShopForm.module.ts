@@ -51,4 +51,3 @@ export function useCreateShopForm({
     setCountryCode,
   }
 }
-export type CreateShopFormModel = ReturnType<typeof useCreateShopForm>

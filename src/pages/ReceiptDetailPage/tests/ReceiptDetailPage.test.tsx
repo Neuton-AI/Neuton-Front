@@ -1,123 +1,142 @@
-import type { ReceiptDetail, ReceiptStatus } from "@/features/receipts/types";
-import { buildReceiptDetail } from "@/test/factories/receipts.factory";
-import { renderWithRouter } from "@/test/render";
-import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReceiptDetail, ReceiptStatus } from '@/features/receipts/types'
+import type * as apiModule from '@/lib/api'
+import { asyncMock } from '@/test/asyncMock'
+import { buildReceiptDetail } from '@/test/factories/receipts.factory'
+import { renderWithRouter } from '@/test/render'
+import { requireTestValue } from '../../../test/requireTestValue'
 
+const api = vi.hoisted(() => ({ apiFetch: vi.fn() }))
 
-const api = vi.hoisted(() => ({ apiFetch: vi.fn() }));
-
-vi.mock("@/lib/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api")>()),
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof apiModule>()),
   apiFetch: api.apiFetch,
-}));
+}))
 
 const state = vi.hoisted(() => ({
-  role: "owner" as "owner" | "admin" | "member",
-}));
+  role: 'owner',
+}))
 
-vi.mock("@/features/auth/auth", async () => {
-  const { buildShop } = await import("@/test/factories/shops.factory");
-  const shop = buildShop();
+vi.mock('@/features/auth/auth', async () => {
+  const { buildShop } = await import('@/test/factories/shops.factory')
+  const shop = buildShop()
   return {
     useAuth: () => ({
       session: null,
       loading: false,
-      user: { id: "u1" },
-      userId: "userId-1",
+      user: { id: 'u1' },
+      userId: 'userId-1',
     }),
     useShopMemberships: () => ({
-      memberships: [{ shopId: "shop-1", role: state.role, shops: shop }],
-      activeShopId: "shop-1",
-      hasPermission: (permission: string) => state.role !== "member" &&
-        (permission === "receipts.edit_draft" || permission === "receipts.verify"),
+      memberships: [{ shopId: 'shop-1', role: state.role, shops: shop }],
+      activeShopId: 'shop-1',
+      hasPermission: (permission: string) =>
+        state.role !== 'member' &&
+        (permission === 'receipts.edit_draft' ||
+          permission === 'receipts.verify'),
       loading: false,
       error: null,
       setActiveShopId: vi.fn(),
       reload: vi.fn(),
     }),
     useCurrentShop: () => shop,
-  };
-});
+  }
+})
 
-const { ReceiptDetailPage } =
-  await import("@/pages/ReceiptDetailPage/ReceiptDetailPage");
+const { ReceiptDetailPage } = await import(
+  '@/pages/ReceiptDetailPage/ReceiptDetailPage'
+)
 
 function makeReceiptDetail(status: ReceiptStatus): ReceiptDetail {
-  return buildReceiptDetail({ status });
+  return buildReceiptDetail({ status })
 }
 
 function mockApi() {
-  const current = { status: "unverified" as ReceiptStatus };
+  const current: { status: ReceiptStatus } = { status: 'unverified' }
 
-  api.apiFetch.mockImplementation(async (path: string) => {
-    if (path.startsWith("/receipts/") && path.endsWith("/verify")) {
-      current.status = "verified";
-      return {
-        receiptId: "rc-1",
-        status: "verified",
-        accepted: 1,
-        rejected: 0,
-      };
-    }
-    if (path.startsWith("/uploads/")) {
-      return { url: "https://cdn.test/rc-1.png", expiresIn: 60 };
-    }
-    return { receipt: makeReceiptDetail(current.status) };
-  });
+  api.apiFetch.mockImplementation(
+    asyncMock((path: string) => {
+      if (path.startsWith('/receipts/') && path.endsWith('/verify')) {
+        current.status = 'verified'
+        return {
+          receiptId: 'rc-1',
+          status: 'verified',
+          accepted: 1,
+          rejected: 0,
+        }
+      }
+      if (path.startsWith('/uploads/')) {
+        return { url: 'https://cdn.test/rc-1.png', expiresIn: 60 }
+      }
+      return { receipt: makeReceiptDetail(current.status) }
+    }),
+  )
 
-  return current;
+  return current
 }
 
 beforeEach(() => {
-  api.apiFetch.mockReset();
-  state.role = "owner";
-});
+  api.apiFetch.mockReset()
+  state.role = 'owner'
+})
 
-it("saves a merchant correction during review and retains the filename in details", async () => {
-  const user = userEvent.setup();
+it('saves a merchant correction during review and retains the filename in details', async () => {
+  const user = userEvent.setup()
   let detail = buildReceiptDetail({
-    status: "unverified",
-    merchantName: " ",
-    sources: [{ ...buildReceiptDetail().sources[0], originalFilename: "builder.png" }],
-  });
+    status: 'unverified',
+    merchantName: ' ',
+    sources: [
+      {
+        ...requireTestValue(buildReceiptDetail().sources[0]),
+        originalFilename: 'builder.png',
+      },
+    ],
+  })
   api.apiFetch.mockImplementation(
-    async (
-      path: string,
-      options?: { method?: string; body?: { merchantName: string } },
-    ) => {
-      if (path.startsWith("/uploads/"))
-        return { url: "https://cdn.test/rc-1.png", expiresIn: 60 };
-      if (options?.method === "PATCH")
-        detail = { ...detail, merchantName: options.body!.merchantName };
-      return { receipt: detail };
-    },
-  );
-  renderDetail();
+    asyncMock(
+      (
+        path: string,
+        options?: { method?: string; body?: { merchantName: string } },
+      ) => {
+        if (path.startsWith('/uploads/'))
+          return { url: 'https://cdn.test/rc-1.png', expiresIn: 60 }
+        if (options?.method === 'PATCH')
+          detail = {
+            ...detail,
+            merchantName: requireTestValue(options.body).merchantName,
+          }
+        return { receipt: detail }
+      },
+    ),
+  )
+  renderDetail()
   expect(
-    await screen.findByRole("heading", { name: "Unknown merchant" }),
-  ).toBeInTheDocument();
-  expect(screen.getByText("builder.png")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Expand preview of builder.png" })).toBeVisible();
+    await screen.findByRole('heading', { name: 'Unknown merchant' }),
+  ).toBeInTheDocument()
+  expect(screen.getByText('builder.png')).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Expand preview of builder.png' }),
+  ).toBeVisible()
   await user.type(
-    screen.getByRole("textbox", { name: "Merchant name" }),
-    "  Market  ",
-  );
-  await user.click(screen.getByRole("button", { name: "Save merchant" }));
+    screen.getByRole('textbox', { name: 'Merchant name' }),
+    '  Market  ',
+  )
+  await user.click(screen.getByRole('button', { name: 'Save merchant' }))
   expect(
-    await screen.findByRole("heading", { name: "Market" }),
-  ).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Market' }),
+  ).toBeInTheDocument()
   expect(api.apiFetch).toHaveBeenCalledWith(
-    "/receipts/rc-1",
+    '/receipts/rc-1',
     expect.objectContaining({
-      method: "PATCH",
-      body: { merchantName: "Market" },
+      method: 'PATCH',
+      body: { merchantName: 'Market' },
     }),
-  );
-  expect(screen.getByText("Unverified")).toBeInTheDocument();
-});
+  )
+  expect(screen.getByText('Unverified')).toBeInTheDocument()
+})
 
 function renderDetail() {
   return renderWithRouter(
@@ -125,171 +144,177 @@ function renderDetail() {
       <Route path="/catalog" element={<h1>Catalog destination</h1>} />
       <Route path="/catalog/receipts/:id" element={<ReceiptDetailPage />} />
     </Routes>,
-    { route: "/catalog/receipts/rc-1" },
-  );
+    { route: '/catalog/receipts/rc-1' },
+  )
 }
 
-describe("ReceiptDetailPage verification", () => {
-  it("offers the verify action on an unverified receipt", async () => {
-    mockApi();
-    renderDetail();
+describe('ReceiptDetailPage verification', () => {
+  it('offers the verify action on an unverified receipt', async () => {
+    mockApi()
+    renderDetail()
 
     expect(
-      await screen.findByRole("button", { name: "Verify Receipt" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/not been added to inventory/i),
-    ).toBeInTheDocument();
-  });
+      await screen.findByRole('button', { name: 'Verify Receipt' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/not been added to inventory/i)).toBeInTheDocument()
+  })
 
-  it("hides the verify action once the receipt is verified", async () => {
-    const current = mockApi();
-    current.status = "verified";
-    renderDetail();
+  it('hides the verify action once the receipt is verified', async () => {
+    const current = mockApi()
+    current.status = 'verified'
+    renderDetail()
 
-    await screen.findByText("Verified");
-    expect(screen.queryByRole("button", { name: "Verify Receipt" })).toBeNull();
-    expect(screen.queryByText(/not been added to inventory/i)).toBeNull();
-  });
+    await screen.findByText('Verified')
+    expect(screen.queryByRole('button', { name: 'Verify Receipt' })).toBeNull()
+    expect(screen.queryByText(/not been added to inventory/i)).toBeNull()
+  })
 
-  it("hides the verify action from members, who would only get a 403", async () => {
-    state.role = "member";
-    mockApi();
-    renderDetail();
+  it('hides the verify action from members, who would only get a 403', async () => {
+    state.role = 'member'
+    mockApi()
+    renderDetail()
 
-    await screen.findByText("Unverified");
-    expect(screen.queryByRole("button", { name: "Verify Receipt" })).toBeNull();
-  });
+    await screen.findByText('Unverified')
+    expect(screen.queryByRole('button', { name: 'Verify Receipt' })).toBeNull()
+  })
 
-  it("sends every extracted line as accepted and flips the sheet to verified", async () => {
-    const user = userEvent.setup();
-    mockApi();
-    renderDetail();
+  it('sends every extracted line as accepted and flips the sheet to verified', async () => {
+    const user = userEvent.setup()
+    mockApi()
+    renderDetail()
 
     await user.click(
-      await screen.findByRole("button", { name: "Verify Receipt" }),
-    );
+      await screen.findByRole('button', { name: 'Verify Receipt' }),
+    )
 
-    await waitFor(() =>
+    await waitFor(() => {
       expect(api.apiFetch).toHaveBeenCalledWith(
-        "/receipts/rc-1/verify",
+        '/receipts/rc-1/verify',
         expect.objectContaining({
-          method: "POST",
-          shopId: "shop-1",
-          body: { items: [{ id: "li-1", accepted: true }] },
+          method: 'POST',
+          shopId: 'shop-1',
+          body: { items: [{ id: 'li-1', accepted: true }] },
         }),
-      ),
-    );
-    expect(await screen.findByText("Verified")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Verify Receipt" })).toBeNull();
-  });
+      )
+    })
+    expect(await screen.findByText('Verified')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verify Receipt' })).toBeNull()
+  })
 
-  it("renders a dash, not $0.00, for a line whose total could not be read", async () => {
-    const detail = makeReceiptDetail("unverified");
+  it('renders a dash, not $0.00, for a line whose total could not be read', async () => {
+    const detail = makeReceiptDetail('unverified')
     detail.items = [
       {
-        ...detail.items[0]!,
+        ...requireTestValue(detail.items[0]),
         unitPrice: null,
         totalPrice: null,
       },
-    ];
-    api.apiFetch.mockImplementation(async (path: string) => {
-      if (path.startsWith("/uploads/")) {
-        return { url: "https://cdn.test/rc-1.png", expiresIn: 60 };
-      }
-      return { receipt: detail };
-    });
-    renderDetail();
+    ]
+    api.apiFetch.mockImplementation(
+      asyncMock((path: string) => {
+        if (path.startsWith('/uploads/')) {
+          return { url: 'https://cdn.test/rc-1.png', expiresIn: 60 }
+        }
+        return { receipt: detail }
+      }),
+    )
+    renderDetail()
 
-    await screen.findByText("Flour");
-    expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.queryByText("$0.00")).toBeNull();
-  });
+    await screen.findByText('Flour')
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.queryByText('$0.00')).toBeNull()
+  })
 
-  it("keeps the button in place and explains a failed verify", async () => {
-    const user = userEvent.setup();
-    api.apiFetch.mockImplementation(async (path: string) => {
-      if (path.startsWith("/receipts/") && path.endsWith("/verify")) {
-        throw new Error("Receipt is already verified");
-      }
-      return { receipt: makeReceiptDetail("unverified") };
-    });
-    renderDetail();
+  it('keeps the button in place and explains a failed verify', async () => {
+    const user = userEvent.setup()
+    api.apiFetch.mockImplementation(
+      asyncMock((path: string) => {
+        if (path.startsWith('/receipts/') && path.endsWith('/verify')) {
+          throw new Error('Receipt is already verified')
+        }
+        return { receipt: makeReceiptDetail('unverified') }
+      }),
+    )
+    renderDetail()
 
     await user.click(
-      await screen.findByRole("button", { name: "Verify Receipt" }),
-    );
+      await screen.findByRole('button', { name: 'Verify Receipt' }),
+    )
 
     expect(
-      await screen.findByText("Receipt is already verified"),
-    ).toBeInTheDocument();
+      await screen.findByText('Receipt is already verified'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify Receipt' })).toBeEnabled()
+  })
+})
+
+describe('ReceiptDetailPage correction controls', () => {
+  it('offers merchant correction without placeholder deletion controls on a draft', async () => {
+    mockApi()
+    renderDetail()
     expect(
-      screen.getByRole("button", { name: "Verify Receipt" }),
-    ).toBeEnabled();
-  });
-});
+      await screen.findByRole('textbox', { name: 'Merchant name' }),
+    ).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull()
+    expect(screen.getByText('Flour')).toBeInTheDocument()
+  })
 
-describe("ReceiptDetailPage correction controls", () => {
-  it("offers merchant correction without placeholder deletion controls on a draft", async () => {
-    mockApi();
-    renderDetail();
-    expect(await screen.findByRole("textbox", { name: "Merchant name" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: /Delete/ })).toBeNull();
-    expect(screen.getByText("Flour")).toBeInTheDocument();
-  });
-
-  it("omits correction and deletion controls on a verified receipt", async () => {
-    const current = mockApi();
-    current.status = "verified";
-    renderDetail();
-    await screen.findByText("Verified");
-    expect(screen.queryByRole("textbox", { name: "Merchant name" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Delete|Edit|Save merchant/ })).toBeNull();
-  });
-
-  it("keeps management actions hidden from members", async () => {
-    state.role = "member";
-    mockApi();
-    renderDetail();
-    await screen.findByText("Corner Market");
-    expect(screen.queryByRole("textbox", { name: "Merchant name" })).toBeNull();
+  it('omits correction and deletion controls on a verified receipt', async () => {
+    const current = mockApi()
+    current.status = 'verified'
+    renderDetail()
+    await screen.findByText('Verified')
+    expect(screen.queryByRole('textbox', { name: 'Merchant name' })).toBeNull()
     expect(
-      screen.queryByRole("button", { name: /Edit|Delete|Verify/ }),
-    ).toBeNull();
-  });
+      screen.queryByRole('button', { name: /Delete|Edit|Save merchant/ }),
+    ).toBeNull()
+  })
 
-  it("disables verification when there are no extracted lines", async () => {
+  it('keeps management actions hidden from members', async () => {
+    state.role = 'member'
+    mockApi()
+    renderDetail()
+    await screen.findByText('Corner Market')
+    expect(screen.queryByRole('textbox', { name: 'Merchant name' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: /Edit|Delete|Verify/ }),
+    ).toBeNull()
+  })
+
+  it('disables verification when there are no extracted lines', async () => {
     api.apiFetch.mockResolvedValue({
       receipt: buildReceiptDetail({ items: [], sources: [] }),
-    });
-    renderDetail();
+    })
+    renderDetail()
     expect(
-      await screen.findByRole("button", { name: "Verify Receipt" }),
-    ).toBeDisabled();
+      await screen.findByRole('button', { name: 'Verify Receipt' }),
+    ).toBeDisabled()
     expect(
-      screen.getByText("No line items were extracted."),
-    ).toBeInTheDocument();
-    expect(screen.getByText("No original scan is available.")).toBeInTheDocument();
-  });
-});
+      screen.getByText('No line items were extracted.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('No original scan is available.'),
+    ).toBeInTheDocument()
+  })
+})
 
-describe("ReceiptDetailPage when VITE_ENABLE_INVENTORY is false", () => {
+describe('ReceiptDetailPage when VITE_ENABLE_INVENTORY is false', () => {
   afterEach(() => {
-    vi.unstubAllEnvs();
-  });
+    vi.unstubAllEnvs()
+  })
 
-  it("removes inventory wording from the unverified screen-reader description", async () => {
-    vi.stubEnv("VITE_ENABLE_INVENTORY", "false");
-    mockApi();
-    renderDetail();
+  it('removes inventory wording from the unverified screen-reader description', async () => {
+    vi.stubEnv('VITE_ENABLE_INVENTORY', 'false')
+    mockApi()
+    renderDetail()
 
     expect(
       await screen.findByText(/These numbers have not been confirmed yet\./i),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/inventory/i)).toBeNull();
-  });
-});
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/inventory/i)).toBeNull()
+  })
+})
 
-vi.mock("@/features/sync/documentsApi", async () => ({
-  documentFetch: (await import("@/lib/api")).apiFetch,
-}));
+vi.mock('@/features/sync/documentsApi', async () => ({
+  documentFetch: (await import('@/lib/api')).apiFetch,
+}))

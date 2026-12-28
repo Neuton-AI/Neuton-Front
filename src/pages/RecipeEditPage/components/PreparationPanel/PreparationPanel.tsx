@@ -1,20 +1,20 @@
-import type React from "react";
-import { IconClose, IconPlus } from "@/components/icons";
-import { Textarea } from "@/components/ui";
-import { AllergenPicker } from "../AllergenPicker/AllergenPicker";
-import type { RecipeEditPageModel } from "../../RecipeEditPage.module";
+import type React from 'react'
+import { IconClose, IconPlus } from '@/components/icons'
+import { Textarea } from '@/components/ui'
+import type { RecipeEditPageModel } from '../../RecipeEditPage.module'
+import { AllergenPicker } from '../AllergenPicker/AllergenPicker'
 
 const addClassName =
-  "flex h-10 w-full items-center justify-center gap-2 rounded-input border border-dashed border-ink-muted-soft text-sm font-medium text-brand-primary-active";
+  'flex h-10 w-full items-center justify-center gap-2 rounded-input border border-dashed border-ink-muted-soft text-sm font-medium text-brand-primary-active'
 
 interface IPreparationPanel {
-  model: RecipeEditPageModel;
+  model: RecipeEditPageModel
 }
 
 export const PreparationPanel: React.FC<IPreparationPanel> = ({ model }) => {
-  const draft = model.draft;
-  const recipe = model.recipe;
-  if (!draft || !recipe) return null;
+  const draft = model.draft
+  const recipe = model.recipe
+  if (!draft || !recipe) return null
   return (
     <div
       role="tabpanel"
@@ -46,20 +46,20 @@ export const PreparationPanel: React.FC<IPreparationPanel> = ({ model }) => {
                 rows={2}
                 maxLength={20000}
                 value={instruction}
-                onChange={(event) =>
+                onChange={(event) => {
                   model.changeStep(index, event.target.value)
-                }
+                }}
                 className="min-w-0 flex-1 text-sm"
               />
               <button
                 type="button"
                 aria-label={`Remove step ${index + 1}`}
-                onClick={() =>
+                onClick={() => {
                   model.changeField(
-                    "steps",
+                    'steps',
                     draft.steps.filter((_, i) => i !== index),
                   )
-                }
+                }}
                 className="flex h-11 w-5 shrink-0 items-center justify-center text-ink-muted"
               >
                 <IconClose className="h-3.5 w-3.5" />
@@ -68,7 +68,9 @@ export const PreparationPanel: React.FC<IPreparationPanel> = ({ model }) => {
           ))}
           <button
             type="button"
-            onClick={() => model.changeField("steps", [...draft.steps, ""])}
+            onClick={() => {
+              model.changeField('steps', [...draft.steps, ''])
+            }}
             className={addClassName}
           >
             <IconPlus className="h-4 w-4" />
@@ -77,5 +79,5 @@ export const PreparationPanel: React.FC<IPreparationPanel> = ({ model }) => {
         </section>
       </div>
     </div>
-  );
-};
+  )
+}

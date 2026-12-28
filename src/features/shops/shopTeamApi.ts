@@ -1,6 +1,55 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, apiFetch } from '@/lib/api'
-import { apiFetchNoContent } from '@/lib/apiResponse'
+import { z } from 'zod'
+import { ApiError } from '@/lib/api'
+import { apiFetchJson, apiFetchNoContent } from '@/lib/apiResponse'
+
+const teamMembersSchema = z.looseObject({
+  members: z.array(
+    z.looseObject({
+      fullName: z.string().nullable(),
+      email: z.string(),
+      id: z.string(),
+      role: z.enum(['member', 'admin', 'owner']),
+    }),
+  ),
+})
+
+const outgoingInvitationsSchema = z.looseObject({
+  invitations: z.array(
+    z.looseObject({
+      fullName: z.string().nullable(),
+      email: z.string(),
+      id: z.string(),
+      recipientId: z.string(),
+      offeredRole: z.enum(['member', 'admin']),
+      createdAt: z.string(),
+    }),
+  ),
+})
+
+const outgoingInvitationResponseSchema = z.looseObject({
+  invitation: z.looseObject({
+    fullName: z.string().nullable(),
+    email: z.string(),
+    id: z.string(),
+    recipientId: z.string(),
+    offeredRole: z.enum(['member', 'admin']),
+    createdAt: z.string(),
+  }),
+})
+
+const accountPageSchema = z.looseObject({
+  accounts: z.array(
+    z.looseObject({
+      id: z.string(),
+      fullName: z.string().nullable(),
+      email: z.string(),
+      eligibility: z.enum(['member', 'eligible', 'pending']),
+    }),
+  ),
+  page: z.number(),
+  pageCount: z.number(),
+}) satisfies z.ZodType<AccountPage>
 
 export type InviteRole = 'member' | 'admin'
 
@@ -42,11 +91,15 @@ export function useShopTeamMembers(userId: string, shopId: string) {
   return useQuery({
     queryKey: [...teamKey(userId, shopId), 'members'],
     queryFn: ({ signal }) =>
-      apiFetch<{ members: ShopTeamMember[] }>(`${teamPath}/members`, {
-        userId,
-        shopId,
-        signal,
-      }),
+      apiFetchJson(
+        `${teamPath}/members`,
+        {
+          userId,
+          shopId,
+          signal,
+        },
+        teamMembersSchema,
+      ),
     gcTime: 0,
   })
 }
@@ -88,9 +141,10 @@ export function useOutgoingInvitations(
   return useQuery({
     queryKey: [...teamKey(userId, shopId), 'invitations'],
     queryFn: ({ signal }) =>
-      apiFetch<{ invitations: OutgoingInvitation[] }>(
+      apiFetchJson(
         `${teamPath}/invitations`,
         { userId, shopId, signal },
+        outgoingInvitationsSchema,
       ),
     enabled,
     gcTime: 0,
@@ -101,7 +155,7 @@ export function useSendShopInvitation(userId: string, shopId: string) {
   const client = useQueryClient()
   return async (recipientId: string, offeredRole: InviteRole) => {
     try {
-      const { invitation } = await apiFetch<{ invitation: OutgoingInvitation }>(
+      const { invitation } = await apiFetchJson(
         `${teamPath}/invitations`,
         {
           method: 'POST',
@@ -109,6 +163,7 @@ export function useSendShopInvitation(userId: string, shopId: string) {
           shopId,
           body: { recipientId, offeredRole },
         },
+        outgoingInvitationResponseSchema,
       )
       return invitation
     } finally {
@@ -143,13 +198,17 @@ export function useShopAccountSearch(
   return useQuery({
     queryKey: [...teamKey(userId, shopId), 'account-search', query, page],
     queryFn: ({ signal }) =>
-      apiFetch<AccountPage>(`${teamPath}/accounts/search`, {
-        method: 'POST',
-        body: { query, page },
-        userId,
-        shopId,
-        signal,
-      }),
+      apiFetchJson(
+        `${teamPath}/accounts/search`,
+        {
+          method: 'POST',
+          body: { query, page },
+          userId,
+          shopId,
+          signal,
+        },
+        accountPageSchema,
+      ),
     enabled,
     gcTime: 0,
     retry: false,

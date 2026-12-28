@@ -1,16 +1,16 @@
-import type React from "react";
-import { IconWarning } from "@/components/icons";
+import type React from 'react'
+import { IconWarning } from '@/components/icons'
 
 interface IDeleteShopDialog {
-  open: boolean;
-  shopName: string;
-  typedName: string;
-  message: string | null;
-  pending: boolean;
-  confirmDisabled: boolean;
-  onTypedName: (value: string) => void;
-  onConfirm: () => void;
-  onCancel: () => void;
+  open: boolean
+  shopName: string
+  typedName: string
+  message: string | null
+  pending: boolean
+  confirmDisabled: boolean
+  onTypedName: (value: string) => void
+  onConfirm: () => void
+  onCancel: () => void
 }
 
 export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
@@ -24,7 +24,7 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
   onConfirm,
   onCancel,
 }) => {
-  if (!open) return null;
+  if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
       <button
@@ -44,20 +44,32 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
           <IconWarning className="h-5.5 w-5.5" />
         </span>
         <div className="flex flex-col gap-1.5">
-          <h2 id="delete-shop-title" className="text-20 font-bold leading-1.2 text-ink">
+          <h2
+            id="delete-shop-title"
+            className="text-20 font-bold leading-1.2 text-ink"
+          >
             Delete this shop?
           </h2>
-          <p id="delete-shop-description" className="text-14 leading-1.5 text-ink-muted">
-            Deleting {shopName} is dangerous and cannot be undone. The shop and everything in it are removed.
+          <p
+            id="delete-shop-description"
+            className="text-14 leading-1.5 text-ink-muted"
+          >
+            Deleting {shopName} is dangerous and cannot be undone. The shop and
+            everything in it are removed.
           </p>
         </div>
-        <label className="flex flex-col gap-1.5 text-14 font-semibold text-ink" htmlFor="delete-shop-name">
+        <label
+          className="flex flex-col gap-1.5 text-14 font-semibold text-ink"
+          htmlFor="delete-shop-name"
+        >
           Type the shop name to confirm
           <input
             id="delete-shop-name"
             value={typedName}
             autoComplete="off"
-            onChange={(event) => onTypedName(event.target.value)}
+            onChange={(event) => {
+              onTypedName(event.target.value)
+            }}
             className="h-11 rounded-control border border-hairline px-3 text-14 font-normal text-ink"
           />
         </label>
@@ -76,10 +88,10 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
             disabled={confirmDisabled || pending}
             className="inline-flex h-11 flex-1 items-center justify-center rounded-control bg-semantic-danger text-14 font-semibold text-white disabled:opacity-40"
           >
-            {pending ? "Deleting…" : "Delete shop"}
+            {pending ? 'Deleting…' : 'Delete shop'}
           </button>
         </div>
       </div>
     </div>
-  );
-};
+  )
+}

@@ -1,31 +1,33 @@
-import type React from "react";
-import type { CapturePageModel } from "../../CapturePage.module";
-import { SourcePreview } from "../SourcePreview/SourcePreview";
+import type React from 'react'
+import { runInBackground } from '@/lib/runInBackground'
+import type { CapturePageModel } from '../../CapturePage.module'
+import { SourcePreview } from '../SourcePreview/SourcePreview'
 
-interface ICaptureViewport extends Pick<
-  CapturePageModel,
-  | "current"
-  | "stacked"
-  | "previewRef"
-  | "videoRef"
-  | "handleFocus"
-  | "busy"
-  | "adding"
-  | "openCurrentReview"
-  | "openReview"
-> {
+interface ICaptureViewport
+  extends Pick<
+    CapturePageModel,
+    | 'current'
+    | 'stacked'
+    | 'previewRef'
+    | 'videoRef'
+    | 'handleFocus'
+    | 'busy'
+    | 'adding'
+    | 'openCurrentReview'
+    | 'openReview'
+  > {
   current: Pick<
     CapturePageModel,
-    | "current"
-    | "stacked"
-    | "previewRef"
-    | "videoRef"
-    | "handleFocus"
-    | "busy"
-    | "adding"
-    | "openCurrentReview"
-    | "openReview"
-  >["current"];
+    | 'current'
+    | 'stacked'
+    | 'previewRef'
+    | 'videoRef'
+    | 'handleFocus'
+    | 'busy'
+    | 'adding'
+    | 'openCurrentReview'
+    | 'openReview'
+  >['current']
 }
 
 export const CaptureViewport: React.FC<ICaptureViewport> = ({
@@ -52,9 +54,9 @@ export const CaptureViewport: React.FC<ICaptureViewport> = ({
               playsInline
               muted
               className="capture-video"
-              onPointerDown={(event) =>
-                handleFocus(event.clientX, event.clientY)
-              }
+              onPointerDown={(event) => {
+                runInBackground(handleFocus(event.clientX, event.clientY))
+              }}
             />
             <span className="capture-guide capture-guide--tl" />
             <span className="capture-guide capture-guide--tr" />
@@ -77,9 +79,11 @@ export const CaptureViewport: React.FC<ICaptureViewport> = ({
         data-capture-stack
         className="capture-stack"
         hidden={!stacked.length}
-        aria-label={`Review ${stacked.length} saved ${stacked.length === 1 ? "source" : "sources"}`}
+        aria-label={`Review ${stacked.length} saved ${stacked.length === 1 ? 'source' : 'sources'}`}
         disabled={busy || adding}
-        onClick={() => openReview()}
+        onClick={() => {
+          openReview()
+        }}
       >
         {stacked
           .slice(0, 2)
@@ -87,7 +91,7 @@ export const CaptureViewport: React.FC<ICaptureViewport> = ({
           .map((source, index) => (
             <span
               key={source.id}
-              className={`capture-stack-card ${stacked.length > 1 && index === 0 ? "capture-stack-card--back" : ""}`}
+              className={`capture-stack-card ${stacked.length > 1 && index === 0 ? 'capture-stack-card--back' : ''}`}
             >
               <SourcePreview source={source} thumbnail />
             </span>
@@ -95,5 +99,5 @@ export const CaptureViewport: React.FC<ICaptureViewport> = ({
         <span className="capture-stack-count">{stacked.length}</span>
       </button>
     </div>
-  );
-};
+  )
+}

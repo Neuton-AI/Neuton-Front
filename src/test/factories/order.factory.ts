@@ -21,4 +21,3 @@ export const buildOrder = (overrides: Partial<Order> = {}): Order => ({
   ...sampleOrder,
   ...overrides,
 })
-export const STUB_ORDER = buildOrder()

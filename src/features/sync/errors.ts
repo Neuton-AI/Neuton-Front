@@ -1,9 +1,10 @@
-import { ApiError } from '@/lib/api';
-import { isQuotaRejection, quotaRejectionMessage } from '@/features/billing/usage';
-import * as store from './store';
-import type { Kind, PendingWrite, Scope } from './types';
+import { z } from 'zod'
+import { quotaRejection, quotaRejectionMessage } from '@/features/billing/usage'
+import { ApiError } from '@/lib/api'
+import * as store from './store'
+import type { Kind, PendingWrite, Scope } from './types'
 
-export type Operation =
+type Operation =
   | 'create'
   | 'edit'
   | 'gallery'
@@ -12,12 +13,12 @@ export type Operation =
   | 'delete'
   | 'upload'
   | 'pull'
-  | 'metadata-check';
+  | 'metadata-check'
 export type ErrorContext = {
-  scope: Scope;
-  entity: Kind | 'sync';
-  documentId: string | null;
-  operation: Operation;
+  scope: Scope
+  entity: Kind | 'sync'
+  documentId: string | null
+  operation: Operation
   phase:
     | 'local-persistence'
     | 'metadata-check'
@@ -26,14 +27,14 @@ export type ErrorContext = {
     | 'completion'
     | 'processing'
     | 'push'
-    | 'pull';
-  operationId: string;
-  revision: number;
-  sourceId?: string | null;
-  sourceIndex?: number | null;
-  savedLocally?: boolean;
-};
-export type Category =
+    | 'pull'
+  operationId: string
+  revision: number
+  sourceId?: string | null
+  sourceIndex?: number | null
+  savedLocally?: boolean
+}
+type Category =
   | 'session_expired'
   | 'permission_denied'
   | 'quota_exceeded'
@@ -44,42 +45,127 @@ export type Category =
   | 'server'
   | 'storage'
   | 'missing_resource'
-  | 'unknown';
-export type Recovery =
+  | 'unknown'
+type Recovery =
   | 'sign-in'
   | 'request-access'
   | 'review-usage'
   | 'review-document'
   | 'resolve-conflict'
   | 'retry'
-  | 'export';
+  | 'export'
 export type SyncError = Omit<ErrorContext, 'scope' | 'savedLocally'> & {
-  savedLocally: boolean | null;
-  key: string;
-  scope: string;
-  userId: string;
-  shopId: string;
-  category: Category;
-  retryable: boolean;
-  recovery: Recovery;
-  messageKey: string;
-  message: string;
+  savedLocally: boolean | null
+  key: string
+  scope: string
+  userId: string
+  shopId: string
+  category: Category
+  retryable: boolean
+  recovery: Recovery
+  messageKey: string
+  message: string
   technical: {
-    name: string;
-    message: string;
-    status: number | null;
-    code: string | null;
-    traceId: string | null;
-  };
-  firstOccurrence: number;
-  lastOccurrence: number;
-  attempts: number;
-  nextRetryAt: number | null;
-  state: 'unresolved' | 'resolved' | 'superseded';
-};
+    name: string
+    message: string
+    status: number | null
+    code: string | null
+    traceId: string | null
+  }
+  firstOccurrence: number
+  lastOccurrence: number
+  attempts: number
+  nextRetryAt: number | null
+  state: 'unresolved' | 'resolved' | 'superseded'
+}
+
+const storedSyncErrorState = z.looseObject({
+  technical: z.looseObject({ code: z.string().nullable() }),
+  key: z.string(),
+  entity: z.enum(['receipt', 'recipe', 'order', 'sync']),
+  documentId: z.string().nullable(),
+  operation: z.string(),
+  operationId: z.string(),
+  revision: z.number(),
+  state: z.enum(['unresolved', 'resolved', 'superseded']),
+})
+const storedSyncError = storedSyncErrorState.extend({
+  operation: z.enum([
+    'create',
+    'edit',
+    'gallery',
+    'verify',
+    'archive',
+    'delete',
+    'upload',
+    'pull',
+    'metadata-check',
+  ]),
+  phase: z.enum([
+    'local-persistence',
+    'metadata-check',
+    'presign',
+    'storage-put',
+    'completion',
+    'processing',
+    'push',
+    'pull',
+  ]),
+  sourceId: z.string().nullish(),
+  sourceIndex: z.number().nullish(),
+  savedLocally: z.boolean().nullable(),
+  scope: z.string(),
+  userId: z.string(),
+  shopId: z.string(),
+  category: z.enum([
+    'session_expired',
+    'permission_denied',
+    'quota_exceeded',
+    'validation',
+    'conflict',
+    'rate_limit',
+    'network',
+    'server',
+    'storage',
+    'missing_resource',
+    'unknown',
+  ]),
+  retryable: z.boolean(),
+  recovery: z.enum([
+    'sign-in',
+    'request-access',
+    'review-usage',
+    'review-document',
+    'resolve-conflict',
+    'retry',
+    'export',
+  ]),
+  messageKey: z.string(),
+  message: z.string(),
+  technical: z.object({
+    name: z.string(),
+    message: z.string(),
+    status: z.number().nullable(),
+    code: z.string().nullable(),
+    traceId: z.string().nullable(),
+  }),
+  firstOccurrence: z.number(),
+  lastOccurrence: z.number(),
+  attempts: z.number(),
+  nextRetryAt: z.number().nullable(),
+}) satisfies z.ZodType<SyncError>
+
+export async function readErrorStates(
+  storeObject: IDBObjectStore,
+  scope: string,
+) {
+  return z
+    .array(storedSyncErrorState)
+    .parse(await store.result(storeObject.index('scope').getAll(scope)))
+}
 
 export function isPermissionDenial(error: unknown) {
-  return error instanceof ApiError && error.status === 403;
+  return error instanceof ApiError && error.status === 403
 }
 
 const policy: Record<
@@ -96,7 +182,11 @@ const policy: Record<
     recovery: 'request-access',
     retryable: false,
   },
-  quota_exceeded: { message: 'Shop limit reached', recovery: 'review-usage', retryable: false },
+  quota_exceeded: {
+    message: 'Shop limit reached',
+    recovery: 'review-usage',
+    retryable: false,
+  },
   validation: {
     message: 'Review document',
     recovery: 'review-document',
@@ -121,7 +211,7 @@ const policy: Record<
     retryable: false,
   },
   unknown: { message: 'Sync failed', recovery: 'retry', retryable: true },
-};
+}
 const approvedCodes: Record<string, string> = {
   SYNC_REQUIRED: 'Sync required',
   INVALID_ADDRESS: 'Invalid address',
@@ -132,22 +222,22 @@ const approvedCodes: Record<string, string> = {
   FILE_TOO_LARGE: 'File oversized',
   PROCESSING_FAILED: 'Scan failed',
   RECIPE_GALLERY_FULL: 'Gallery full',
-};
+}
 
-export function redact(value: string): string {
+function redact(value: string): string {
   return value
     .replace(/https?:\/\/[^\s]+/gi, '[url]')
     .replace(/Bearer\s+\S+/gi, '[credential]')
-    .replace(/\beyJ[\w-]+\.[\w-]+(?:\.[\w-]+)?/g, '[credential]')
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+|\beyJ[\w-]+\.[\w-]+/g, '[credential]')
     .replace(
       /(?:token|password|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*\S+/gi,
       '[credential]',
     )
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[email]')
     .replace(/\{[\s\S]*\}|"[^"]*"|'[^']*'/g, '[data]')
-    .slice(0, 300);
+    .slice(0, 300)
 }
-export const errorKey = (context: ErrorContext) =>
+const errorKey = (context: ErrorContext) =>
   JSON.stringify([
     context.scope.key,
     context.entity,
@@ -157,7 +247,60 @@ export const errorKey = (context: ErrorContext) =>
     context.revision,
     context.phase,
     context.sourceIndex ?? null,
-  ]);
+  ])
+
+function classifySyncError(
+  error: unknown,
+  phase: ErrorContext['phase'],
+  status: number | undefined,
+  quotaRejected: boolean,
+): Category {
+  const name =
+    error instanceof Error || error instanceof DOMException
+      ? error.name
+      : undefined
+  if (
+    (phase === 'local-persistence' && !(error instanceof ApiError)) ||
+    (name !== undefined &&
+      ['QuotaExceededError', 'InvalidStateError', 'NotFoundError'].includes(
+        name,
+      ))
+  ) {
+    return 'storage'
+  }
+  if (quotaRejected && status !== 401 && status !== 403) return 'quota_exceeded'
+  switch (status) {
+    case 401:
+      return 'session_expired'
+    case 403:
+      return phase === 'storage-put' ? 'server' : 'permission_denied'
+    case 409:
+      return 'conflict'
+    case 429:
+      return 'rate_limit'
+    case 404:
+      return 'missing_resource'
+    case 408:
+      return 'network'
+    case undefined:
+      break
+  }
+  if (status !== undefined && status >= 400 && status < 500) return 'validation'
+  if (status === 0 || error instanceof TypeError || name === 'TimeoutError') {
+    return 'network'
+  }
+  if (status !== undefined && status >= 500) return 'server'
+  return 'unknown'
+}
+
+function nextErrorRetryAt(
+  now: number,
+  attempts: number,
+  retryAfterMs: number | undefined,
+): number {
+  const backoff = Math.min(300_000, 1000 * 2 ** Math.min(attempts, 8))
+  return now + Math.max(backoff, retryAfterMs ?? 0)
+}
 
 export function normalizeError(
   error: unknown,
@@ -168,47 +311,33 @@ export function normalizeError(
     (error instanceof Error || error instanceof DOMException) &&
     error.name === 'AbortError'
   )
-    return null;
-  const api = error instanceof ApiError ? error : undefined;
-  const quota = isQuotaRejection(error) ? error : undefined;
-  const status = api?.status;
-  let category: Category = 'unknown';
-  if (
-    (context.phase === 'local-persistence' && !api) ||
-    ((error instanceof Error || error instanceof DOMException) &&
-      ['QuotaExceededError', 'InvalidStateError', 'NotFoundError'].includes(
-        error.name,
-      ))
+    return null
+  const api = error instanceof ApiError ? error : undefined
+  const quota = quotaRejection(error)
+  const status = api?.status
+  const category = classifySyncError(
+    error,
+    context.phase,
+    status,
+    quota !== undefined,
   )
-    category = 'storage';
-  else if (status === 401) category = 'session_expired';
-  else if (status === 403 && context.phase === 'storage-put') category = 'server';
-  else if (status === 403) category = 'permission_denied';
-  else if (quota) category = 'quota_exceeded';
-  else if (status === 409) category = 'conflict';
-  else if (status === 429) category = 'rate_limit';
-  else if (status === 404) category = 'missing_resource';
-  else if (status === 408) category = 'network';
-  else if (status !== undefined && status >= 400 && status < 500)
-    category = 'validation';
-  else if (
-    status === 0 ||
-    error instanceof TypeError ||
-    ((error instanceof Error || error instanceof DOMException) &&
-      error.name === 'TimeoutError')
-  )
-    category = 'network';
-  else if (status !== undefined && status >= 500) category = 'server';
-  const selected = policy[category];
-  const now = Date.now();
-  const attempts = (previous?.attempts ?? 0) + 1;
-  let message = selected.message;
+  const selected = policy[category]
+  const now = Date.now()
+  const attempts = (previous?.attempts ?? 0) + 1
+  const approvedMessage = api?.code ? approvedCodes[api.code] : undefined
+  let message = selected.message
   if (quota) {
-    message = quotaRejectionMessage(quota);
-  } else if (api?.code && approvedCodes[api.code] && (category === 'validation' || category === 'conflict')) {
-    message = approvedCodes[api.code];
-  } else if ((error instanceof Error || error instanceof DOMException) && error.name === 'QuotaExceededError') {
-    message = 'Storage full';
+    message = quotaRejectionMessage(quota)
+  } else if (
+    approvedMessage &&
+    (category === 'validation' || category === 'conflict')
+  ) {
+    message = approvedMessage
+  } else if (
+    (error instanceof Error || error instanceof DOMException) &&
+    error.name === 'QuotaExceededError'
+  ) {
+    message = 'Storage full'
   }
   return {
     ...context,
@@ -241,23 +370,19 @@ export function normalizeError(
     lastOccurrence: now,
     attempts,
     nextRetryAt: selected.retryable
-      ? now +
-        Math.max(
-          Math.min(300_000, 1000 * 2 ** Math.min(attempts, 8)),
-          api?.retryAfterMs ?? 0,
-        )
+      ? nextErrorRetryAt(now, attempts, api?.retryAfterMs)
       : null,
     state: 'unresolved',
-  };
+  }
 }
 
-const fallback = new Map<string, SyncError>();
+const fallback = new Map<string, SyncError>()
 export async function errorsFor(scope: string): Promise<SyncError[]> {
-  let persisted: SyncError[] = [];
+  let persisted: SyncError[] = []
   try {
-    persisted = await store.rows<SyncError>('syncErrors', scope);
+    persisted = await store.rows('syncErrors', scope, storedSyncError)
   } catch {
-    void 0;
+    void 0
   }
   return [
     ...new Map(
@@ -265,23 +390,23 @@ export async function errorsFor(scope: string): Promise<SyncError[]> {
         .filter((row) => row.scope === scope)
         .map((row) => [row.key, row]),
     ).values(),
-  ];
+  ]
 }
 export async function recordError(error: unknown, context: ErrorContext) {
   const previous = (await errorsFor(context.scope.key)).find(
     (row) => row.key === errorKey(context),
-  );
-  const record = normalizeError(error, context, previous);
-  if (!record) return;
+  )
+  const record = normalizeError(error, context, previous)
+  if (!record) return
   try {
     await store.transaction(['syncErrors'], (tx) => {
-      tx.objectStore('syncErrors').put(record);
-    });
-    fallback.delete(record.key);
+      tx.objectStore('syncErrors').put(record)
+    })
+    fallback.delete(record.key)
   } catch {
-    fallback.set(record.key, record);
+    fallback.set(record.key, record)
   }
-  store.changed();
+  store.changed()
 }
 export async function resolveErrors(
   context: ErrorContext,
@@ -292,30 +417,30 @@ export async function resolveErrors(
       row.operationId === context.operationId &&
       row.revision === context.revision &&
       row.state === 'unresolved',
-  );
-  if (!matches.length) return;
+  )
+  if (!matches.length) return
   try {
     await store.transaction(['syncErrors'], (tx) => {
       for (const row of matches)
-        tx.objectStore('syncErrors').put({ ...row, state });
-    });
-    for (const row of matches) fallback.delete(row.key);
+        tx.objectStore('syncErrors').put({ ...row, state })
+    })
+    for (const row of matches) fallback.delete(row.key)
   } catch {
-    for (const row of matches) fallback.set(row.key, { ...row, state });
+    for (const row of matches) fallback.set(row.key, { ...row, state })
   }
-  store.changed();
+  store.changed()
 }
 export async function pruneErrors(scope: string) {
   const resolved = (await errorsFor(scope))
     .filter((row) => row.state !== 'unresolved')
-    .sort((a, b) => b.lastOccurrence - a.lastOccurrence);
-  if (resolved.length <= 30) return;
+    .sort((a, b) => b.lastOccurrence - a.lastOccurrence)
+  if (resolved.length <= 30) return
   await store.transaction(['syncErrors'], (tx) => {
     for (const row of resolved.slice(30)) {
-      tx.objectStore('syncErrors').delete(row.key);
-      fallback.delete(row.key);
+      tx.objectStore('syncErrors').delete(row.key)
+      fallback.delete(row.key)
     }
-  });
+  })
 }
 export async function supersedeLocalErrors(context: ErrorContext) {
   for (const row of await errorsFor(context.scope.key)) {
@@ -334,12 +459,14 @@ export async function supersedeLocalErrors(context: ErrorContext) {
           scope: context.scope,
         },
         'superseded',
-      );
+      )
     }
   }
 }
 export function writeContext(scope: Scope, write: PendingWrite): ErrorContext {
-  const [collection, id] = write.path.slice(1).split('/');
+  const parts = write.path.slice(1).split('/')
+  const collection = parts.at(0)
+  const id = parts.at(1)
   return {
     scope,
     entity:
@@ -354,5 +481,5 @@ export function writeContext(scope: Scope, write: PendingWrite): ErrorContext {
     savedLocally: true,
     operationId: write.id,
     revision: write.updatedAt,
-  };
+  }
 }

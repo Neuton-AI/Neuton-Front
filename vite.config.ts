@@ -26,7 +26,8 @@ function readApiUpstream(mode: string): string | undefined {
   const fromProcess = process.env.VITE_API_BASE_URL?.trim();
   if (fromProcess) return fromProcess;
   if (process.env.NEUTON_SKIP_ENV_FILES === '1') return undefined;
-  const fromFile = loadEnv(mode, process.cwd(), '').VITE_API_BASE_URL?.trim();
+  const fileEnv: Partial<Record<string, string>> = loadEnv(mode, process.cwd(), '');
+  const fromFile = fileEnv.VITE_API_BASE_URL?.trim();
   if (fromFile) return fromFile;
   return undefined;
 }

@@ -1,31 +1,31 @@
-import type React from "react";
-import { DocumentSourceCarousel } from "@/components/DocumentSourceCarousel/DocumentSourceCarousel";
-import { Sheet, SheetBadge, SheetSection } from "@/components/Sheet/Sheet";
-import { ErrorState } from "@/components/feedback";
-import { IconBox } from "@/components/icons";
-import { RecipeDetailActions } from "./components/RecipeDetailActions/RecipeDetailActions";
-import { RecipeDetailHero } from "./components/RecipeDetailHero/RecipeDetailHero";
-import {
-  useRecipeDetailPage,
-  type RecipeDetailPageModel,
-} from "./RecipeDetailPage.module";
-import { RecipeDetailSkeleton } from "./components/RecipeDetailSkeleton/RecipeDetailSkeleton";
-import { RecipeIngredientsSection } from "./components/RecipeIngredientsSection/RecipeIngredientsSection";
+import type React from 'react'
+import { DocumentSourceCarousel } from '@/components/DocumentSourceCarousel/DocumentSourceCarousel'
+import { ErrorState } from '@/components/feedback'
+import { IconBox } from '@/components/icons'
+import { Sheet, SheetBadge, SheetSection } from '@/components/Sheet/Sheet'
+import { RecipeDetailActions } from './components/RecipeDetailActions/RecipeDetailActions'
+import { RecipeDetailHero } from './components/RecipeDetailHero/RecipeDetailHero'
+import { RecipeDetailSkeleton } from './components/RecipeDetailSkeleton/RecipeDetailSkeleton'
+import { RecipeIngredientsSection } from './components/RecipeIngredientsSection/RecipeIngredientsSection'
 import {
   RecipeAllergens,
   RecipeSteps,
   RecipeYield,
-} from "./components/RecipeMeta/RecipeMeta";
+} from './components/RecipeMeta/RecipeMeta'
+import {
+  type RecipeDetailPageModel,
+  useRecipeDetailPage,
+} from './RecipeDetailPage.module'
 
 export const RecipeDetailPage: React.FC = () => {
-  return <RecipeDetailView model={useRecipeDetailPage()} />;
-};
-
-interface IRecipeDetailView {
-  model: RecipeDetailPageModel;
+  return <RecipeDetailView model={useRecipeDetailPage()} />
 }
 
-export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
+interface IRecipeDetailView {
+  model: RecipeDetailPageModel
+}
+
+const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
   const {
     recipe,
     loading,
@@ -35,17 +35,14 @@ export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
     total,
     linked,
     showCostWarning,
-  } = model;
+  } = model
   return (
     <Sheet open fillHeight onClose={model.close} label="Recipe details">
       <div
-        className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 pt-1.5 [&>div]:shrink-0 [&>section]:shrink-0 ${showCostWarning ? "pb-16" : "pb-5"}`}
+        className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 pt-1.5 [&>div]:shrink-0 [&>section]:shrink-0 ${showCostWarning ? 'pb-16' : 'pb-5'}`}
       >
         {error ? (
-          <ErrorState
-            message={error}
-            onRetry={() => void model.handleRetry()}
-          />
+          <ErrorState message={error} onRetry={model.handleRetry} />
         ) : null}
         {loading && !recipe ? (
           <RecipeDetailSkeleton />
@@ -58,8 +55,10 @@ export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
               userId={model.userId}
               shopId={model.activeShopId}
             />
-            {recipe.isActive === false && (
-              <div><SheetBadge>Archived</SheetBadge></div>
+            {!recipe.isActive && (
+              <div>
+                <SheetBadge>Archived</SheetBadge>
+              </div>
             )}
             <RecipeIngredientsSection
               recipe={recipe}
@@ -95,5 +94,5 @@ export const RecipeDetailView: React.FC<IRecipeDetailView> = ({ model }) => {
       </div>
       <RecipeDetailActions model={model} />
     </Sheet>
-  );
-};
+  )
+}

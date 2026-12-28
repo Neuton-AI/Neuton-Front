@@ -1,13 +1,13 @@
-import type React from "react";
-import { Field, Input } from "@/components/ui";
-import type { RecipeEditPageModel } from "../../RecipeEditPage.module";
-import { RecipePhotoManager } from "../RecipePhotoManager/RecipePhotoManager";
+import type React from 'react'
+import { Field, Input } from '@/components/ui'
+import type { RecipeEditPageModel } from '../../RecipeEditPage.module'
+import { RecipePhotoManager } from '../RecipePhotoManager/RecipePhotoManager'
 
-type Draft = NonNullable<RecipeEditPageModel["draft"]>;
+type Draft = NonNullable<RecipeEditPageModel['draft']>
 
 interface IRecipeIdentity {
-  model: RecipeEditPageModel;
-  draft: Draft;
+  model: RecipeEditPageModel
+  draft: Draft
 }
 
 export const RecipeIdentity: React.FC<IRecipeIdentity> = ({ model, draft }) => {
@@ -20,7 +20,9 @@ export const RecipeIdentity: React.FC<IRecipeIdentity> = ({ model, draft }) => {
           required
           maxLength={160}
           value={draft.name}
-          onChange={(event) => model.changeField("name", event.target.value)}
+          onChange={(event) => {
+            model.changeField('name', event.target.value)
+          }}
         />
       </Field>
       <div className="flex gap-3">
@@ -36,9 +38,9 @@ export const RecipeIdentity: React.FC<IRecipeIdentity> = ({ model, draft }) => {
             max={10000}
             step={1}
             value={draft.prepTimeMinutes}
-            onChange={(event) =>
-              model.changeField("prepTimeMinutes", event.target.value)
-            }
+            onChange={(event) => {
+              model.changeField('prepTimeMinutes', event.target.value)
+            }}
           />
         </Field>
         <Field label="SERVES" htmlFor="recipe-yield" className="min-w-0 flex-1">
@@ -49,12 +51,12 @@ export const RecipeIdentity: React.FC<IRecipeIdentity> = ({ model, draft }) => {
             max={100000}
             step="any"
             value={draft.yieldQuantity}
-            onChange={(event) =>
-              model.changeField("yieldQuantity", event.target.value)
-            }
+            onChange={(event) => {
+              model.changeField('yieldQuantity', event.target.value)
+            }}
           />
         </Field>
       </div>
     </>
-  );
-};
+  )
+}

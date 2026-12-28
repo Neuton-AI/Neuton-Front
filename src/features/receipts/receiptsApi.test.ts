@@ -57,7 +57,13 @@ describe('receipts API contracts', () => {
       http.post(apiPath('/receipts/rc-1/verify'), async ({ request }) => {
         body = await request.json()
         return (
-          requireContext(request) ?? HttpResponse.json({ status: 'verified' })
+          requireContext(request) ??
+          HttpResponse.json({
+            receiptId: 'rc-1',
+            status: 'verified',
+            accepted: 1,
+            rejected: 0,
+          })
         )
       }),
     )

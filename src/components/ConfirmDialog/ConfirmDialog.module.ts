@@ -80,4 +80,3 @@ export function useConfirmDialog({ open, pending = false, onCancel }: Props) {
   }, [active, requestCancel])
   return { dialogRef, cancelRef, rendered, exiting, requestCancel, finishExit }
 }
-export type ConfirmDialogModel = ReturnType<typeof useConfirmDialog>

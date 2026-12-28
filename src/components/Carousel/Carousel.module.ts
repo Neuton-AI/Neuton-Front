@@ -24,7 +24,7 @@ export function useCarousel({
     setIndex(Math.max(0, Math.min(count - 1, index + direction)))
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
     setInstant(true)

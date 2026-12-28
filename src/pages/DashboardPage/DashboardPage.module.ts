@@ -1,21 +1,22 @@
-import { useDashboardSummary } from "@/features/analytics/analyticsApi";
-import type { DashboardPeriod } from "@/features/analytics/types";
-import { useChartSeries } from "@/features/analytics/usePeriodSeries";
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useDashboardSummary } from '@/features/analytics/analyticsApi'
+import type { DashboardPeriod } from '@/features/analytics/types'
+import { useChartSeries } from '@/features/analytics/usePeriodSeries'
 import {
   useAuth,
   useCurrentShop,
   useShopMemberships,
-} from "@/features/auth/auth";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+} from '@/features/auth/auth'
+import { runInBackground } from '@/lib/runInBackground'
 export const DASHBOARD_PERIODS: { key: DashboardPeriod; label: string }[] = [
-  { key: "7d", label: "7D" },
-  { key: "30d", label: "30D" },
-  { key: "90d", label: "90D" },
-  { key: "12m", label: "1Y" },
-];
+  { key: '7d', label: '7D' },
+  { key: '30d', label: '30D' },
+  { key: '90d', label: '90D' },
+  { key: '12m', label: '1Y' },
+]
 export function useDashboardPage() {
-  const { user, userId, loading: authLoading } = useAuth();
+  const { user, userId, loading: authLoading } = useAuth()
 
   const {
     memberships,
@@ -24,55 +25,57 @@ export function useDashboardPage() {
     error: shopsError,
     setActiveShopId,
     hasPermission,
-  } = useShopMemberships(user?.id);
+  } = useShopMemberships(user?.id)
 
-  const shop = useCurrentShop(memberships, activeShopId);
+  const shop = useCurrentShop(memberships, activeShopId)
 
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
-  const [period, setPeriod] = useState<DashboardPeriod>("30d");
+  const [period, setPeriod] = useState<DashboardPeriod>('30d')
 
-  const [profitability, setProfitability] = useState<"average" | "median">(
-    "average",
-  );
+  const [profitability, setProfitability] = useState<'average' | 'median'>(
+    'average',
+  )
 
-  const canViewFinancials = hasPermission("dashboard.view_financials");
+  const canViewFinancials = hasPermission('dashboard.view_financials')
   const financialQuery = useDashboardSummary(
     userId,
     activeShopId,
     period,
     canViewFinancials,
-  );
-  const { isLoading, error, refetch } = financialQuery;
-  const data = canViewFinancials ? financialQuery.data : undefined;
+  )
+  const { isLoading, error, refetch } = financialQuery
+  const data = canViewFinancials ? financialQuery.data : undefined
 
-  const series = useChartSeries(data?.graph ?? [], period);
+  const series = useChartSeries(data?.graph ?? [], period)
 
-  const currency = shop?.currency ?? "USD";
+  const currency = shop?.currency ?? 'USD'
 
-  const summary = data?.summary;
+  const summary = data?.summary
 
-  const trend = data?.trend;
+  const trend = data?.trend
 
   const periodLabel =
-    DASHBOARD_PERIODS.find((entry) => entry.key === period)?.label ?? period;
-  const handleSetUpShop = () => navigate("/settings");
+    DASHBOARD_PERIODS.find((entry) => entry.key === period)?.label ?? period
+  const handleSetUpShop = () => {
+    navigate('/settings')
+  }
   const handleRetry = () => {
-    if (canViewFinancials) void refetch();
-  };
+    if (canViewFinancials) runInBackground(refetch())
+  }
   const dateLabel = new Date()
-    .toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
+    .toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
     })
-    .replace(",", " ·");
+    .replace(',', ' ·')
   const profitPerOrder =
-    profitability === "average"
+    profitability === 'average'
       ? data?.orderProfitability.average
-      : data?.orderProfitability.median;
+      : data?.orderProfitability.median
   const errorMessage =
-    error instanceof Error ? error.message : "Could not load the dashboard.";
+    error instanceof Error ? error.message : 'Could not load the dashboard.'
   return {
     dateLabel,
     profitPerOrder,
@@ -98,6 +101,6 @@ export function useDashboardPage() {
     periodLabel,
     handleSetUpShop,
     canViewFinancials,
-  };
+  }
 }
-export type DashboardPageModel = ReturnType<typeof useDashboardPage>;
+export type DashboardPageModel = ReturnType<typeof useDashboardPage>

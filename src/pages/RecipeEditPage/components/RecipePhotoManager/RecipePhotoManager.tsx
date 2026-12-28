@@ -1,38 +1,41 @@
-import type React from 'react';
-import { useRef } from 'react';
-import { IconCamera, IconClose } from '@/components/icons';
-import { RecipePhotoImage } from '@/components/RecipePhotoImage/RecipePhotoImage';
-import { Button } from '@/components/ui';
+import type React from 'react'
+import { useRef } from 'react'
+import { IconCamera, IconClose } from '@/components/icons'
+import { RecipePhotoImage } from '@/components/RecipePhotoImage/RecipePhotoImage'
+import { Button } from '@/components/ui'
 import {
   formatPhotoSizeMb,
   RECIPE_PHOTO_ACCEPT,
-} from '@/features/recipes/photoModel';
-import type { RecipeEditPageModel } from '../../RecipeEditPage.module';
+} from '@/features/recipes/photoModel'
+import { runInBackground } from '@/lib/runInBackground'
+import type { RecipeEditPageModel } from '../../RecipeEditPage.module'
 
 interface IRecipePhotoManager {
-  model: RecipeEditPageModel;
+  model: RecipeEditPageModel
 }
 
-export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const photoDraft = model.photoDraft;
-  const photos = photoDraft?.photos ?? [];
-  const previewPhotoId = photoDraft?.previewPhotoId ?? null;
-  const policy = model.uploadPolicy;
-  const maxFiles = policy?.maxFiles ?? 5;
-  const maxMb = policy ? formatPhotoSizeMb(policy.maxFileBytes) : 10;
-  const remainingSlots = Math.max(0, maxFiles - photos.length);
-  const atCapacity = remainingSlots === 0;
-  const canAddPhotos = Boolean(policy) && !atCapacity && !model.busy;
+export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({
+  model,
+}) => {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const photoDraft = model.photoDraft
+  const photos = photoDraft?.photos ?? []
+  const previewPhotoId = photoDraft?.previewPhotoId ?? null
+  const policy = model.uploadPolicy
+  const maxFiles = policy?.maxFiles ?? 5
+  const maxMb = policy ? formatPhotoSizeMb(policy.maxFileBytes) : 10
+  const remainingSlots = Math.max(0, maxFiles - photos.length)
+  const atCapacity = remainingSlots === 0
+  const canAddPhotos = Boolean(policy) && !atCapacity && !model.busy
 
-  let slotSummary = `${photos.length} of ${maxFiles} photos`;
+  let slotSummary = `${photos.length} of ${maxFiles} photos`
   if (!policy) {
-    slotSummary = `${photos.length} photos`;
+    slotSummary = `${photos.length} photos`
   } else if (atCapacity) {
-    slotSummary = `${photos.length} of ${maxFiles} photos · Gallery full`;
+    slotSummary = `${photos.length} of ${maxFiles} photos · Gallery full`
   } else if (photos.length > 0) {
-    const slotWord = remainingSlots === 1 ? 'slot' : 'slots';
-    slotSummary = `${photos.length} of ${maxFiles} photos · ${remainingSlots} ${slotWord} left`;
+    const slotWord = remainingSlots === 1 ? 'slot' : 'slots'
+    slotSummary = `${photos.length} of ${maxFiles} photos · ${remainingSlots} ${slotWord} left`
   }
 
   return (
@@ -66,9 +69,9 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
           disabled={!canAddPhotos}
           onChange={(event) => {
             if (event.target.files?.length) {
-              void model.addPhotos(event.target.files);
+              runInBackground(model.addPhotos(event.target.files))
             }
-            event.target.value = '';
+            event.target.value = ''
           }}
         />
       </div>
@@ -92,7 +95,8 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
         >
           <p className="font-medium">
             Gallery full · {model.blockedGallery.addPhotoIds.length}{' '}
-            {model.blockedGallery.addPhotoIds.length === 1 ? 'photo' : 'photos'} waiting to upload
+            {model.blockedGallery.addPhotoIds.length === 1 ? 'photo' : 'photos'}{' '}
+            waiting to upload
           </p>
           <p className="text-12 text-ink-body">
             {photos.length < model.blockedGallery.maxFiles
@@ -100,12 +104,17 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
               : 'Remove a synced photo and save to make room, or abandon the pending upload.'}
           </p>
           {model.blockedGallery.retryError ? (
-            <p role="alert" className="text-12 font-medium text-semantic-error-strong">
+            <p
+              role="alert"
+              className="text-12 font-medium text-semantic-error-strong"
+            >
               {model.blockedGallery.retryError}
             </p>
           ) : null}
           {model.galleryActionMessage ? (
-            <p className="text-12 text-ink-muted">{model.galleryActionMessage}</p>
+            <p className="text-12 text-ink-muted">
+              {model.galleryActionMessage}
+            </p>
           ) : null}
           <div className="flex flex-wrap gap-2 pt-1">
             <Button
@@ -114,7 +123,9 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
               radius="input"
               disabled={model.busy}
               loading={model.galleryActionBusy}
-              onClick={() => void model.retryBlockedGallery()}
+              onClick={() => {
+                runInBackground(model.retryBlockedGallery())
+              }}
             >
               Retry
             </Button>
@@ -124,7 +135,9 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
               size="sm"
               radius="input"
               disabled={model.busy}
-              onClick={() => void model.abandonBlockedGallery()}
+              onClick={() => {
+                runInBackground(model.abandonBlockedGallery())
+              }}
             >
               Abandon upload
             </Button>
@@ -144,22 +157,30 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
       {photos.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-hairline bg-surface-soft px-4 py-5 text-center">
           <IconCamera className="h-6 w-6 text-ink-muted-soft" />
-          <p className="text-label font-medium text-ink">No finished-product photos yet</p>
+          <p className="text-label font-medium text-ink">
+            No finished-product photos yet
+          </p>
           <p className="text-12 text-ink-muted">
-            Add up to {maxFiles} JPEG, PNG, WebP, or HEIC photos (up to {maxMb} MB each). The first photo becomes the catalog preview.
+            Add up to {maxFiles} JPEG, PNG, WebP, or HEIC photos (up to {maxMb}{' '}
+            MB each). The first photo becomes the catalog preview.
           </p>
         </div>
       ) : (
-        <ul className="grid grid-cols-3 gap-2.5" aria-label="Selected recipe photos">
+        <ul
+          className="grid grid-cols-3 gap-2.5"
+          aria-label="Selected recipe photos"
+        >
           {photos.map((photo, index) => {
-            const isPreview = photo.id === previewPhotoId;
-            const draftUrl = photoDraft?.addedPreviewUrls[photo.id] ?? null;
-            const label = `Photo ${index + 1}`;
+            const isPreview = photo.id === previewPhotoId
+            const draftUrl = photoDraft?.addedPreviewUrls[photo.id] ?? null
+            const label = `Photo ${index + 1}`
             return (
               <li
                 key={photo.id}
                 className={`relative flex flex-col overflow-hidden rounded-card border bg-surface-card ${
-                  isPreview ? 'border-brand-primary ring-1 ring-brand-primary' : 'border-hairline'
+                  isPreview
+                    ? 'border-brand-primary ring-1 ring-brand-primary'
+                    : 'border-hairline'
                 }`}
               >
                 <div className="relative aspect-square w-full overflow-hidden bg-surface-cream-strong">
@@ -176,7 +197,9 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
                     type="button"
                     aria-label={`Remove ${label}`}
                     disabled={model.busy}
-                    onClick={() => model.removePhoto(photo.id)}
+                    onClick={() => {
+                      model.removePhoto(photo.id)
+                    }}
                     className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-pill bg-surface-dark/80 text-ink-on-dark"
                   >
                     <IconClose className="h-3.5 w-3.5" />
@@ -191,8 +214,14 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
                   type="button"
                   disabled={model.busy || isPreview}
                   aria-pressed={isPreview}
-                  aria-label={isPreview ? `${label} is card preview` : `Set ${label} as card preview`}
-                  onClick={() => model.selectPreviewPhoto(photo.id)}
+                  aria-label={
+                    isPreview
+                      ? `${label} is card preview`
+                      : `Set ${label} as card preview`
+                  }
+                  onClick={() => {
+                    model.selectPreviewPhoto(photo.id)
+                  }}
                   className={`w-full px-2 py-1.5 text-center text-11 font-medium transition-colors ${
                     isPreview
                       ? 'bg-brand-primary text-ink-on-primary'
@@ -202,10 +231,10 @@ export const RecipePhotoManager: React.FC<IRecipePhotoManager> = ({ model }) => 
                   {isPreview ? 'Card preview' : 'Set preview'}
                 </button>
               </li>
-            );
+            )
           })}
         </ul>
       )}
     </section>
-  );
-};
+  )
+}

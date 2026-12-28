@@ -1,24 +1,21 @@
-import type React from "react";
-import { Sheet } from "@/components/Sheet/Sheet";
-import { ErrorState, InlineNotice, Skeleton } from "@/components/feedback";
-import { ReceiptActions } from "./components/ReceiptActions/ReceiptActions";
-import { useReceiptDetailPage } from "./ReceiptDetailPage.module";
-import { ReceiptLines } from "./components/ReceiptLines/ReceiptLines";
-import { ReceiptMerchantEditor } from "./components/ReceiptMerchantEditor/ReceiptMerchantEditor";
-import { ReceiptScan } from "./components/ReceiptScan/ReceiptScan";
-import { ReceiptSummary } from "./components/ReceiptSummary/ReceiptSummary";
+import type React from 'react'
+import { ErrorState, InlineNotice, Skeleton } from '@/components/feedback'
+import { Sheet } from '@/components/Sheet/Sheet'
+import { ReceiptActions } from './components/ReceiptActions/ReceiptActions'
+import { ReceiptLines } from './components/ReceiptLines/ReceiptLines'
+import { ReceiptMerchantEditor } from './components/ReceiptMerchantEditor/ReceiptMerchantEditor'
+import { ReceiptScan } from './components/ReceiptScan/ReceiptScan'
+import { ReceiptSummary } from './components/ReceiptSummary/ReceiptSummary'
+import { useReceiptDetailPage } from './ReceiptDetailPage.module'
 
 export const ReceiptDetailPage: React.FC = () => {
-  const model = useReceiptDetailPage();
-  const { receipt, loading, error } = model;
+  const model = useReceiptDetailPage()
+  const { receipt, loading, error } = model
   return (
     <Sheet open fillHeight onClose={model.close} label="Receipt details">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-3 pt-2">
         {error ? (
-          <ErrorState
-            message={error}
-            onRetry={() => void model.handleRetry()}
-          />
+          <ErrorState message={error} onRetry={model.handleRetry} />
         ) : null}
         {loading && !receipt ? (
           <>
@@ -34,7 +31,7 @@ export const ReceiptDetailPage: React.FC = () => {
             />
             {model.canEditDraft ? (
               <ReceiptMerchantEditor
-                key={`${receipt.id}:${receipt.merchantName}`}
+                key={`${receipt.id}:${receipt.merchantName ?? ''}`}
                 receipt={receipt}
                 userId={model.userId}
                 shopId={model.activeShopId}
@@ -43,10 +40,7 @@ export const ReceiptDetailPage: React.FC = () => {
             {model.failureMessage ? (
               <InlineNotice tone="error">{model.failureMessage}</InlineNotice>
             ) : null}
-            <ReceiptLines
-              receipt={receipt}
-              currency={model.receiptCurrency}
-            />
+            <ReceiptLines receipt={receipt} currency={model.receiptCurrency} />
             <ReceiptScan
               receipt={receipt}
               userId={model.userId}
@@ -59,5 +53,5 @@ export const ReceiptDetailPage: React.FC = () => {
       </div>
       <ReceiptActions model={model} />
     </Sheet>
-  );
-};
+  )
+}

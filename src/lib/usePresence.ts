@@ -81,5 +81,3 @@ export function usePresence(open: boolean, exitDurationMs: number) {
 
   return { rendered, exiting, requestClose, finishExit }
 }
-
-export type PresenceModel = ReturnType<typeof usePresence>

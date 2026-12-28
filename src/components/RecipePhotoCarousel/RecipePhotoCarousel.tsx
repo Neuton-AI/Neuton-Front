@@ -1,55 +1,54 @@
-import type React from 'react';
-import type { ReactNode } from 'react';
-import { Carousel } from '@/components/Carousel/Carousel';
+import type React from 'react'
+import type { ReactNode } from 'react'
+import { Carousel } from '@/components/Carousel/Carousel'
 import {
   IconChevronLeft,
   IconChevronRight,
   IconClose,
   IconExpand,
-} from '@/components/icons';
-import { RecipePhotoImage } from '@/components/RecipePhotoImage/RecipePhotoImage';
-import type { RecipePhoto } from '@/features/recipes/types';
-import type { ShopId, UserId } from '@/lib/queryTypes';
+} from '@/components/icons'
+import { RecipePhotoImage } from '@/components/RecipePhotoImage/RecipePhotoImage'
+import type { RecipePhoto } from '@/features/recipes/types'
+import type { ShopId, UserId } from '@/lib/queryTypes'
 import {
   useFullscreenPhotoDialog,
   useRecipePhotoCarousel,
-} from './RecipePhotoCarousel.module';
-import './RecipePhotoCarousel.css';
+} from './RecipePhotoCarousel.module'
+import './RecipePhotoCarousel.css'
 
 interface IRecipePhotoCarousel {
-  userId: UserId;
-  shopId: ShopId;
-  recipeId: string;
-  recipeName: string;
-  photos: readonly RecipePhoto[];
-  previewPhotoId?: string | null;
+  userId: UserId
+  shopId: ShopId
+  recipeId: string
+  recipeName: string
+  photos: readonly RecipePhoto[]
+  previewPhotoId?: string | null
 }
 
 const overlayArrowButton =
-  'pointer-events-auto pressable absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface-dark/80 text-ink-on-dark disabled:opacity-40';
+  'pointer-events-auto pressable absolute top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface-dark/80 text-ink-on-dark disabled:opacity-40'
 
 const fullscreenArrowButton =
-  'pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-dark-elevated/80 text-ink-on-dark disabled:opacity-40';
+  'pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-dark-elevated/80 text-ink-on-dark disabled:opacity-40'
 
 function FullscreenPhotoDialog({
   recipeName,
   children,
   onClose,
 }: {
-  recipeName: string;
-  children: ReactNode;
-  onClose: () => void;
+  recipeName: string
+  children: ReactNode
+  onClose: () => void
 }) {
-  const ref = useFullscreenPhotoDialog();
+  const ref = useFullscreenPhotoDialog()
   return (
     <dialog
       ref={ref}
-      role="dialog"
       aria-label="Fullscreen product photos"
       className="recipe-photo-fullscreen"
       onCancel={(event) => {
-        event.preventDefault();
-        onClose();
+        event.preventDefault()
+        onClose()
       }}
     >
       <div className="recipe-photo-fullscreen-shell">
@@ -78,7 +77,7 @@ function FullscreenPhotoDialog({
         </div>
       </div>
     </dialog>
-  );
+  )
 }
 
 export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
@@ -97,12 +96,12 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
     instant,
     controls,
     step,
-  } = useRecipePhotoCarousel({ photos, previewPhotoId });
+  } = useRecipePhotoCarousel({ photos, previewPhotoId })
 
-  const activePhoto = orderedPhotos[index];
-  if (!activePhoto) return null;
+  const activePhoto = index < 0 ? undefined : orderedPhotos.at(index)
+  if (!activePhoto) return null
 
-  const hasMultiple = orderedPhotos.length > 1;
+  const hasMultiple = orderedPhotos.length > 1
 
   return (
     <div className="flex flex-col">
@@ -132,7 +131,9 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
               type="button"
               aria-label={`View ${recipeName} photo ${index + 1} full screen`}
               aria-haspopup="dialog"
-              onClick={() => setFullscreen(true)}
+              onClick={() => {
+                setFullscreen(true)
+              }}
               className="absolute inset-0 z-0 cursor-zoom-in focus-visible:-outline-offset-2"
             >
               <span className="pressable absolute right-2 top-2 flex size-11 items-center justify-center rounded-full bg-surface-dark/80 text-ink-on-primary">
@@ -149,7 +150,9 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
                   aria-label="Previous photo"
                   disabled={index === 0}
                   className={`${overlayArrowButton} left-2`}
-                  onClick={() => step(-1)}
+                  onClick={() => {
+                    step(-1)
+                  }}
                 >
                   <IconChevronLeft className="size-5" strokeWidth={1.8} />
                 </button>
@@ -158,7 +161,9 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
                   aria-label="Next photo"
                   disabled={index === orderedPhotos.length - 1}
                   className={`${overlayArrowButton} right-2`}
-                  onClick={() => step(1)}
+                  onClick={() => {
+                    step(1)
+                  }}
                 >
                   <IconChevronRight className="size-5" strokeWidth={1.8} />
                 </button>
@@ -177,7 +182,9 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
       {fullscreen ? (
         <FullscreenPhotoDialog
           recipeName={recipeName}
-          onClose={() => setFullscreen(false)}
+          onClose={() => {
+            setFullscreen(false)
+          }}
         >
           <Carousel
             label="Finished-product photos"
@@ -214,7 +221,10 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
                 aria-label="Previous photo"
                 disabled={index === 0}
                 className={fullscreenArrowButton}
-                onClick={() => step(-1)}
+                onKeyDown={controls.gestures.onKeyDown}
+                onClick={() => {
+                  step(-1)
+                }}
               >
                 <IconChevronLeft className="size-5" strokeWidth={1.8} />
               </button>
@@ -229,7 +239,10 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
                 aria-label="Next photo"
                 disabled={index === orderedPhotos.length - 1}
                 className={fullscreenArrowButton}
-                onClick={() => step(1)}
+                onKeyDown={controls.gestures.onKeyDown}
+                onClick={() => {
+                  step(1)
+                }}
               >
                 <IconChevronRight className="size-5" strokeWidth={1.8} />
               </button>
@@ -238,5 +251,5 @@ export const RecipePhotoCarousel: React.FC<IRecipePhotoCarousel> = ({
         </FullscreenPhotoDialog>
       ) : null}
     </div>
-  );
-};
+  )
+}

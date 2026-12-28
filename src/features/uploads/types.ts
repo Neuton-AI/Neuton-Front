@@ -29,7 +29,7 @@ export type GroupPresignResponse = {
 
 export type MediaKind = 'receipt' | 'recipe'
 
-export type SourcePreview = {
+type SourcePreview = {
   storagePath: string
   contentType: 'image/webp'
   width: number

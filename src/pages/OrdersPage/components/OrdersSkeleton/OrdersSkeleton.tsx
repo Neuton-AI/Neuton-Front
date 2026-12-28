@@ -1,8 +1,12 @@
-import type React from "react";
+import type React from 'react'
 export const OrdersSkeleton: React.FC = () => {
   return (
-    <div role="status" aria-label="Loading orders" className="flex flex-col gap-3">
-      {[...Array(6)].map((_, i) => (
+    <div
+      role="status"
+      aria-label="Loading orders"
+      className="flex flex-col gap-3"
+    >
+      {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
           className="flex h-18.5 items-center gap-3 rounded-card border border-hairline bg-surface-canvas p-3"
@@ -17,5 +21,5 @@ export const OrdersSkeleton: React.FC = () => {
         </div>
       ))}
     </div>
-  );
-};
+  )
+}

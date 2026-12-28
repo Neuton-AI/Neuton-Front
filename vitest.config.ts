@@ -1,4 +1,4 @@
-import { defineConfig, mergeConfig, type ViteUserConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
 import viteConfig from './vite.config';
 
 /**
@@ -7,7 +7,7 @@ import viteConfig from './vite.config';
  * tests. Without this, `vitest.config.ts` silently gains its own copy.
  */
 export default mergeConfig(
-  viteConfig as ViteUserConfig,
+  viteConfig,
   defineConfig({
     test: {
       environment: 'jsdom',

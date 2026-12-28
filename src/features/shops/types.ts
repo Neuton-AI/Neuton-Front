@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 const shopPermissionKeys = [
   'orders.view',
   'orders.view_profit',
@@ -33,35 +35,35 @@ const shopPermissionKeys = [
   'team.demote_admin',
   'team.remove_member',
   'team.remove_admin',
-] as const;
+] as const
 
-export type ShopPermission = (typeof shopPermissionKeys)[number];
+export type ShopPermission = (typeof shopPermissionKeys)[number]
 
-export function isShopPermission(permission: string): permission is ShopPermission {
-  return shopPermissionKeys.some((key) => key === permission);
-}
+export const shopPermissionSchema = z.enum(shopPermissionKeys)
 
 export type Shop = {
-  id: string;
-  name: string;
-  slug: string;
-  currency: string;
-  timezone: string;
-  countryCode: string;
-  storeAddress: string | null;
-  targetProfitMargin: string;
-  hourlyLaborCost: string;
-  deliveryBaseFee: string;
-  createdAt: string;
-  updatedAt: string;
-};
+  id: string
+  name: string
+  slug: string
+  currency: string
+  timezone: string
+  countryCode: string
+  storeAddress: string | null
+  targetProfitMargin: string
+  hourlyLaborCost: string
+  deliveryBaseFee: string
+  createdAt: string
+  updatedAt: string
+}
 
-type SessionShopFields = 'id' | 'name' | 'currency' | 'timezone' | 'deliveryBaseFee';
-export type SessionShop = Pick<Shop, SessionShopFields> & Partial<Omit<Shop, SessionShopFields>>;
+type SessionShopFields =
+  'id' | 'name' | 'currency' | 'timezone' | 'deliveryBaseFee'
+export type SessionShop = Pick<Shop, SessionShopFields> &
+  Partial<Omit<Shop, SessionShopFields>>
 
 export type ShopMembership = {
-  shopId: string;
-  role: 'owner' | 'admin' | 'member';
-  shops: SessionShop;
-  permissions?: readonly ShopPermission[];
-};
+  shopId: string
+  role: 'owner' | 'admin' | 'member'
+  shops: SessionShop
+  permissions?: readonly ShopPermission[]
+}

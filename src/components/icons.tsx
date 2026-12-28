@@ -184,20 +184,6 @@ export const IconBag: React.FC<IIconBag> = ({ className, strokeWidth }) => {
   )
 }
 
-interface IIconUser {
-  className?: string
-  strokeWidth?: number
-}
-
-export const IconUser: React.FC<IIconUser> = ({ className, strokeWidth }) => {
-  return (
-    <svg aria-hidden="true" {...base(className, strokeWidth)}>
-      <path d="M4.17 17.5v-1.67a3.33 3.33 0 0 1 3.33-3.33h4.99a3.33 3.33 0 0 1 3.34 3.33v1.67" />
-      <circle cx="10" cy="5.83" r="3.33" />
-    </svg>
-  )
-}
-
 interface IIconPlus {
   className?: string
   strokeWidth?: number
@@ -224,20 +210,6 @@ export const IconCamera: React.FC<IIconCamera> = ({
     <svg aria-hidden="true" {...base(className, strokeWidth)}>
       <path d="M2.5 6.67h3.33L7.5 4.17h5l1.67 2.5h3.33v9.16a1 1 0 0 1-1 1h-14a1 1 0 0 1-1-1V6.67Z" />
       <circle cx="10" cy="10.83" r="3" />
-    </svg>
-  )
-}
-
-interface IIconFile {
-  className?: string
-  strokeWidth?: number
-}
-
-export const IconFile: React.FC<IIconFile> = ({ className, strokeWidth }) => {
-  return (
-    <svg aria-hidden="true" {...base(className, strokeWidth)}>
-      <path d="M11.67 2.5H5.83a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h8.34a1 1 0 0 0 1-1V5.83l-3.5-3.33Z" />
-      <path d="M11.67 2.5v3.33H15" />
     </svg>
   )
 }
@@ -342,23 +314,6 @@ export const IconBox: React.FC<IIconBox> = ({ className, strokeWidth }) => {
   )
 }
 
-interface IIconChefHat {
-  className?: string
-  strokeWidth?: number
-}
-
-export const IconChefHat: React.FC<IIconChefHat> = ({
-  className,
-  strokeWidth,
-}) => {
-  return (
-    <svg aria-hidden="true" {...base(className, strokeWidth)}>
-      <path d="M4.17 13.33h11.66v3.5a1 1 0 0 1-1 1h-9.66a1 1 0 0 1-1-1v-3.5Z" />
-      <path d="M4.17 13.33a2.83 2.83 0 0 1-.67-5.58A3.33 3.33 0 0 1 9.83 4a2.83 2.83 0 0 1 6.67 3.75 2.83 2.83 0 0 1 0 5.58" />
-    </svg>
-  )
-}
-
 interface IIconClose {
   className?: string
   strokeWidth?: number
@@ -434,25 +389,6 @@ export const IconEdit: React.FC<IIconEdit> = ({
   )
 }
 
-interface IIconRefresh {
-  className?: string
-  strokeWidth?: number
-}
-
-export const IconRefresh: React.FC<IIconRefresh> = ({
-  className,
-  strokeWidth,
-}) => {
-  return (
-    <svg aria-hidden="true" {...base(className, strokeWidth)}>
-      <path d="M16.67 8.33a6.67 6.67 0 0 0-11.66-2.5L3.33 7.5" />
-      <path d="M3.33 11.67a6.67 6.67 0 0 0 11.67 2.5l1.67-1.67" />
-      <path d="M3.33 3.33v4.17h4.17" />
-      <path d="M16.67 16.67v-4.17h-4.17" />
-    </svg>
-  )
-}
-
 interface IIconStore {
   className?: string
   strokeWidth?: number
@@ -482,43 +418,6 @@ export const IconLogout: React.FC<IIconLogout> = ({
       <path d="M12.5 6.67V3.33h-10v13.34h10v-3.34" />
       <path d="M8.33 10h9.34" />
       <path d="m14.17 6.67 3.5 3.33-3.5 3.33" />
-    </svg>
-  )
-}
-
-interface IIconGoogle {
-  className?: string
-  strokeWidth?: number
-}
-
-export const IconGoogle: React.FC<IIconGoogle> = ({
-  className,
-  strokeWidth,
-}) => {
-  return (
-    <svg aria-hidden="true" {...base(className, strokeWidth)}>
-      <path
-        fill="currentColor"
-        d="M10 18.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM10 2.5a7.5 7.5 0 0 0-5.77 2.38L3 3l4.5 4.5a7.5 7.5 0 0 0 1.53 4.23c0 2.15-.68 4.14-1.89 5.78A7.5 7.5 0 0 0 10 17.5a7.5 7.5 0 0 0 7.5-7.5h-2.5a5 5 0 0 1 0 10h-5a5 5 0 0 1 0-10h2.5a5 5 0 0 1 4.17 2.5A5 5 0 0 1 10 12.5 5 5 0 0 1 5 7.5v-2.5a5 5 0 0 1 5-5h5Z"
-        stroke="none"
-      />
-    </svg>
-  )
-}
-
-interface IIconApple {
-  className?: string
-  strokeWidth?: number
-}
-
-export const IconApple: React.FC<IIconApple> = ({ className, strokeWidth }) => {
-  return (
-    <svg aria-hidden="true" {...base(className, strokeWidth)}>
-      <path
-        fill="currentColor"
-        d="M17.5 10.83c0 3.64-2.96 6.67-6.5 6.67s-6.5-3.03-6.5-6.67 2.96-6.67 6.5-6.67 6.5 3.03 6.5 6.67ZM17.5 10.83c0 2.43-1.53 4.5-3.44 5.27a6.3 6.3 0 0 1-1.06 1.4c-.61.5-1.25.95-1.92 1.32a6.35 6.35 0 0 1-2.08.45c-1.71 0-3.23-.76-4.38-2.02-.68-.73-1.2-.15-1.83-.07a6.37 6.37 0 0 1-.72 2.5c0 .36.08.7.2.1.26-.12.55-.24.84-.37a6.3 6.3 0 0 0 1.92-1.06c.5-.61.95-1.25 1.32-1.92.52-.87.97-1.82 1.32-2.81.09-.26.17-.52.25-.78.1-.32.17-.67.23-1.02.05-.33.08-.67.08-1 0-4.71-3.81-8.5-8.5-8.5S2.5 4.12 2.5 8.83s3.81 8.5 8.5 8.5c2.17 0 4.16-.78 5.74-2.1L10 19l4.5-4.5a6.27 6.27 0 0 0 1.56-4.5Z"
-        stroke="none"
-      />
     </svg>
   )
 }

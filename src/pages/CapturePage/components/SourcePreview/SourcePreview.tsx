@@ -1,34 +1,36 @@
-import type React from "react";
-import { useState } from "react";
+import type React from 'react'
+import { useState } from 'react'
 
-export type PreviewSource = {
-  id: string;
-  file: File;
-  previewUrl: string | null;
-};
+type PreviewSource = {
+  id: string
+  file: File
+  previewUrl: string | null
+}
 
 interface ISourcePreview {
-  source: PreviewSource;
-  thumbnail?: boolean;
+  source: PreviewSource
+  thumbnail?: boolean
 }
 
 export const SourcePreview: React.FC<ISourcePreview> = ({
   source,
   thumbnail = false,
 }) => {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(false)
   if (source.previewUrl && !failed)
     return (
       <img
         src={source.previewUrl}
-        alt={thumbnail ? "" : "Selected document preview"}
+        alt={thumbnail ? '' : 'Selected document preview'}
         className="capture-source-image"
-        onError={() => setFailed(true)}
+        onError={() => {
+          setFailed(true)
+        }}
       />
-    );
+    )
   return (
     <div
-      className={`capture-file-card${thumbnail ? " capture-file-card--small" : ""}`}
+      className={`capture-file-card${thumbnail ? ' capture-file-card--small' : ''}`}
     >
       <svg
         width="40"
@@ -44,7 +46,7 @@ export const SourcePreview: React.FC<ISourcePreview> = ({
           strokeLinejoin="round"
         />
       </svg>
-      <span>{source.file.type === "application/pdf" ? "PDF" : "Image"}</span>
+      <span>{source.file.type === 'application/pdf' ? 'PDF' : 'Image'}</span>
       {!thumbnail && (
         <>
           <strong>{source.file.name}</strong>
@@ -54,5 +56,5 @@ export const SourcePreview: React.FC<ISourcePreview> = ({
         </>
       )}
     </div>
-  );
-};
+  )
+}

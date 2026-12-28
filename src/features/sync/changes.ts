@@ -1,10 +1,41 @@
-import {
-  apiFetch,
-  type RequestOptions,
-  refreshDeniedShopAccess,
-} from '@/lib/api'
+import { z } from 'zod'
+import { kindSchema } from '@/features/sync/responseSchemas'
+import { type RequestOptions, refreshDeniedShopAccess } from '@/lib/api'
+import { apiFetchJson } from '@/lib/apiResponse'
 import * as store from './store'
 import type { Kind, Scope } from './types'
+
+const changesResponseSchema = z.union([
+  z.looseObject({
+    status: z.literal('reset'),
+    accessKey: z.string(),
+    kinds: z.array(kindSchema),
+  }),
+  z.looseObject({
+    cursor: z.string(),
+    accessKey: z.string(),
+    status: z.literal('changes'),
+    kinds: z.array(kindSchema),
+    documents: z.array(
+      z.looseObject({
+        kind: kindSchema,
+        id: z.string(),
+        updatedAt: z.number(),
+        deleted: z.boolean().optional(),
+      }),
+    ),
+    page: z
+      .looseObject({
+        through: z.string(),
+        after: z.looseObject({
+          revision: z.string(),
+          kind: kindSchema,
+          id: z.string(),
+        }),
+      })
+      .nullable(),
+  }),
+])
 
 export type DocumentChange = {
   kind: Kind
@@ -37,11 +68,15 @@ export async function readChanges(
   let refreshAll = false
   const documents: DocumentChange[] = []
   for (;;) {
-    const result: ChangesResult = await apiFetch('/sync/changes', {
-      ...context,
-      method: 'POST',
-      body: { cursor, accessKey, page: page ?? undefined },
-    })
+    const result: ChangesResult = await apiFetchJson(
+      '/sync/changes',
+      {
+        ...context,
+        method: 'POST',
+        body: { cursor, accessKey, page: page ?? undefined },
+      },
+      changesResponseSchema,
+    )
     if (result.status === 'reset') {
       await refreshDeniedShopAccess(true)
       context.signal?.throwIfAborted()

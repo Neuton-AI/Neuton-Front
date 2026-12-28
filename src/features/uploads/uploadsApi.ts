@@ -20,13 +20,17 @@ export function signedDownloadOptions(
   return {
     queryKey: uploadsKeys.signedDownloadUrl(shopId, storagePath),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      apiFetchJson('/uploads/download-url', signedDownloadSchema, {
-        method: 'POST',
-        userId,
-        shopId,
-        signal,
-        body: { path: storagePath },
-      }),
+      apiFetchJson(
+        '/uploads/download-url',
+        {
+          method: 'POST',
+          userId,
+          shopId,
+          signal,
+          body: { path: storagePath },
+        },
+        signedDownloadSchema,
+      ),
     staleTime: 50 * 60 * 1000,
     gcTime: 50 * 60 * 1000,
   }

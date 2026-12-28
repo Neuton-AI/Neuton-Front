@@ -1,16 +1,16 @@
-import type React from "react";
-import { Carousel } from "@/components/Carousel/Carousel";
-import { useCarousel } from "@/components/Carousel/Carousel.module";
-import { IconClose } from "@/components/icons";
-import { CaptureDialog } from "../CaptureDialog/CaptureDialog";
-import type { CapturePageModel } from "../../CapturePage.module";
-import { CaptureReviewActions } from "./CaptureReviewActions/CaptureReviewActions";
-import { SourcePreview } from "../SourcePreview/SourcePreview";
+import type React from 'react'
+import { Carousel } from '@/components/Carousel/Carousel'
+import { useCarousel } from '@/components/Carousel/Carousel.module'
+import { IconClose } from '@/components/icons'
+import type { CapturePageModel } from '../../CapturePage.module'
+import { CaptureDialog } from '../CaptureDialog/CaptureDialog'
+import { SourcePreview } from '../SourcePreview/SourcePreview'
+import { CaptureReviewActions } from './CaptureReviewActions/CaptureReviewActions'
 
 interface ICaptureReview {
-  model: CapturePageModel;
-  instant: boolean;
-  setInstant: (instant: boolean) => void;
+  model: CapturePageModel
+  instant: boolean
+  setInstant: (instant: boolean) => void
 }
 
 export const CaptureReview: React.FC<ICaptureReview> = ({
@@ -18,15 +18,15 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
   instant,
   setInstant,
 }) => {
-  const sources = model.reviewSources;
+  const sources = model.reviewSources
   const review = useCarousel({
     index: model.reviewIndex,
     count: sources.length,
     setIndex: model.setReviewIndex,
     setInstant,
-  });
+  })
   const selected =
-    model.reviewIndex === null ? null : sources[model.reviewIndex];
+    model.reviewIndex === null ? null : (sources.at(model.reviewIndex) ?? null)
   return (
     <CaptureDialog
       open={model.reviewIndex !== null}
@@ -66,7 +66,9 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
         <button
           type="button"
           disabled={model.reviewIndex === 0}
-          onClick={() => review.step(-1)}
+          onClick={() => {
+            review.step(-1)
+          }}
         >
           ← Previous
         </button>
@@ -76,7 +78,9 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
         <button
           type="button"
           disabled={model.reviewIndex === sources.length - 1}
-          onClick={() => review.step(1)}
+          onClick={() => {
+            review.step(1)
+          }}
         >
           Next →
         </button>
@@ -98,5 +102,5 @@ export const CaptureReview: React.FC<ICaptureReview> = ({
         Done
       </button>
     </CaptureDialog>
-  );
-};
+  )
+}

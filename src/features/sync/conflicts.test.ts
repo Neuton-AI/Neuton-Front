@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { requireTestValue } from '@/test/requireTestValue'
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 import { resolveDocumentConflict } from './conflicts'
@@ -40,8 +42,9 @@ it.each(['local', 'server'] as const)(
   'resolves a field using %s and rebases the durable request',
   async (choice) => {
     await resolveDocumentConflict(document.key, 'merchantName', choice)
-    const saved = await store.get<LocalDocument>('documents', document.key)
+    const saved = await store.getDocument(document.key)
     const [write] = await store.writes(document.scope)
+    assert.ok(write)
     const name = choice === 'local' ? 'Mine' : 'Theirs'
     expect(saved?.data.merchantName).toBe(name)
     expect(saved?.conflicts).toEqual([])
@@ -62,9 +65,7 @@ it('retains remotely deleted work until deletion is explicitly accepted', async 
   ).rejects.toThrow()
   expect(await store.writes(document.scope)).toHaveLength(1)
   await resolveDocumentConflict(document.key, '$deleted', 'server')
-  expect(
-    (await store.get<LocalDocument>('documents', document.key))?.deleted,
-  ).toBe(true)
+  expect((await store.getDocument(document.key))?.deleted).toBe(true)
   expect(await store.writes(document.scope)).toEqual([])
 })
 it('resolving a conflicting field does not overwrite an incoming change to another field', async () => {
@@ -79,13 +80,17 @@ it('resolving a conflicting field does not overwrite an incoming change to anoth
       scope: document.scope,
       documentKey: document.key,
       updatedAt: 100,
+      operation: 'edit',
       method: 'PATCH',
       path: '/receipts/receipt',
       body: { merchantName: 'Mine', totalAmount: 10 },
-    })
+      baseVersion: 50,
+    } satisfies PendingWrite)
   })
   await resolveDocumentConflict(document.key, 'merchantName', 'local')
-  expect((await store.writes(document.scope))[0].body).toEqual({
+  expect(
+    requireTestValue((await store.writes(document.scope))[0]).body,
+  ).toEqual({
     merchantName: 'Mine',
     totalAmount: 25,
   })

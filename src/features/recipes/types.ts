@@ -3,18 +3,18 @@ import type { DocumentSource } from '@/features/uploads/types'
 export type RecipeStatus =
   'pending' | 'processing' | 'unverified' | 'verified' | 'failed'
 
-export type RecipeOrderPricing = {
+type RecipeOrderPricing = {
   unitPrice: string
   unitCost: string
   costComplete: boolean
 }
 
-export type RecipeOrderPricingError = {
+type RecipeOrderPricingError = {
   code: 'INVALID_RECIPE_YIELD' | 'ORDER_PRICING_UNAVAILABLE'
   message: string
 }
 
-export type RecipeOrderPricingResult = {
+type RecipeOrderPricingResult = {
   orderPricing: RecipeOrderPricing | null
   orderPricingError: RecipeOrderPricingError | null
 }
@@ -102,28 +102,6 @@ export type ManualProductInput = Omit<BarcodePriceInput, 'barcode'> & {
   price: number
   packageSize: number
   packageUnit: 'g' | 'kg' | 'ml' | 'l' | 'pcs'
-}
-
-export type ManualProduct = {
-  id: string
-  name: string
-  rawMaterialName: string
-}
-
-export type ManualProductUsage = {
-  baseUnit: string
-  baseUnitAmount: number
-}
-
-export type BarcodePrice = {
-  id: string
-  rawName: string
-  rawMaterialName: string
-  rawSrcUnit: string
-  quantity: number
-  baseUnit: string
-  baseUnitAmount: number | string
-  baseUnitCost: number | string
 }
 
 export type RecipeCosting = {

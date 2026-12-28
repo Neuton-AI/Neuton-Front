@@ -23,7 +23,7 @@ export type ReceiptSummary = Receipt & {
   localUpload?: boolean
 }
 
-export type ReceiptItem = {
+type ReceiptItem = {
   id: string
   shopId: string
   receiptId: string

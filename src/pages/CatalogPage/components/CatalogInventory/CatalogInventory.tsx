@@ -9,7 +9,7 @@ interface IInventoryTile {
   item: Item
 }
 
-export const InventoryTile: React.FC<IInventoryTile> = ({ item }) => {
+const InventoryTile: React.FC<IInventoryTile> = ({ item }) => {
   return (
     <div className="flex aspect-square flex-col gap-2 rounded-card bg-surface-card p-3">
       <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-input bg-surface-canvas">

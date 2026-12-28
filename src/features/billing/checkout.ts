@@ -1,6 +1,20 @@
 import type { Paddle, PaddleEventData } from '@paddle/paddle-js'
-import { ApiError, apiFetch } from '@/lib/api'
+import { z } from 'zod'
+import { ApiError } from '@/lib/api'
+import { apiFetchJson } from '@/lib/apiResponse'
 import type { PaidPlan } from './usage'
+
+const checkoutResultSchema = z.union([
+  z.looseObject({
+    status: z.literal('ready'),
+    transactionId: z.string(),
+    environment: z.enum(['sandbox', 'live']),
+    clientToken: z.string(),
+  }),
+  z.looseObject({
+    status: z.enum(['pending', 'existing', 'closed']),
+  }),
+]) satisfies z.ZodType<CheckoutResult>
 
 type ReadyCheckout = {
   status: 'ready'
@@ -24,19 +38,29 @@ export function requestCheckout(
   billingEmail?: string,
   verifyOnly?: boolean,
 ) {
-  return apiFetch<CheckoutResult>('/billing/checkout', {
-    ...scope,
-    method: 'POST',
-    body: { plan, billingEmail, verifyOnly },
-  })
+  return apiFetchJson(
+    '/billing/checkout',
+    {
+      ...scope,
+      method: 'POST',
+      body: { plan, billingEmail, verifyOnly },
+    },
+    checkoutResultSchema,
+  )
 }
 
 export function cancelCheckout(scope: Scope, checkoutId: string) {
-  return apiFetch<{ status: 'pending' | 'closed' }>('/billing/checkout', {
-    ...scope,
-    method: 'DELETE',
-    body: { checkoutId },
-  })
+  return apiFetchJson(
+    '/billing/checkout',
+    {
+      ...scope,
+      method: 'DELETE',
+      body: { checkoutId },
+    },
+    z.looseObject({
+      status: z.enum(['pending', 'closed']),
+    }),
+  )
 }
 
 export async function loadCheckout(

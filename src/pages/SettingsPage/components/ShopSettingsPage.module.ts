@@ -1,189 +1,185 @@
-import type { FormField } from "@/components/FormFields/schema";
-import { validateFields } from "@/components/FormFields/schema";
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import type { FormField } from '@/components/FormFields/schema'
+import { validateFields } from '@/components/FormFields/schema'
 import {
   useAuth,
   useCurrentShop,
   useShopMemberships,
-} from "@/features/auth/auth";
+} from '@/features/auth/auth'
 import {
   useDeleteShop,
   useShopSettings,
   useUpdateShop,
-} from "@/features/shops/shopsApi";
-import { toNumber } from "@/lib/format";
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+} from '@/features/shops/shopsApi'
+import { toNumber } from '@/lib/format'
+import { runInBackground } from '@/lib/runInBackground'
 
 export type ShopSettingsFormValues = {
-  storeAddress: string;
-  targetProfitMargin: string;
-  hourlyLaborCost: string;
-  deliveryBaseFee: string;
-};
+  storeAddress: string
+  targetProfitMargin: string
+  hourlyLaborCost: string
+  deliveryBaseFee: string
+}
 
 export type ShopSettingsNotice = {
-  tone: "success" | "error";
-  message: string;
-};
+  tone: 'success' | 'error'
+  message: string
+}
 
 const SHOP_SETTINGS_FIELDS: readonly FormField<ShopSettingsFormValues>[] = [
   {
-    kind: "input",
-    name: "storeAddress",
-    id: "shop-address",
-    label: "Store address",
+    kind: 'input',
+    name: 'storeAddress',
+    id: 'shop-address',
+    label: 'Store address',
     dense: true,
-    placeholder: "18 Market Street, Riverside",
+    placeholder: '18 Market Street, Riverside',
     maxLength: 300,
   },
   {
-    kind: "input",
-    name: "targetProfitMargin",
-    id: "shop-margin",
-    label: "Target profit margin",
+    kind: 'input',
+    name: 'targetProfitMargin',
+    id: 'shop-margin',
+    label: 'Target profit margin',
     dense: true,
-    type: "number",
-    inputMode: "decimal",
+    type: 'number',
+    inputMode: 'decimal',
     min: 0,
     max: 999,
     step: 0.5,
   },
   {
-    kind: "input",
-    name: "hourlyLaborCost",
-    id: "shop-labor",
-    label: "Hourly labor cost",
+    kind: 'input',
+    name: 'hourlyLaborCost',
+    id: 'shop-labor',
+    label: 'Hourly labor cost',
     dense: true,
-    type: "number",
-    inputMode: "decimal",
+    type: 'number',
+    inputMode: 'decimal',
     min: 0,
     step: 0.25,
   },
   {
-    kind: "input",
-    name: "deliveryBaseFee",
-    id: "shop-base-fee",
-    label: "Default delivery fee",
+    kind: 'input',
+    name: 'deliveryBaseFee',
+    id: 'shop-base-fee',
+    label: 'Default delivery fee',
     dense: true,
-    type: "number",
-    inputMode: "decimal",
+    type: 'number',
+    inputMode: 'decimal',
     required: true,
     min: 0,
     max: 100_000,
     step: 0.01,
   },
-];
+]
 
 export function getCurrencySymbol(currency: string): string {
   try {
-    const parts = new Intl.NumberFormat("en-US", {
-      style: "currency",
+    const parts = new Intl.NumberFormat('en-US', {
+      style: 'currency',
       currency,
-      currencyDisplay: "narrowSymbol",
-    }).formatToParts(0);
-    const symbol = parts.find((part) => part.type === "currency")?.value;
-    if (symbol) return symbol;
+      currencyDisplay: 'narrowSymbol',
+    }).formatToParts(0)
+    const symbol = parts.find((part) => part.type === 'currency')?.value
+    if (symbol) return symbol
   } catch {
-    void 0;
+    void 0
   }
-  return currency;
+  return currency
 }
 
 export function useShopSettingsPage() {
-  const { user, userId } = useAuth();
+  const { user, userId } = useAuth()
   const { memberships, activeShopId, hasPermission } = useShopMemberships(
     user?.id,
-  );
-  const activeShop = useCurrentShop(memberships, activeShopId);
-  const navigate = useNavigate();
+  )
+  const activeShop = useCurrentShop(memberships, activeShopId)
+  const navigate = useNavigate()
 
   const role = memberships.find(
     (membership) => membership.shopId === activeShopId,
-  )?.role;
-  const canEditSettings = hasPermission("settings.edit");
-  const canDelete = role === "owner" && Boolean(activeShopId);
+  )?.role
+  const canEditSettings = hasPermission('settings.edit')
+  const canDelete = role === 'owner' && Boolean(activeShopId)
 
-  const shopQuery = useShopSettings(userId, activeShopId);
-  const updateShop = useUpdateShop(userId, activeShopId);
-  const deleteShop = useDeleteShop(userId, activeShopId);
+  const shopQuery = useShopSettings(userId, activeShopId)
+  const updateShop = useUpdateShop(userId, activeShopId)
+  const deleteShop = useDeleteShop(userId, activeShopId)
 
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const seededShopIdRef = useRef<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const seededShopIdRef = useRef<string | null>(null)
 
-  const [notice, setNotice] = useState<ShopSettingsNotice | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [typedName, setTypedName] = useState("");
-  const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ShopSettingsNotice | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [typedName, setTypedName] = useState('')
+  const [deleteMessage, setDeleteMessage] = useState<string | null>(null)
 
   const [formValues, setFormValues] = useState<ShopSettingsFormValues>({
-    storeAddress: "",
-    targetProfitMargin: "",
-    hourlyLaborCost: "",
-    deliveryBaseFee: "",
-  });
+    storeAddress: '',
+    targetProfitMargin: '',
+    hourlyLaborCost: '',
+    deliveryBaseFee: '',
+  })
 
   useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
+    headingRef.current?.focus()
+  }, [])
 
-  const shop = shopQuery.data?.shop ?? null;
+  const shop = shopQuery.data?.shop ?? null
 
   useEffect(() => {
-    if (!shop || seededShopIdRef.current === shop.id) return;
-    seededShopIdRef.current = shop.id;
+    if (!shop || seededShopIdRef.current === shop.id) return
+    seededShopIdRef.current = shop.id
     setFormValues({
-      storeAddress: shop.storeAddress ?? "",
+      storeAddress: shop.storeAddress ?? '',
       targetProfitMargin: toNumber(shop.targetProfitMargin).toString(),
       hourlyLaborCost: toNumber(shop.hourlyLaborCost).toFixed(2),
       deliveryBaseFee: toNumber(shop.deliveryBaseFee).toFixed(2),
-    });
-  }, [shop]);
+    })
+  }, [shop])
 
-  const resolvedShopName = shop?.name ?? activeShop?.name;
-  const shopName = resolvedShopName ?? "";
+  const resolvedShopName = shop?.name ?? activeShop?.name
+  const shopName = resolvedShopName ?? ''
 
-  const resolvedCurrency = shop?.currency ?? activeShop?.currency;
-  const currency = resolvedCurrency ?? "USD";
-  const currencySymbol = getCurrencySymbol(currency);
+  const resolvedCurrency = shop?.currency ?? activeShop?.currency
+  const currency = resolvedCurrency ?? 'USD'
+  const currencySymbol = getCurrencySymbol(currency)
 
-  const resolvedTimezone = shop?.timezone ?? activeShop?.timezone;
-  const timezone = resolvedTimezone ?? "";
+  const resolvedTimezone = shop?.timezone ?? activeShop?.timezone
+  const timezone = resolvedTimezone ?? ''
 
-  const subtitleParts = [shopName, currency, timezone].filter(Boolean);
+  const subtitleParts = [shopName, currency, timezone].filter(Boolean)
   const subtitle =
-    subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined;
+    subtitleParts.length > 0 ? subtitleParts.join(' · ') : undefined
 
-  let errorMessage: string | null = null;
-  if (shopQuery.error instanceof Error) {
-    errorMessage = shopQuery.error.message;
-  } else if (shopQuery.error) {
-    errorMessage = "Could not load shop settings.";
-  }
+  const errorMessage = shopQuery.error?.message ?? null
 
   const handleFieldChange = (
     name: keyof ShopSettingsFormValues,
     value: string,
   ) => {
-    setFormValues((prev) => ({ ...prev, [name]: value }));
-  };
+    setFormValues((prev) => ({ ...prev, [name]: value }))
+  }
 
   const handleRetry = () => {
-    void shopQuery.refetch();
-  };
+    runInBackground(shopQuery.refetch())
+  }
 
   const save = async (event: React.FormEvent) => {
-    event.preventDefault();
+    event.preventDefault()
     if (!userId || !activeShopId || !canEditSettings || updateShop.isPending) {
-      return;
+      return
     }
 
-    setNotice(null);
+    setNotice(null)
     const validationError = Object.values(
       validateFields(SHOP_SETTINGS_FIELDS, formValues),
-    )[0];
+    )[0]
     if (validationError) {
-      setNotice({ tone: "error", message: String(validationError) });
-      return;
+      setNotice({ tone: 'error', message: validationError })
+      return
     }
 
     try {
@@ -192,49 +188,49 @@ export function useShopSettingsPage() {
         targetProfitMargin: Number(formValues.targetProfitMargin),
         hourlyLaborCost: Number(formValues.hourlyLaborCost),
         deliveryBaseFee: Number(formValues.deliveryBaseFee),
-      });
-      setNotice({ tone: "success", message: "Shop settings saved." });
+      })
+      setNotice({ tone: 'success', message: 'Shop settings saved.' })
     } catch (cause) {
       setNotice({
-        tone: "error",
+        tone: 'error',
         message:
           cause instanceof Error
             ? cause.message
-            : "Could not save shop settings.",
-      });
+            : 'Could not save shop settings.',
+      })
     }
-  };
+  }
 
   const confirmDeleteDisabled =
-    typedName !== shopName || deleteShop.isPending || !shopName;
+    typedName !== shopName || deleteShop.isPending || !shopName
 
   const openDelete = () => {
-    setTypedName("");
-    setDeleteMessage(null);
-    setDeleteOpen(true);
-  };
+    setTypedName('')
+    setDeleteMessage(null)
+    setDeleteOpen(true)
+  }
 
   const closeDelete = () => {
-    if (deleteShop.isPending) return;
-    setDeleteOpen(false);
-    setTypedName("");
-    setDeleteMessage(null);
-  };
+    if (deleteShop.isPending) return
+    setDeleteOpen(false)
+    setTypedName('')
+    setDeleteMessage(null)
+  }
 
   const confirmDelete = async () => {
-    if (confirmDeleteDisabled) return;
+    if (confirmDeleteDisabled) return
     try {
-      await deleteShop.mutateAsync(typedName);
-      setDeleteOpen(false);
-      setTypedName("");
-      setDeleteMessage(null);
-      navigate("/settings", { replace: true });
+      await deleteShop.mutateAsync(typedName)
+      setDeleteOpen(false)
+      setTypedName('')
+      setDeleteMessage(null)
+      navigate('/settings', { replace: true })
     } catch (cause) {
       setDeleteMessage(
-        cause instanceof Error ? cause.message : "Could not delete this shop.",
-      );
+        cause instanceof Error ? cause.message : 'Could not delete this shop.',
+      )
     }
-  };
+  }
 
   return {
     activeShopId,
@@ -264,7 +260,5 @@ export function useShopSettingsPage() {
     openDelete,
     closeDelete,
     confirmDelete,
-  };
+  }
 }
-
-export type ShopSettingsPageModel = ReturnType<typeof useShopSettingsPage>;

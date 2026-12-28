@@ -1,7 +1,7 @@
 import type { OrderDetailItem } from '@/features/orders/types'
 import type { Recipe } from '@/features/recipes/types'
 
-export type NewSelection = {
+type NewSelection = {
   recipeId: string
   quantity: number
   baselineUnitPrice: string
