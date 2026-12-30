@@ -18,6 +18,7 @@ import {
   TracingInstrumentation,
 } from '@grafana/faro-web-tracing'
 import { matchPath } from 'react-router-dom'
+import { ApiError, parseDiagnosticId } from './api'
 
 export const browserFailure = {
   render: {
@@ -63,6 +64,7 @@ const spanId = /^(?!0{16}$)[a-f0-9]{16}$/
 const traceTime = /^\d{1,20}$/
 const resourceEventName = 'faro.performance.resource'
 const uploadEventName = 'browser_upload_completed'
+const customerActionEventName = 'neuton.customer_action'
 const maxBatchBytes = 48_000
 const safeIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const diagnosticIdPattern =
@@ -148,6 +150,45 @@ export function recordUploadTelemetry(record: UploadTelemetryEvent): void {
   }
 }
 
+const customerActionOperations = [
+  'auth.sign_in',
+  'auth.sign_up',
+  'auth.google_start',
+  'billing.checkout',
+] as const
+const customerActionStages = [
+  'submit',
+  'confirm',
+  'redirect',
+  'prepare',
+  'launch',
+  'overlay',
+  'verify',
+  'cancel',
+] as const
+const customerActionOutcomes = [
+  'succeeded',
+  'rejected',
+  'failed',
+  'unconfirmed',
+  'canceled',
+  'ready',
+  'pending',
+  'existing',
+  'closed',
+  'launched',
+  'dismissed',
+  'completed',
+] as const
+
+type CustomerAction = {
+  operation: (typeof customerActionOperations)[number]
+  stage: (typeof customerActionStages)[number]
+  outcome: (typeof customerActionOutcomes)[number]
+  httpStatus?: number | undefined
+  diagnosticId?: string | undefined
+}
+
 type ResourceSpans = NonNullable<TraceEvent['resourceSpans']>[number]
 type Span = NonNullable<ResourceSpans['scopeSpans'][number]['spans']>[number]
 
@@ -172,6 +213,59 @@ export function getPageRoute(pathname: string): string | undefined {
   const path = decodePath(pathname)
   if (path === undefined || sensitivePage.test(path)) return
   return pageRoutes.find((route) => matchPath(route, pathname)) ?? '/unmatched'
+}
+
+function getCustomerActionRoute(pathname: string): string | undefined {
+  const path = decodePath(pathname)
+  if (path && /^\/(?:signin|signup)\/*$/i.test(path))
+    return path.replace(/\/+$/, '').toLowerCase()
+  return getPageRoute(pathname)
+}
+
+function readAllowlisted<T extends string>(
+  raw: unknown,
+  allowed: readonly T[],
+): T | undefined {
+  return allowed.find((candidate) => candidate === raw)
+}
+
+export function customerActionFailure(
+  error: unknown,
+): Pick<CustomerAction, 'outcome' | 'httpStatus' | 'diagnosticId'> {
+  if (error instanceof DOMException && error.name === 'AbortError')
+    return { outcome: 'canceled' }
+  if (!(error instanceof ApiError)) return { outcome: 'failed' }
+  const httpStatus = getResourceStatus(error.status)
+  return {
+    outcome:
+      httpStatus !== undefined && httpStatus >= 400 && httpStatus < 500
+        ? 'rejected'
+        : 'failed',
+    httpStatus,
+    diagnosticId: error.diagnosticId,
+  }
+}
+
+export function recordCustomerAction(
+  action: CustomerAction,
+  startedAt: number,
+): void {
+  if (!getCustomerActionRoute(location.pathname) || !Object.hasOwn(faro, 'api'))
+    return
+
+  try {
+    const { operation, stage, outcome, httpStatus, diagnosticId } = action
+    faro.api.pushEvent(customerActionEventName, {
+      operation,
+      stage,
+      outcome,
+      durationMs: String(Math.round(performance.now() - startedAt)),
+      ...(httpStatus !== undefined && { httpStatus: String(httpStatus) }),
+      ...(diagnosticId !== undefined && { diagnosticId }),
+    })
+  } catch {
+    return
+  }
 }
 
 function getResourceRoute(raw: unknown, origin: string): string | undefined {
@@ -333,6 +427,47 @@ function prepareUploadEvent(
   }
 }
 
+function prepareCustomerAction(
+  item: TransportItem,
+  context: EventAttributes,
+  route: string,
+) {
+  const { payload } = item
+  if (!('name' in payload) || payload.name !== customerActionEventName) return
+  const timestamp = readUtcTimestamp(payload.timestamp)
+  if (!timestamp) return
+
+  const attributes = payload.attributes
+  const operation = readAllowlisted(
+    attributes?.operation,
+    customerActionOperations,
+  )
+  const stage = readAllowlisted(attributes?.stage, customerActionStages)
+  const outcome = readAllowlisted(attributes?.outcome, customerActionOutcomes)
+  const durationMs = getDuration(attributes?.durationMs)
+  if (!operation || !stage || !outcome || durationMs === undefined) return
+
+  const httpStatus = getResourceStatus(attributes?.httpStatus)
+  const diagnosticId = parseDiagnosticId(attributes?.diagnosticId)
+  return {
+    name: customerActionEventName,
+    timestamp,
+    attributes: {
+      ...context,
+      event: 'browser_customer_action',
+      level:
+        outcome === 'failed' || outcome === 'unconfirmed' ? 'warn' : 'info',
+      operation,
+      stage,
+      outcome,
+      route,
+      durationMs,
+      ...(httpStatus !== undefined && { httpStatus: String(httpStatus) }),
+      ...(diagnosticId !== undefined && { diagnosticId }),
+    },
+  }
+}
+
 function prepareException(
   item: TransportItem,
   context: EventAttributes,
@@ -483,19 +618,25 @@ function prepareBrowserItems(
 
   return (item) => {
     try {
-      if (!getPageRoute(location.pathname)) return null
+      const { type } = item
+      const customerAction =
+        type === TransportItemType.EVENT &&
+        'name' in item.payload &&
+        item.payload.name === customerActionEventName
+      const readRoute = customerAction ? getCustomerActionRoute : getPageRoute
+      if (!readRoute(location.pathname)) return null
       const page = parseUrl(item.meta.page?.url)
       if (!page || page.origin !== origin || page.username || page.password)
         return null
-      const route = getPageRoute(page.pathname)
+      const route = readRoute(page.pathname)
       if (!route) return null
       const meta = { app, page: { url: origin + route } }
 
-      const { type } = item
       let payload: TransportItem['payload'] | undefined
       if (type === TransportItemType.EXCEPTION)
         payload = prepareException(item, context, route)
-      if (type === TransportItemType.EVENT) {
+      if (customerAction) payload = prepareCustomerAction(item, context, route)
+      else if (type === TransportItemType.EVENT) {
         payload =
           prepareUploadEvent(item, context, route) ??
           (resourceSampled ? prepareResource(item, context, origin) : undefined)

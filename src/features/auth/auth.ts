@@ -28,6 +28,7 @@ import {
 } from '@/lib/api'
 import { apiFetchJson } from '@/lib/apiResponse'
 import { runInBackground } from '@/lib/runInBackground'
+import { customerActionFailure, recordCustomerAction } from '@/lib/telemetry'
 import type { GooglePurpose } from './google-return'
 
 const deviceSessionsSchema = z.looseObject({
@@ -356,8 +357,9 @@ async function authenticate(
   if (signingOut) await signingOut.catch(() => undefined)
   const started = ++revision
   await apiFetch(path, { method: 'POST', body })
-  if (started !== revision) return
+  if (started !== revision) return false
   await confirmSignedInSession(notifyOtherTabs)
+  return true
 }
 
 async function confirmSignedInSession(notifyOtherTabs: boolean) {
@@ -374,10 +376,39 @@ async function confirmSignedInSession(notifyOtherTabs: boolean) {
   if (notifyOtherTabs) channel?.postMessage('changed')
 }
 
+async function authenticateWithPassword(
+  path: '/auth/signin' | '/auth/signup',
+  credentials: Credentials & { fullName?: string },
+) {
+  const operation = path === '/auth/signin' ? 'auth.sign_in' : 'auth.sign_up'
+  const startedAt = performance.now()
+  try {
+    const confirmed = await authenticate(path, credentials)
+    recordCustomerAction(
+      {
+        operation,
+        stage: confirmed ? 'confirm' : 'submit',
+        outcome: confirmed ? 'succeeded' : 'canceled',
+      },
+      startedAt,
+    )
+  } catch (error) {
+    const unconfirmed =
+      error instanceof ApiError && error.code === 'SESSION_CONFIRMATION_FAILED'
+    recordCustomerAction(
+      unconfirmed
+        ? { operation, stage: 'confirm', outcome: 'unconfirmed' }
+        : { operation, stage: 'submit', ...customerActionFailure(error) },
+      startedAt,
+    )
+    throw error
+  }
+}
+
 export const signIn = (credentials: Credentials) =>
-  authenticate('/auth/signin', credentials)
+  authenticateWithPassword('/auth/signin', credentials)
 export const signUp = (credentials: Credentials & { fullName: string }) =>
-  authenticate('/auth/signup', credentials)
+  authenticateWithPassword('/auth/signup', credentials)
 
 export async function googleSignInAvailable() {
   return (
@@ -403,22 +434,34 @@ export async function startGoogleSignIn(
   signal: AbortSignal,
   purpose: GooglePurpose = 'sign_in',
 ) {
-  const current = purpose === 'link' ? requireCurrentSession() : null
-  resetCsrf()
-  const { authorizationUrl } = await apiFetchJson(
-    '/auth/google/start',
-    {
-      method: 'POST',
-      body: { purpose },
-      sessionId: current?.session.id,
-      signal: requestScopeSignal(current?.user.id, undefined, signal),
-    },
-    z.looseObject({
-      authorizationUrl: z.string(),
-    }),
-  )
-  signal.throwIfAborted()
-  window.location.assign(authorizationUrl)
+  const startedAt = performance.now()
+  const operation = 'auth.google_start'
+  const stage = 'redirect'
+  try {
+    const current = purpose === 'link' ? requireCurrentSession() : null
+    resetCsrf()
+    const { authorizationUrl } = await apiFetchJson(
+      '/auth/google/start',
+      {
+        method: 'POST',
+        body: { purpose },
+        sessionId: current?.session.id,
+        signal: requestScopeSignal(current?.user.id, undefined, signal),
+      },
+      z.looseObject({
+        authorizationUrl: z.string(),
+      }),
+    )
+    signal.throwIfAborted()
+    window.location.assign(authorizationUrl)
+    recordCustomerAction({ operation, stage, outcome: 'launched' }, startedAt)
+  } catch (error) {
+    recordCustomerAction(
+      { operation, stage, ...customerActionFailure(error) },
+      startedAt,
+    )
+    throw error
+  }
 }
 
 export async function completeGoogleSignIn(

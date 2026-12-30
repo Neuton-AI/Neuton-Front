@@ -2,7 +2,7 @@ import { STORAGE_KEY, type TraceEvent } from '@grafana/faro-web-sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { reportRenderError } from '@/components/ErrorBoundary/reportRenderError'
-import { initializeBrowserTelemetry } from './telemetry'
+import { initializeBrowserTelemetry, recordCustomerAction } from './telemetry'
 
 const collector = 'https://collector.test/collect/public-test-key'
 const privateValue = 'private-faro-canary'
@@ -301,15 +301,98 @@ describe('browser telemetry over Faro FetchTransport', () => {
       false,
     )
 
+    const diagnosticId = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
+    const customerAction = 'neuton.customer_action'
+    const rejectedSignIn = {
+      operation: 'auth.sign_in',
+      stage: 'submit',
+      outcome: 'rejected',
+      httpStatus: '401',
+      durationMs: '12',
+      diagnosticId,
+    }
+    history.replaceState(
+      null,
+      '',
+      `/signin?next=${privateValue}#${privateValue}`,
+    )
+    sdk.api.pushEvent(customerAction, {
+      ...rejectedSignIn,
+      level: 'error',
+      email: privateValue,
+      password: privateValue,
+      errorCode: 'UNAPPROVED_CODE',
+      'session.id': privateValue,
+    })
+    sdk.api.pushEvent(customerAction, {
+      ...rejectedSignIn,
+      stage: privateValue,
+    })
+
+    history.replaceState(null, '', `/settings/plan?token=${privateValue}`)
+    recordCustomerAction(
+      { operation: 'billing.checkout', stage: 'overlay', outcome: 'dismissed' },
+      performance.now(),
+    )
+    const getActionEvents = () =>
+      getBodies().flatMap(
+        ({ events }) =>
+          events?.filter(({ name }) => name === customerAction) ?? [],
+      )
+    await vi.waitFor(() => {
+      expect(getActionEvents()).toHaveLength(2)
+    })
+    const eventsAfterActions = getActionEvents()
+    const { durationMs } = z
+      .object({ durationMs: z.string().regex(/^\d+$/) })
+      .parse(eventsAfterActions[1]?.attributes)
+    const envelope = {
+      schemaVersion: '1',
+      service: 'Neuton-Front',
+      environment: 'test',
+      version: 'dev',
+      entryPoint: 'browser',
+      event: 'browser_customer_action',
+      level: 'info',
+    }
+    expect(eventsAfterActions).toEqual([
+      {
+        name: customerAction,
+        attributes: { ...envelope, ...rejectedSignIn, route: '/signin' },
+      },
+      {
+        name: customerAction,
+        attributes: {
+          ...envelope,
+          operation: 'billing.checkout',
+          stage: 'overlay',
+          outcome: 'dismissed',
+          route: '/settings/plan',
+          durationMs,
+        },
+      },
+    ])
+    for (const { init } of getPosts().slice(posts.length)) {
+      expect(readBodyText(init)).not.toMatch(
+        /private-faro-canary|session|userAgent/,
+      )
+      expect(new Headers(init?.headers).has('x-faro-session-id')).toBe(false)
+    }
+    const postCount = getPosts().length
     history.replaceState(null, '', `/auth/complete?code=${privateValue}`)
     sdk.api.pushEvent('faro.performance.resource', {
       name: apiUrl,
       responseStatus: '401',
     })
+    sdk.api.pushEvent(customerAction, rejectedSignIn)
+    recordCustomerAction(
+      { operation: 'auth.sign_in', stage: 'confirm', outcome: 'succeeded' },
+      performance.now(),
+    )
     reportRenderError('/auth/complete', new Error(privateValue))
     window.dispatchEvent(new Event('pagehide'))
     await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(getPosts()).toHaveLength(posts.length)
+    expect(getPosts()).toHaveLength(postCount)
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
