@@ -26,6 +26,15 @@ Pages Git integration can deploy automatically on pushes to allowed production a
 
 The Front names-only Actions secret query returned `[]`. Wrangler and an existing Cloudflare API token and account ID were unavailable here. T45 needs authenticated read access to an approved isolated Pages target and a real deploy and rollback to close the status, timestamp and action identity gaps.
 
+## T44 release verification contract
+
+`Neuton-Back/ops/observability/releases/pages.ts` implements the Cloudflare Pages v4 verifier on top of the shared `ops/observability/releases/contract.ts` marker schema (`platform: 'cloudflare_pages'`, `service: 'neuton-front'`).
+
+- **Build SHA matching**: Requires a full 40-character hexadecimal `expectedVersion` and rejects the `vite.config.ts` fallback `'dev'` or any mismatched `embeddedVersion` before contacting Cloudflare.
+- **Completion and identity**: Polls `GET /accounts/{account_id}/pages/projects/{project_name}/deployments/{deployment_id}` with bounded timeouts and a poll deadline, rejects redirects without forwarding the bearer token, strips non-release fields (including `env_vars`), and requires `success: true`, matching `id` and `project_name`, an approved trigger, matching `commit_hash`, `is_skipped !== true`, and `latest_stage` `name: 'deploy'` with `status: 'success'` and a valid `ended_on` timestamp.
+- **Production vs. preview isolation**: Target configuration rejects cross-mapping (`preview` to `production` or `production` to `preview`) and non-frontend services. Production deployments additionally confirm `canonical_deployment.id` and commit hash via `GET /accounts/{account_id}/pages/projects/{project_name}`. Unrelated preview callbacks (unconfigured project/account or `preview` environment against a production-only target) are discarded with `mismatched_target`.
+- **Redeploy and rollback**: Same-SHA redeploys emit distinct markers keyed by their new deployment ID and `deploy` stage `ended_on`. Production rollbacks require explicit `rollbackActivation` evidence (`operationId` distinct from the reused artifact ID, and `activatedAt` at or after the artifact's `ended_on`) plus canonical production confirmation; preview rollbacks and rollbacks without activation evidence are rejected. Live Cloudflare Pages token, isolated target verification, and actual rollback activation fields remain open for T45.
+
 ## Pages Functions and same-origin collection
 
 - `public/_routes.json` includes `/api` and `/api/*`. `functions/api/[[path]].ts` delegates to `functions/api-proxy.ts`, which reads `context.env.VITE_API_BASE_URL` as a runtime binding. It accepts a bare HTTPS origin and forwards the request to that origin with the incoming headers (except `host`). It preserves streaming, aborts and manual redirects. The current request-header copy carries W3C trace headers when present. Deployed W3C propagation remains a live check.
