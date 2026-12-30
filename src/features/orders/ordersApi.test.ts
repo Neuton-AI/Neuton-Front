@@ -1,3 +1,4 @@
+import { faro } from '@grafana/faro-web-sdk'
 import { onlineManager } from '@tanstack/react-query'
 import { act, waitFor } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
@@ -301,4 +302,79 @@ it('fails an offline create instead of keeping a paused mutation that resumes on
     await Promise.resolve()
   })
   expect(calls).toBe(1)
+})
+
+it('preserves stable mutationId across cancel retries with distinct request IDs and no duplicate logical success', async () => {
+  const pushed: Array<{ name: string; attributes?: Record<string, string> }> =
+    []
+  const spy = vi
+    .spyOn(faro.api, 'pushEvent')
+    .mockImplementation((name, attributes) => {
+      pushed.push({ name, attributes })
+    })
+  const mutationIds: string[] = []
+  let attempt = 0
+  const mutationId = '11111111-2222-4333-8444-555555555555'
+  const orderId = '66666666-7777-4888-8999-aaaaaaaaaaaa'
+  server.use(
+    http.post(apiPath(`/orders/${orderId}/cancel`), ({ request }) => {
+      attempt += 1
+      mutationIds.push(request.headers.get('x-sync-id') ?? '')
+      if (attempt === 1) {
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'SERVICE_UNAVAILABLE',
+              message: 'temporary',
+              diagnosticId: '77777777-8888-4999-8aaa-bbbbbbbbbbbb',
+            },
+          },
+          { status: 503 },
+        )
+      }
+      return HttpResponse.json({ outcome: 'deleted', orderId })
+    }),
+  )
+  const { result } = renderHookWithProviders(() =>
+    useCancelOrder('userId-1', 'shop-1'),
+  )
+  const payload = {
+    id: orderId,
+    baseVersion: 100,
+    version: 101,
+    mutationId,
+    body: { madeItems: false, stockItems: [] },
+  }
+  await act(async () => {
+    await result.current.mutateAsync(payload).catch(() => undefined)
+  })
+  await act(async () => {
+    await result.current.mutateAsync(payload)
+  })
+  await act(async () => {
+    await result.current.mutateAsync(payload)
+  })
+  spy.mockRestore()
+
+  expect(attempt).toBe(3)
+  expect(mutationIds).toEqual([mutationId, mutationId, mutationId])
+  const mutationEvents = pushed.filter(
+    (entry) => entry.name === 'browser_mutation_completed',
+  )
+  expect(mutationEvents).toHaveLength(2)
+  expect(mutationEvents[0]?.attributes).toMatchObject({
+    operation: 'order.cancel',
+    stage: 'failed',
+    outcome: 'failed',
+    mutationId,
+    orderId,
+    httpStatus: '503',
+  })
+  expect(mutationEvents[1]?.attributes).toMatchObject({
+    operation: 'order.cancel',
+    stage: 'confirmed',
+    outcome: 'succeeded',
+    mutationId,
+    orderId,
+  })
 })

@@ -68,6 +68,7 @@ const uploadEventName = 'browser_upload_completed'
 const customerActionEventName = 'neuton.customer_action'
 const syncEventName = 'browser_sync_run'
 const documentConfirmationEventName = 'browser_document_confirmation_completed'
+const mutationEventName = 'browser_mutation_completed'
 const maxBatchBytes = 48_000
 const safeIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const diagnosticIdPattern =
@@ -286,6 +287,70 @@ export function recordDocumentConfirmation(
       ...confirmationOutcome(result),
       durationMs: String(Math.max(0, Date.now() - startedAt)),
       ...(diagnosticId && { diagnosticId }),
+    })
+  } catch {
+    void 0
+  }
+}
+
+const mutationOperations = [
+  'order.create',
+  'order.update',
+  'order.cancel',
+  'order.deliver',
+  'order.undo_delivery',
+  'order.payment',
+  'order.refund',
+  'inventory.change',
+] as const
+const mutationStages = [
+  'queued_local',
+  'confirmed',
+  'rejected',
+  'failed',
+] as const
+const mutationOutcomes = ['queued', 'succeeded', 'rejected', 'failed'] as const
+
+export type BrowserMutationEventInput = {
+  operation: (typeof mutationOperations)[number]
+  stage: (typeof mutationStages)[number]
+  outcome: (typeof mutationOutcomes)[number]
+  mutationId: string
+  orderId?: string | undefined
+  diagnosticId?: string | undefined
+  httpStatus?: number | undefined
+  durationMs?: number | undefined
+}
+
+const confirmedMutationIds = new Set<string>()
+const maxConfirmedMutationIds = 500
+
+export function recordMutationOutcome(input: BrowserMutationEventInput): void {
+  const mutationId = parseDiagnosticId(input.mutationId)
+  if (!mutationId) return
+  if (input.stage === 'confirmed' && input.outcome === 'succeeded') {
+    if (confirmedMutationIds.has(mutationId)) return
+    if (confirmedMutationIds.size >= maxConfirmedMutationIds) {
+      const oldest = confirmedMutationIds.values().next().value
+      if (oldest) confirmedMutationIds.delete(oldest)
+    }
+    confirmedMutationIds.add(mutationId)
+  }
+  const orderId = parseDiagnosticId(input.orderId)
+  const diagnosticId = parseDiagnosticId(input.diagnosticId)
+  const httpStatus = getResourceStatus(input.httpStatus)
+  const durationMs =
+    input.durationMs !== undefined ? getDuration(input.durationMs) : undefined
+  try {
+    faro.api.pushEvent(mutationEventName, {
+      operation: input.operation,
+      stage: input.stage,
+      outcome: input.outcome,
+      mutationId,
+      ...(orderId && { orderId }),
+      ...(diagnosticId && { diagnosticId }),
+      ...(httpStatus !== undefined && { httpStatus: String(httpStatus) }),
+      ...(durationMs !== undefined && { durationMs }),
     })
   } catch {
     void 0
@@ -679,6 +744,45 @@ function prepareDocumentConfirmation(
   }
 }
 
+function prepareMutationEvent(
+  item: TransportItem,
+  context: EventAttributes,
+  pageRoute: string,
+) {
+  const { payload } = item
+  if (!('name' in payload) || payload.name !== mutationEventName) return
+  const timestamp = readUtcTimestamp(payload.timestamp)
+  const attrs = payload.attributes
+  if (!timestamp || !attrs) return
+  const operation = readAllowlisted(attrs.operation, mutationOperations)
+  const stage = readAllowlisted(attrs.stage, mutationStages)
+  const outcome = readAllowlisted(attrs.outcome, mutationOutcomes)
+  const mutationId = parseDiagnosticId(attrs.mutationId)
+  if (!operation || !stage || !outcome || !mutationId) return
+  const orderId = parseDiagnosticId(attrs.orderId)
+  const diagnosticId = parseDiagnosticId(attrs.diagnosticId)
+  const httpStatus = getResourceStatus(attrs.httpStatus)
+  const durationMs = getDuration(attrs.durationMs)
+  return {
+    name: mutationEventName,
+    timestamp,
+    attributes: {
+      ...context,
+      event: mutationEventName,
+      level: outcome === 'failed' || outcome === 'rejected' ? 'warn' : 'info',
+      operation,
+      stage,
+      outcome,
+      route: pageRoute,
+      mutationId,
+      ...(orderId && { orderId }),
+      ...(diagnosticId && { diagnosticId }),
+      ...(httpStatus !== undefined && { httpStatus: String(httpStatus) }),
+      ...(durationMs !== undefined && { durationMs }),
+    },
+  }
+}
+
 function prepareException(
   item: TransportItem,
   context: EventAttributes,
@@ -852,6 +956,7 @@ function prepareBrowserItems(
           prepareUploadEvent(item, context, route) ??
           prepareSyncEvent(item, context) ??
           prepareDocumentConfirmation(item, context, route) ??
+          prepareMutationEvent(item, context, route) ??
           (resourceSampled ? prepareResource(item, context, origin) : undefined)
       }
       if (type === TransportItemType.TRACE && traceSampled)

@@ -19,7 +19,51 @@ import {
   requestScopeSignal,
 } from '@/lib/api'
 import { apiFetchJson } from '@/lib/apiResponse'
-import { recordDocumentConfirmation, reportSyncEvent } from '@/lib/telemetry'
+import {
+  recordDocumentConfirmation,
+  recordMutationOutcome,
+  reportSyncEvent,
+} from '@/lib/telemetry'
+
+function reportVerifyMutation(
+  write: PendingWrite,
+  documentId: string | null | undefined,
+  startedAt: number,
+  result: { conflicted: boolean } | { error: unknown },
+): void {
+  if (write.operation !== 'verify') return
+  const isOrder = write.path.startsWith('/orders/')
+  const isReceipt = write.path.startsWith('/receipts/')
+  if (!isOrder && !isReceipt) return
+  const operation = isOrder ? 'order.deliver' : 'inventory.change'
+  const orderId = isOrder ? (documentId ?? undefined) : undefined
+  const durationMs = Date.now() - startedAt
+  if ('conflicted' in result) {
+    recordMutationOutcome({
+      operation,
+      stage: result.conflicted ? 'rejected' : 'confirmed',
+      outcome: result.conflicted ? 'rejected' : 'succeeded',
+      mutationId: write.id,
+      orderId,
+      durationMs,
+    })
+    return
+  }
+  const { error } = result
+  const isRejected =
+    error instanceof ApiError && error.status >= 400 && error.status < 500
+  recordMutationOutcome({
+    operation,
+    stage: isRejected ? 'rejected' : 'failed',
+    outcome: isRejected ? 'rejected' : 'failed',
+    mutationId: write.id,
+    orderId,
+    diagnosticId: error instanceof ApiError ? error.diagnosticId : undefined,
+    httpStatus: error instanceof ApiError ? error.status : undefined,
+    durationMs,
+  })
+}
+
 import {
   type DocumentChange as Meta,
   readChanges,
@@ -521,10 +565,16 @@ async function transfer(
                 conflicted: outcome.conflicted,
               })
             }
+            reportVerifyMutation(write, identity.documentId, startedAt, {
+              conflicted: outcome.conflicted,
+            })
           } catch (error) {
             if (confirmation) {
               recordDocumentConfirmation(confirmation, startedAt, { error })
             }
+            reportVerifyMutation(write, identity.documentId, startedAt, {
+              error,
+            })
             if (
               write.operation === 'gallery' &&
               error instanceof ApiError &&

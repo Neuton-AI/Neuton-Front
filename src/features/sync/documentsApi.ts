@@ -10,7 +10,7 @@ import {
   type RequestOptions,
   requestScopeSignal,
 } from '@/lib/api'
-import { reportSyncEvent } from '@/lib/telemetry'
+import { recordMutationOutcome, reportSyncEvent } from '@/lib/telemetry'
 import { reportSyncFailure } from './diagnostics'
 import { syncDocuments } from './engine'
 import {
@@ -327,6 +327,24 @@ async function mutate(
   await supersedeLocalErrors({ ...identity, revision: Date.now() })
   context.signal?.throwIfAborted()
   store.changed()
+  if (queuedMutationId && operation === 'verify') {
+    if (kind === 'order') {
+      recordMutationOutcome({
+        operation: 'order.deliver',
+        stage: 'queued_local',
+        outcome: 'queued',
+        mutationId: queuedMutationId,
+        orderId: id,
+      })
+    } else if (kind === 'receipt') {
+      recordMutationOutcome({
+        operation: 'inventory.change',
+        stage: 'queued_local',
+        outcome: 'queued',
+        mutationId: queuedMutationId,
+      })
+    }
+  }
   if (navigator.onLine) {
     void syncDocuments(scope, context).catch(() => undefined)
   } else if (queuedMutationId) {

@@ -38,11 +38,15 @@ import {
   transaction,
 } from '@/features/sync/store'
 import { documentKey, scopeFor } from '@/features/sync/types'
-import { requestScopeSignal } from '@/lib/api'
+import { ApiError, requestScopeSignal } from '@/lib/api'
 import { apiFetchJson } from '@/lib/apiResponse'
 import type { ShopId, UserId } from '@/lib/queryTypes'
 import { enabled } from '@/lib/queryTypes'
 import { runInBackground } from '@/lib/runInBackground'
+import {
+  type BrowserMutationEventInput,
+  recordMutationOutcome,
+} from '@/lib/telemetry'
 
 export function useOrders(
   userId: UserId,
@@ -96,17 +100,45 @@ export function useCreateOrder(
   return useMutation({
     retry: false,
     networkMode: 'always',
-    mutationFn: (body: ReviewedCreateOrderBody) =>
-      documentFetchDecoded(
-        '/orders',
-        {
-          method: 'POST',
-          userId,
-          shopId,
-          body,
-        },
-        createOrderResultSchema,
-      ),
+    mutationFn: async (body: ReviewedCreateOrderBody) => {
+      const mutationId = crypto.randomUUID()
+      const startedAt = performance.now()
+      try {
+        const result = await documentFetchDecoded(
+          '/orders',
+          {
+            method: 'POST',
+            userId,
+            shopId,
+            body,
+          },
+          createOrderResultSchema,
+        )
+        recordMutationOutcome({
+          operation: 'order.create',
+          stage: 'confirmed',
+          outcome: 'succeeded',
+          mutationId,
+          orderId: result.order.id,
+          durationMs: performance.now() - startedAt,
+        })
+        return result
+      } catch (error) {
+        const isRejected =
+          error instanceof ApiError && error.status >= 400 && error.status < 500
+        recordMutationOutcome({
+          operation: 'order.create',
+          stage: isRejected ? 'rejected' : 'failed',
+          outcome: isRejected ? 'rejected' : 'failed',
+          mutationId,
+          diagnosticId:
+            error instanceof ApiError ? error.diagnosticId : undefined,
+          httpStatus: error instanceof ApiError ? error.status : undefined,
+          durationMs: performance.now() - startedAt,
+        })
+        throw error
+      }
+    },
     onSuccess: () => {
       runInBackground(
         queryClient.invalidateQueries({ queryKey: ordersKeys.ordersRoot }),
@@ -285,11 +317,22 @@ type OrderActionBodies = {
   '/cancel': CancelOrderBody
 }
 type OrderAction = keyof OrderActionBodies
+const orderActionOperations: Record<
+  OrderAction,
+  BrowserMutationEventInput['operation']
+> = {
+  '': 'order.update',
+  '/undo-delivery': 'order.undo_delivery',
+  '/payments': 'order.payment',
+  '/refund': 'order.refund',
+  '/cancel': 'order.cancel',
+}
 function useOrderSnapshotMutation<
   Action extends OrderAction,
   Result extends OrderEditSnapshot | CancelOrderResult,
 >(userId: UserId, shopId: ShopId, action: Action, schema: z.ZodType<Result>) {
   const queryClient = useQueryClient()
+  const operation = orderActionOperations[action]
   return useMutation({
     retry: false,
     networkMode: 'always',
@@ -307,18 +350,45 @@ function useOrderSnapshotMutation<
       version: number
     }) => {
       const signal = requestScopeSignal(userId, shopId)
-      const snapshot = await apiFetchJson(
-        `/orders/${id}${action}`,
-        {
-          method: action === '' ? 'PATCH' : 'POST',
-          userId,
-          shopId,
-          signal,
-          body,
-          sync: { id: mutationId, updatedAt: version, baseVersion },
-        },
-        schema,
-      )
+      const startedAt = performance.now()
+      let snapshot: Result
+      try {
+        snapshot = await apiFetchJson(
+          `/orders/${id}${action}`,
+          {
+            method: action === '' ? 'PATCH' : 'POST',
+            userId,
+            shopId,
+            signal,
+            body,
+            sync: { id: mutationId, updatedAt: version, baseVersion },
+          },
+          schema,
+        )
+      } catch (error) {
+        const isRejected =
+          error instanceof ApiError && error.status >= 400 && error.status < 500
+        recordMutationOutcome({
+          operation,
+          stage: isRejected ? 'rejected' : 'failed',
+          outcome: isRejected ? 'rejected' : 'failed',
+          mutationId,
+          orderId: id,
+          diagnosticId:
+            error instanceof ApiError ? error.diagnosticId : undefined,
+          httpStatus: error instanceof ApiError ? error.status : undefined,
+          durationMs: performance.now() - startedAt,
+        })
+        throw error
+      }
+      recordMutationOutcome({
+        operation,
+        stage: 'confirmed',
+        outcome: 'succeeded',
+        mutationId,
+        orderId: id,
+        durationMs: performance.now() - startedAt,
+      })
       if ('order' in snapshot)
         await cacheOrderVersion(
           queryClient,

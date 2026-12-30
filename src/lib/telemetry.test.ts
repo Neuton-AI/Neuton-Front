@@ -7,6 +7,7 @@ import {
   initializeBrowserTelemetry,
   recordCustomerAction,
   recordDocumentConfirmation,
+  recordMutationOutcome,
   reportSyncEvent,
 } from './telemetry'
 
@@ -265,6 +266,38 @@ describe('browser telemetry over Faro FetchTransport', () => {
       outcome: 'committed',
       durationMs: '7',
     })
+    const orderMutationId = '99999999-aaaa-4bbb-8ccc-dddddddddddd'
+    const orderEntityId = 'eeeeeeee-ffff-4000-8111-222222222222'
+    recordMutationOutcome({
+      operation: 'inventory.change',
+      stage: 'queued_local',
+      outcome: 'queued',
+      mutationId: orderMutationId,
+    })
+    recordMutationOutcome({
+      operation: 'inventory.change',
+      stage: 'confirmed',
+      outcome: 'succeeded',
+      mutationId: orderMutationId,
+      durationMs: 18,
+    })
+    recordMutationOutcome({
+      operation: 'inventory.change',
+      stage: 'confirmed',
+      outcome: 'succeeded',
+      mutationId: orderMutationId,
+      durationMs: 19,
+    })
+    sdk.api.pushEvent('browser_mutation_completed', {
+      operation: 'order.cancel',
+      stage: 'confirmed',
+      outcome: 'succeeded',
+      mutationId: '12345678-1234-4123-8123-1234567890ab',
+      orderId: orderEntityId,
+      customerName: privateValue,
+      notes: privateValue,
+      items: privateValue,
+    })
     for (const [url, status] of [
       [apiUrl, '503'],
       [apiUrl, '204'],
@@ -419,6 +452,35 @@ describe('browser telemetry over Faro FetchTransport', () => {
           attributes.outcome === 'unconfirmed',
       ),
     ).not.toHaveProperty('diagnosticId')
+    const mutations = allEvents
+      .filter(({ name }) => name === 'browser_mutation_completed')
+      .map(({ attributes }) => attributes)
+    expect(mutations).toEqual([
+      expect.objectContaining({
+        operation: 'inventory.change',
+        stage: 'queued_local',
+        outcome: 'queued',
+        mutationId: orderMutationId,
+      }),
+      expect.objectContaining({
+        operation: 'inventory.change',
+        stage: 'confirmed',
+        outcome: 'succeeded',
+        mutationId: orderMutationId,
+        durationMs: '18',
+      }),
+      expect.objectContaining({
+        operation: 'order.cancel',
+        stage: 'confirmed',
+        outcome: 'succeeded',
+        orderId: orderEntityId,
+      }),
+    ])
+    for (const attributes of mutations) {
+      expect(attributes).not.toHaveProperty('customerName')
+      expect(attributes).not.toHaveProperty('notes')
+      expect(attributes).not.toHaveProperty('items')
+    }
     expect(bodies.flatMap(({ exceptions }) => exceptions ?? [])).toEqual([
       expect.objectContaining({
         type: 'ReactRenderError',
