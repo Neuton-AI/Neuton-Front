@@ -12,6 +12,7 @@ import {
   useVerifyRecipe,
 } from '@/features/recipes/recipesApi'
 import { ingredientLinkSummary } from '@/features/recipes/selectors'
+import { useDocumentVerification } from '@/features/sync/documentResponse'
 import { runInBackground } from '@/lib/runInBackground'
 
 export function useRecipeDetailPage() {
@@ -33,7 +34,8 @@ export function useRecipeDetailPage() {
 
   const archiveMutation = useArchiveRecipe(userId, activeShopId)
 
-  const [verifyError, setVerifyError] = useState<string | null>(null)
+  const { verifyError, verifyDiagnosticId, submitVerification } =
+    useDocumentVerification('recipe', userId, activeShopId, id)
 
   const [archiveError, setArchiveError] = useState<string | null>(null)
 
@@ -76,14 +78,7 @@ export function useRecipeDetailPage() {
       return
     }
 
-    setVerifyError(null)
-    try {
-      await verifyMutation.mutateAsync({ id })
-    } catch (cause) {
-      setVerifyError(
-        cause instanceof Error ? cause.message : 'Could not verify the recipe.',
-      )
-    }
+    await submitVerification(() => verifyMutation.mutateAsync({ id }))
   }
 
   const steps = (recipe?.steps ?? []).map((step) => step.instruction)
@@ -167,6 +162,7 @@ export function useRecipeDetailPage() {
     linkIngredient,
     recipe,
     verifyError,
+    verifyDiagnosticId,
     archiveError,
     loading,
     error,

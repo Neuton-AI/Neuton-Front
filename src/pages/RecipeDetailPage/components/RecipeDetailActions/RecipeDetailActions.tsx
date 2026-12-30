@@ -1,4 +1,5 @@
 import type React from 'react'
+import { DiagnosticId } from '@/components/ErrorBoundary/DiagnosticId'
 import { InlineNotice } from '@/components/feedback'
 import { IconBox, IconEdit } from '@/components/icons'
 import { VerificationStatusIcon } from '@/components/VerificationStatus/VerificationStatus'
@@ -43,11 +44,22 @@ interface IRecipeDetailActions {
 export const RecipeDetailActions: React.FC<IRecipeDetailActions> = ({
   model,
 }) => {
-  if (!model.canEdit && !model.canVerify && !model.canArchive) return null
+  const verifyError = model.recipe ? model.verifyError : undefined
+  const { verifyDiagnosticId } = model
+  if (!model.canEdit && !model.canVerify && !model.canArchive && !verifyError)
+    return null
   return (
     <div className="relative flex shrink-0 flex-col gap-3 border-t border-hairline px-5 pt-3">
-      {model.verifyError ? (
-        <InlineNotice tone="error">{model.verifyError}</InlineNotice>
+      {verifyError ? (
+        <InlineNotice tone="error">
+          {verifyError}
+          {verifyDiagnosticId && (
+            <DiagnosticId
+              key={verifyDiagnosticId}
+              diagnosticId={verifyDiagnosticId}
+            />
+          )}
+        </InlineNotice>
       ) : null}
       {model.archiveError ? (
         <InlineNotice tone="error">{model.archiveError}</InlineNotice>

@@ -2,9 +2,11 @@ import { STORAGE_KEY, type TraceEvent } from '@grafana/faro-web-sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { reportRenderError } from '@/components/ErrorBoundary/reportRenderError'
+import { ApiError } from './api'
 import {
   initializeBrowserTelemetry,
   recordCustomerAction,
+  recordDocumentConfirmation,
   reportSyncEvent,
 } from './telemetry'
 
@@ -214,6 +216,55 @@ describe('browser telemetry over Faro FetchTransport', () => {
       storageKey: privateValue,
       pageCount: '10000000',
     })
+    const actionId = 'c723aaa6-6ce3-4251-8601-050bb5dd5c17'
+    const documentId = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
+    const confirmationDiagnosticId = 'da7857e3-7762-40e7-88e0-fc57474b4043'
+    const confirmation = { documentId, actionId }
+    const startedAt = Date.now()
+    const confirmationName = 'browser_document_confirmation_completed'
+    recordDocumentConfirmation(
+      { ...confirmation, kind: 'receipt' },
+      startedAt,
+      {
+        error: new ApiError(
+          privateValue,
+          422,
+          'INVALID_ITEMS',
+          undefined,
+          confirmationDiagnosticId,
+        ),
+      },
+    )
+    recordDocumentConfirmation({ ...confirmation, kind: 'recipe' }, startedAt, {
+      error: new ApiError(
+        privateValue,
+        504,
+        'GATEWAY_TIMEOUT',
+        undefined,
+        confirmationDiagnosticId,
+      ),
+    })
+    recordDocumentConfirmation({ ...confirmation, kind: 'recipe' }, startedAt, {
+      status: 'verified',
+      conflicted: false,
+    })
+    sdk.api.pushEvent(confirmationName, {
+      ...confirmation,
+      kind: 'receipt',
+      stage: 'api',
+      outcome: 'unconfirmed',
+      durationMs: '7',
+      diagnosticId: privateValue,
+      body: privateValue,
+    })
+    sdk.api.pushEvent(confirmationName, {
+      ...confirmation,
+      documentId: privateValue,
+      kind: 'receipt',
+      stage: 'commit',
+      outcome: 'committed',
+      durationMs: '7',
+    })
     for (const [url, status] of [
       [apiUrl, '503'],
       [apiUrl, '204'],
@@ -320,6 +371,54 @@ describe('browser telemetry over Faro FetchTransport', () => {
     expect(syncEvents[1]?.attributes).not.toHaveProperty('diagnosticId')
     expect(syncEvents[1]?.attributes).not.toHaveProperty('syncRunId')
     expect(syncEvents[1]?.attributes).not.toHaveProperty('pageCount')
+    const confirmations = allEvents
+      .filter(({ name }) => name === confirmationName)
+      .map(({ attributes }) => attributes)
+    expect(confirmations).toHaveLength(4)
+    expect(confirmations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ...confirmation,
+          kind: 'receipt',
+          stage: 'validation',
+          outcome: 'rejected',
+          diagnosticId: confirmationDiagnosticId,
+        }),
+        expect.objectContaining({
+          ...confirmation,
+          kind: 'recipe',
+          stage: 'api',
+          outcome: 'timeout',
+          diagnosticId: confirmationDiagnosticId,
+        }),
+        expect.objectContaining({
+          ...confirmation,
+          kind: 'recipe',
+          stage: 'commit',
+          outcome: 'committed',
+        }),
+        expect.objectContaining({
+          ...confirmation,
+          kind: 'receipt',
+          stage: 'api',
+          outcome: 'unconfirmed',
+          durationMs: '7',
+        }),
+      ]),
+    )
+    for (const attributes of confirmations) {
+      expect(attributes).not.toHaveProperty('traceId')
+      expect(attributes).not.toHaveProperty('body')
+    }
+    expect(
+      confirmations.find(
+        (attributes) =>
+          typeof attributes === 'object' &&
+          attributes !== null &&
+          'outcome' in attributes &&
+          attributes.outcome === 'unconfirmed',
+      ),
+    ).not.toHaveProperty('diagnosticId')
     expect(bodies.flatMap(({ exceptions }) => exceptions ?? [])).toEqual([
       expect.objectContaining({
         type: 'ReactRenderError',

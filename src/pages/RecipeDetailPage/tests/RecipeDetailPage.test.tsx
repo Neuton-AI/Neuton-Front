@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Recipe, RecipeStatus } from '@/features/recipes/types'
 import type * as apiModule from '@/lib/api'
+import { ApiError } from '@/lib/api'
 import { asyncMock } from '@/test/asyncMock'
 import { buildRecipe } from '@/test/factories/recipes.factory'
 import { renderWithRouter } from '@/test/render'
@@ -239,27 +240,53 @@ describe('RecipeDetailPage verification', () => {
     expect(screen.queryByRole('button', { name: 'Verify Recipe' })).toBeNull()
   })
 
-  it('keeps the button in place and explains a failed verify', async () => {
-    const user = userEvent.setup()
-    api.apiFetch.mockImplementation(
-      asyncMock((path: string) => {
-        if (path.startsWith('/recipes/') && path.endsWith('/verify')) {
-          throw new Error('Recipe is already verified')
-        }
-        return { recipe: makeRecipe('unverified') }
-      }),
-    )
-    renderDetail()
+  it.each([
+    { reference: 'c723aaa6-6ce3-4251-8601-050bb5dd5c17', copyable: true },
+    { reference: 'private-value', copyable: false },
+  ])(
+    'keeps the verify action available after a rejection (copyable: $copyable)',
+    async ({ reference, copyable }) => {
+      const user = userEvent.setup()
+      const copy = vi.spyOn(navigator.clipboard, 'writeText')
+      api.apiFetch.mockImplementation(
+        asyncMock((path: string) => {
+          if (path.startsWith('/recipes/') && path.endsWith('/verify')) {
+            throw new ApiError(
+              'Recipe is already verified',
+              409,
+              'INVALID_STATUS',
+              undefined,
+              reference,
+            )
+          }
+          return { recipe: makeRecipe('unverified') }
+        }),
+      )
+      renderDetail()
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Verify Recipe' }),
-    )
+      await user.click(
+        await screen.findByRole('button', { name: 'Verify Recipe' }),
+      )
 
-    expect(
-      await screen.findByText('Recipe is already verified'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Verify Recipe' })).toBeEnabled()
-  })
+      expect(
+        await screen.findByText('Recipe is already verified'),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Verify Recipe' }),
+      ).toBeEnabled()
+      const diagnostic = screen.queryByRole('button', {
+        name: 'Copy diagnostic ID',
+      })
+      if (copyable) {
+        await user.click(requireTestValue(diagnostic))
+        expect(copy).toHaveBeenCalledExactlyOnceWith(reference)
+        expect(screen.getByText('Copied')).toBeInTheDocument()
+      } else {
+        expect(diagnostic).toBeNull()
+        expect(screen.queryByText(reference)).toBeNull()
+      }
+    },
+  )
 })
 
 it('shows original scans in one carousel on the recipe detail sheet', async () => {
