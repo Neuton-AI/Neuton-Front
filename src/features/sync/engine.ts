@@ -19,7 +19,7 @@ import {
   requestScopeSignal,
 } from '@/lib/api'
 import { apiFetchJson } from '@/lib/apiResponse'
-import { reportSyncEvent } from '@/lib/telemetry'
+import { recordDocumentConfirmation, reportSyncEvent } from '@/lib/telemetry'
 import {
   type DocumentChange as Meta,
   readChanges,
@@ -447,6 +447,16 @@ async function transfer(
       )
         continue
       const identity = writeContext(scope, write)
+      const confirmation =
+        write.operation === 'verify' &&
+        (identity.entity === 'receipt' || identity.entity === 'recipe') &&
+        identity.documentId
+          ? {
+              kind: identity.entity,
+              documentId: identity.documentId,
+              actionId: write.id,
+            }
+          : null
       const outcome: { galleryFullError?: ApiError; conflicted: boolean } = {
         conflicted: false,
       }
@@ -476,6 +486,7 @@ async function transfer(
               })
             }
           }
+          const startedAt = Date.now()
           try {
             const response = await fetchSyncJson(
               write.path,
@@ -501,7 +512,19 @@ async function transfer(
               syncRunId: context.syncRunId,
               mutationId: write.id,
             })
+            if (confirmation) {
+              recordDocumentConfirmation(confirmation, startedAt, {
+                status:
+                  confirmation.kind === 'receipt'
+                    ? response.status
+                    : response.recipe?.status,
+                conflicted: outcome.conflicted,
+              })
+            }
           } catch (error) {
+            if (confirmation) {
+              recordDocumentConfirmation(confirmation, startedAt, { error })
+            }
             if (
               write.operation === 'gallery' &&
               error instanceof ApiError &&

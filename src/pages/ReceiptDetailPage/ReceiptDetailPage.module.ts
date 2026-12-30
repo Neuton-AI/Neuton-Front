@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useSheetClose } from '@/components/Sheet/Sheet.module'
 import {
@@ -8,6 +7,7 @@ import {
 } from '@/features/auth/auth'
 import { useReceipt, useVerifyReceipt } from '@/features/receipts/receiptsApi'
 import type { VerifyReceiptBody } from '@/features/receipts/types'
+import { useDocumentVerification } from '@/features/sync/documentResponse'
 import { runInBackground } from '@/lib/runInBackground'
 
 export function useReceiptDetailPage() {
@@ -27,7 +27,8 @@ export function useReceiptDetailPage() {
 
   const verifyMutation = useVerifyReceipt(userId, activeShopId)
 
-  const [verifyError, setVerifyError] = useState<string | null>(null)
+  const { verifyError, verifyDiagnosticId, submitVerification } =
+    useDocumentVerification('receipt', userId, activeShopId, id)
 
   const loading = receiptQuery.isLoading && !receipt
 
@@ -57,19 +58,10 @@ export function useReceiptDetailPage() {
       return
     }
 
-    setVerifyError(null)
     const body: VerifyReceiptBody = {
       items: receipt.items.map((item) => ({ id: item.id, accepted: true })),
     }
-    try {
-      await verifyMutation.mutateAsync({ id, body })
-    } catch (cause) {
-      setVerifyError(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not verify the receipt.',
-      )
-    }
+    await submitVerification(() => verifyMutation.mutateAsync({ id, body }))
   }
 
   const failureMessage =
@@ -86,6 +78,7 @@ export function useReceiptDetailPage() {
     activeShopId,
     receipt,
     verifyError,
+    verifyDiagnosticId,
     loading,
     error,
     close,

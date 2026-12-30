@@ -67,6 +67,7 @@ const resourceEventName = 'faro.performance.resource'
 const uploadEventName = 'browser_upload_completed'
 const customerActionEventName = 'neuton.customer_action'
 const syncEventName = 'browser_sync_run'
+const documentConfirmationEventName = 'browser_document_confirmation_completed'
 const maxBatchBytes = 48_000
 const safeIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const diagnosticIdPattern =
@@ -222,6 +223,73 @@ export type BrowserSyncEventInput = z.infer<typeof syncEventFields> & {
   resetCount?: number
   documentCount?: number
   httpStatus?: number
+}
+
+type DocumentConfirmation = {
+  kind: 'receipt' | 'recipe'
+  documentId: string
+  actionId: string
+}
+
+type ConfirmationResult =
+  { status: unknown; conflicted: boolean } | { error: unknown }
+
+function confirmationOutcome(result: ConfirmationResult) {
+  if ('status' in result) {
+    if (result.conflicted) return { stage: 'api', outcome: 'rejected' }
+    if (result.status === 'verified') {
+      return { stage: 'commit', outcome: 'committed' }
+    }
+    return { stage: 'api', outcome: 'unconfirmed' }
+  }
+  const { error } = result
+  const status = error instanceof ApiError ? error.status : undefined
+  if (
+    status === 408 ||
+    status === 504 ||
+    (error instanceof Error && error.name === 'TimeoutError')
+  ) {
+    return { stage: 'api', outcome: 'timeout' }
+  }
+  if (status === 400 || status === 422) {
+    return { stage: 'validation', outcome: 'rejected' }
+  }
+  if (error instanceof Error && error.name === 'AbortError') {
+    return { stage: 'api', outcome: 'interrupted' }
+  }
+  return {
+    stage: 'api',
+    outcome:
+      status !== undefined && status >= 400 && status < 500
+        ? 'rejected'
+        : 'unconfirmed',
+  }
+}
+
+export function recordDocumentConfirmation(
+  confirmation: DocumentConfirmation,
+  startedAt: number,
+  result: ConfirmationResult,
+): void {
+  const documentId = parseDiagnosticId(confirmation.documentId)
+  const actionId = parseDiagnosticId(confirmation.actionId)
+  if (!documentId || !actionId) return
+  const diagnosticId =
+    'error' in result && result.error instanceof ApiError
+      ? parseDiagnosticId(result.error.diagnosticId)
+      : undefined
+  try {
+    faro.api.pushEvent(documentConfirmationEventName, {
+      kind: confirmation.kind,
+      documentId,
+      actionId,
+      ...confirmationOutcome(result),
+      durationMs: String(Math.max(0, Date.now() - startedAt)),
+      ...(diagnosticId && { diagnosticId }),
+    })
+  } catch {
+    void 0
+  }
 }
 
 type ResourceSpans = NonNullable<TraceEvent['resourceSpans']>[number]
@@ -564,6 +632,53 @@ function prepareCustomerAction(
   }
 }
 
+const confirmationOutcomes = {
+  validation: new Set(['rejected']),
+  api: new Set(['rejected', 'timeout', 'interrupted', 'unconfirmed']),
+  commit: new Set(['committed']),
+}
+
+function prepareDocumentConfirmation(
+  item: TransportItem,
+  context: EventAttributes,
+  pageRoute: string,
+) {
+  const { payload } = item
+  if (!('name' in payload) || payload.name !== documentConfirmationEventName)
+    return
+  const timestamp = readUtcTimestamp(payload.timestamp)
+  const attrs = payload.attributes
+  if (!timestamp || !attrs) return
+  const { kind, stage, outcome } = attrs
+  if (kind !== 'receipt' && kind !== 'recipe') return
+  if (stage !== 'validation' && stage !== 'api' && stage !== 'commit') return
+  if (!outcome || !confirmationOutcomes[stage].has(outcome)) return
+  const documentId = parseDiagnosticId(attrs.documentId)
+  const actionId = parseDiagnosticId(attrs.actionId)
+  const diagnosticId =
+    stage === 'commit' ? undefined : parseDiagnosticId(attrs.diagnosticId)
+  const durationMs = getDuration(attrs.durationMs)
+  if (!documentId || !actionId || durationMs === undefined) return
+  return {
+    name: documentConfirmationEventName,
+    timestamp,
+    attributes: {
+      ...context,
+      event: documentConfirmationEventName,
+      level: outcome === 'committed' ? 'info' : 'warn',
+      operation: 'browser.document_confirmation',
+      route: pageRoute,
+      kind,
+      stage,
+      outcome,
+      documentId,
+      actionId,
+      durationMs,
+      ...(diagnosticId && { diagnosticId }),
+    },
+  }
+}
+
 function prepareException(
   item: TransportItem,
   context: EventAttributes,
@@ -736,6 +851,7 @@ function prepareBrowserItems(
         payload =
           prepareUploadEvent(item, context, route) ??
           prepareSyncEvent(item, context) ??
+          prepareDocumentConfirmation(item, context, route) ??
           (resourceSampled ? prepareResource(item, context, origin) : undefined)
       }
       if (type === TransportItemType.TRACE && traceSampled)
