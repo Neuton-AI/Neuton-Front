@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import { requireTestValue } from '../../test/requireTestValue'
-import { type ErrorContext, normalizeError } from './errors'
+import { type ErrorContext, normalizeError, type SyncError } from './errors'
 import { SyncPopup } from './SyncPopup'
 import { SyncStatus } from './SyncStatus'
 
@@ -425,5 +425,123 @@ describe('sync popup exit', () => {
     expect(onRetryGallery).toHaveBeenCalledWith('recipe-one')
     fireEvent.click(screen.getByRole('button', { name: 'Abandon upload' }))
     expect(onAbandonGallery).toHaveBeenCalledWith('recipe-one')
+  })
+})
+
+describe('sync popup diagnostic ID', () => {
+  const diagnosticId = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
+
+  function renderPopup(errors: SyncError[], opened = true) {
+    return render(
+      <MemoryRouter>
+        <SyncPopup
+          tone="error"
+          title="Receipt · Upload"
+          message="Server unavailable"
+          errors={errors}
+          pending={0}
+          processing={0}
+          online
+          opened={opened}
+          setOpened={() => undefined}
+          retry={() => undefined}
+          exportPending={() => Promise.resolve(undefined)}
+          onSignIn={() => undefined}
+        />
+      </MemoryRouter>,
+    )
+  }
+
+  function restoreClipboard(original: unknown): void {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: original,
+      configurable: true,
+    })
+  }
+
+  it('offers to copy only the validated diagnostic ID for API failures', async () => {
+    const error = requireTestValue(
+      normalizeError(
+        new ApiError(
+          'Server failed',
+          502,
+          'BAD_GATEWAY',
+          undefined,
+          diagnosticId,
+        ),
+        { ...identity, savedLocally: true },
+      ),
+    )
+    expect(error.technical.diagnosticId).toBe(diagnosticId)
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const originalClipboard = Reflect.get(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    try {
+      renderPopup([error])
+      expect(
+        screen.getByRole('button', { name: 'Copy diagnostic ID' }),
+      ).toBeInTheDocument()
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy diagnostic ID' }),
+      )
+      expect(writeText).toHaveBeenCalledOnce()
+      expect(writeText).toHaveBeenCalledWith(diagnosticId)
+      await waitFor(() =>
+        expect(screen.getByText('Copied')).toBeInTheDocument(),
+      )
+    } finally {
+      restoreClipboard(originalClipboard)
+    }
+  })
+
+  it('selects only the diagnostic ID when clipboard access is denied', () => {
+    const error = requireTestValue(
+      normalizeError(
+        new ApiError(
+          'Server failed',
+          502,
+          'BAD_GATEWAY',
+          undefined,
+          diagnosticId,
+        ),
+        { ...identity, savedLocally: true },
+      ),
+    )
+
+    const originalClipboard = Reflect.get(navigator, 'clipboard')
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    })
+    try {
+      renderPopup([error])
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy diagnostic ID' }),
+      )
+      expect(screen.queryByText('Copied')).not.toBeInTheDocument()
+      expect(window.getSelection()?.toString()).toBe(diagnosticId)
+    } finally {
+      restoreClipboard(originalClipboard)
+    }
+  })
+
+  it('does not offer a diagnostic ID for offline-only failures', () => {
+    const error = requireTestValue(
+      normalizeError(new TypeError('Failed to fetch'), {
+        ...identity,
+        phase: 'push',
+        savedLocally: true,
+      }),
+    )
+    expect(error.technical.diagnosticId).toBeNull()
+
+    renderPopup([error])
+    expect(
+      screen.queryByRole('button', { name: 'Copy diagnostic ID' }),
+    ).not.toBeInTheDocument()
   })
 })
