@@ -8,6 +8,10 @@ import {
 } from '@/features/uploads/responseSchemas'
 import { ApiError, requestScopeSignal } from '@/lib/api'
 import { apiFetchJson } from '@/lib/apiResponse'
+import {
+  recordUploadTelemetry,
+  type UploadTelemetryEvent,
+} from '@/lib/telemetry'
 import type {
   GroupPresignResponse,
   MediaKind,
@@ -43,6 +47,7 @@ type UploadSourcesOptions = {
   session?: UploadSession | null
   onProgress?: (session: UploadSession) => void
   persistProgress?: (session: UploadSession) => Promise<void>
+  onTelemetry?: (event: UploadTelemetryEvent) => void
 }
 
 type UploadSourceFailure = {
@@ -98,6 +103,78 @@ export function formatUploadSize(bytes: number): string {
   return `${bytes.toLocaleString()} bytes`
 }
 
+function mapFailureStage(
+  phase: UploadSourceFailure['phase'] | undefined,
+): UploadTelemetryEvent['stage'] {
+  switch (phase) {
+    case 'local-persistence':
+      return 'local_persistence'
+    case 'storage-put':
+      return 'transfer'
+    case 'completion':
+      return 'completion'
+    case 'presign':
+    case undefined:
+      return 'preparation'
+  }
+}
+
+function defaultFailureReason(
+  stage: UploadTelemetryEvent['stage'],
+): NonNullable<UploadTelemetryEvent['reason']> {
+  switch (stage) {
+    case 'local_persistence':
+      return 'persistence_failed'
+    case 'transfer':
+      return 'storage_failed'
+    case 'completion':
+      return 'completion_failed'
+    case 'preparation':
+      return 'presign_failed'
+  }
+}
+
+function classifyUploadFailure(
+  failures: readonly UploadSourceFailure[],
+  fallbackError: unknown,
+  signalAborted: boolean,
+  queueUnavailable: boolean,
+): {
+  outcome: UploadTelemetryEvent['outcome']
+  stage: UploadTelemetryEvent['stage']
+  reason: NonNullable<UploadTelemetryEvent['reason']>
+  diagnosticId?: string
+} {
+  const primary = failures.at(0)
+  const primaryError = primary ? primary.error : fallbackError
+  const stage = mapFailureStage(primary?.phase)
+  const diagnosticId =
+    primaryError instanceof ApiError ? primaryError.diagnosticId : undefined
+  const aborted =
+    signalAborted ||
+    (primaryError instanceof DOMException && primaryError.name === 'AbortError')
+  if (aborted) {
+    return { outcome: 'interrupted', stage, reason: 'aborted', diagnosticId }
+  }
+  if (queueUnavailable) {
+    return {
+      outcome: 'queue_unavailable',
+      stage,
+      reason: 'queue_unavailable',
+      diagnosticId,
+    }
+  }
+  if (primaryError instanceof ApiError && primaryError.status === 0) {
+    return { outcome: 'failed', stage, reason: 'offline', diagnosticId }
+  }
+  return {
+    outcome: 'failed',
+    stage,
+    reason: defaultFailureReason(stage),
+    diagnosticId,
+  }
+}
+
 export async function uploadSources(
   files: readonly File[],
   kind: MediaKind,
@@ -107,6 +184,7 @@ export async function uploadSources(
     session: previous,
     onProgress,
     persistProgress,
+    onTelemetry,
     signal: callerSignal,
   }: UploadSourcesOptions,
 ): Promise<UploadCompleteResponse> {
@@ -179,6 +257,37 @@ export async function uploadSources(
   }
   let phase: 'presign' | 'storage-put' | 'completion' = 'presign'
   const failures: UploadSourcesError['failures'] = []
+  const startedAt = Date.now()
+  let preparationMs = 0
+  let transferMs = 0
+  let completionMs = 0
+  const dispatchState = { queueUnavailable: false }
+
+  function emitTelemetry(
+    outcome: UploadTelemetryEvent['outcome'],
+    stage: UploadTelemetryEvent['stage'],
+    reason?: UploadTelemetryEvent['reason'],
+    diagnosticId?: string,
+  ) {
+    const event: UploadTelemetryEvent = {
+      kind,
+      outcome,
+      stage,
+      ...(session.uploadId ? { uploadId: session.uploadId } : {}),
+      ...(diagnosticId ? { diagnosticId } : {}),
+      ...(reason ? { reason } : {}),
+      sourceCount: session.sources.length,
+      uploadedCount: session.sources.filter(
+        (source) => source.status === 'uploaded',
+      ).length,
+      preparationMs,
+      transferMs,
+      completionMs,
+      totalMs: Math.max(0, Date.now() - startedAt),
+    }
+    recordUploadTelemetry(event)
+    onTelemetry?.(event)
+  }
 
   async function presignPendingSources(pending: UploadSourceState[]) {
     const sourceIds = pending.flatMap((source) =>
@@ -292,6 +401,7 @@ export async function uploadSources(
       uploadCompleteResponseSchema,
     )
     if (!result.queued) {
+      dispatchState.queueUnavailable = true
       throw new Error(
         'Your files uploaded, but processing is unavailable. Retry to submit this document.',
       )
@@ -304,9 +414,20 @@ export async function uploadSources(
       (source) => source.status !== 'uploaded',
     )
     if (pending.length > 0) {
-      const method = await presignPendingSources(pending)
+      const prepStart = Date.now()
+      let method: GroupPresignResponse['method']
+      try {
+        method = await presignPendingSources(pending)
+      } finally {
+        preparationMs = Math.max(0, Date.now() - prepStart)
+      }
       phase = 'storage-put'
-      await uploadPendingSources(method)
+      const transferStart = Date.now()
+      try {
+        await uploadPendingSources(method)
+      } finally {
+        transferMs = Math.max(0, Date.now() - transferStart)
+      }
     }
 
     if (session.sources.some((source) => source.status !== 'uploaded')) {
@@ -314,12 +435,31 @@ export async function uploadSources(
     }
     await publish({ phase: 'queueing', ratio: 1 })
     phase = 'completion'
-    const result = await completeUpload()
+    const completionStart = Date.now()
+    let result: UploadCompleteResponse
+    try {
+      result = await completeUpload()
+    } finally {
+      completionMs = Math.max(0, Date.now() - completionStart)
+    }
     await publish({ phase: 'done', ratio: 1, result })
+    emitTelemetry('success', 'completion')
     return result
   } catch (error) {
     if (!failures.length)
       failures.push({ error, phase, sourceIndex: null, sourceId: null })
+    const classification = classifyUploadFailure(
+      failures,
+      error,
+      Boolean(signal?.aborted),
+      dispatchState.queueUnavailable,
+    )
+    emitTelemetry(
+      classification.outcome,
+      classification.stage,
+      classification.reason,
+      classification.diagnosticId,
+    )
     await publish({ phase: 'failed', ratio: uploadedRatio() }).catch(
       () => undefined,
     )

@@ -18,12 +18,11 @@ export const groupPresignResponseSchema = z.looseObject({
   expiresIn: z.number(),
 })
 
-export const uploadCompleteResponseSchema = z.looseObject({
+export const uploadCompleteResponseSchema = z.object({
   uploadId: z.string(),
   receiptId: z.string().nullable(),
   recipeId: z.string().nullable(),
   queued: z.boolean(),
-  jobId: z.string().nullable(),
   reason: z.string().optional(),
 })
 

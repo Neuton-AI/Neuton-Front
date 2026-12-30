@@ -3,6 +3,7 @@ import {
   type BeforeSendHook,
   type EventAttributes,
   FetchTransport,
+  faro,
   getTransportBody,
   type Instrumentation,
   InternalLoggerLevel,
@@ -61,7 +62,91 @@ const traceId = /^(?!0{32}$)[a-f0-9]{32}$/
 const spanId = /^(?!0{16}$)[a-f0-9]{16}$/
 const traceTime = /^\d{1,20}$/
 const resourceEventName = 'faro.performance.resource'
+const uploadEventName = 'browser_upload_completed'
 const maxBatchBytes = 48_000
+const safeIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+const diagnosticIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const uploadKinds = new Set(['receipt', 'recipe'])
+const uploadOutcomes = new Set([
+  'success',
+  'queue_unavailable',
+  'interrupted',
+  'failed',
+])
+const uploadStages = new Set([
+  'preparation',
+  'transfer',
+  'completion',
+  'local_persistence',
+])
+const uploadReasons = new Set([
+  'queue_unavailable',
+  'aborted',
+  'offline',
+  'presign_failed',
+  'storage_failed',
+  'completion_failed',
+  'persistence_failed',
+])
+
+export type UploadTelemetryEvent = {
+  kind: 'receipt' | 'recipe'
+  outcome: 'success' | 'queue_unavailable' | 'interrupted' | 'failed'
+  stage: 'preparation' | 'transfer' | 'completion' | 'local_persistence'
+  uploadId?: string
+  diagnosticId?: string
+  reason?:
+    | 'queue_unavailable'
+    | 'aborted'
+    | 'offline'
+    | 'presign_failed'
+    | 'storage_failed'
+    | 'completion_failed'
+    | 'persistence_failed'
+  sourceCount: number
+  uploadedCount: number
+  preparationMs: number
+  transferMs: number
+  completionMs: number
+  totalMs: number
+}
+
+function safeNonNegativeInt(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
+    return String(value)
+  }
+  if (typeof value === 'string' && /^\d{1,9}$/.test(value)) {
+    return String(Number(value))
+  }
+  return undefined
+}
+
+export function recordUploadTelemetry(record: UploadTelemetryEvent): void {
+  const attributes: EventAttributes = {
+    kind: record.kind,
+    outcome: record.outcome,
+    stage: record.stage,
+    sourceCount: String(Math.max(0, Math.round(record.sourceCount))),
+    uploadedCount: String(Math.max(0, Math.round(record.uploadedCount))),
+    preparationMs: String(Math.max(0, Math.round(record.preparationMs))),
+    transferMs: String(Math.max(0, Math.round(record.transferMs))),
+    completionMs: String(Math.max(0, Math.round(record.completionMs))),
+    totalMs: String(Math.max(0, Math.round(record.totalMs))),
+    ...(record.uploadId &&
+      safeIdPattern.test(record.uploadId) && { uploadId: record.uploadId }),
+    ...(record.diagnosticId &&
+      diagnosticIdPattern.test(record.diagnosticId) && {
+        diagnosticId: record.diagnosticId,
+      }),
+    ...(record.reason && { reason: record.reason }),
+  }
+  try {
+    faro.api.pushEvent(uploadEventName, attributes)
+  } catch {
+    void 0
+  }
+}
 
 type ResourceSpans = NonNullable<TraceEvent['resourceSpans']>[number]
 type Span = NonNullable<ResourceSpans['scopeSpans'][number]['spans']>[number]
@@ -166,6 +251,84 @@ function prepareResource(
       name: route,
       ...(status !== undefined && { responseStatus: String(status) }),
       ...(durationMs !== undefined && { durationMs }),
+    },
+  }
+}
+
+function prepareUploadEvent(
+  item: TransportItem,
+  context: EventAttributes,
+  pageRoute: string,
+) {
+  const { payload } = item
+  if (!('name' in payload) || payload.name !== uploadEventName) return
+  const timestamp = readUtcTimestamp(payload.timestamp)
+  if (!timestamp) return
+
+  const attrs = payload.attributes
+  const kind = attrs?.kind
+  const outcome = attrs?.outcome
+  const stage = attrs?.stage
+  if (
+    !kind ||
+    !uploadKinds.has(kind) ||
+    !outcome ||
+    !uploadOutcomes.has(outcome) ||
+    !stage ||
+    !uploadStages.has(stage)
+  ) {
+    return
+  }
+
+  const sourceCount = safeNonNegativeInt(attrs.sourceCount)
+  const uploadedCount = safeNonNegativeInt(attrs.uploadedCount)
+  const preparationMs = safeNonNegativeInt(attrs.preparationMs)
+  const transferMs = safeNonNegativeInt(attrs.transferMs)
+  const completionMs = safeNonNegativeInt(attrs.completionMs)
+  const totalMs = safeNonNegativeInt(attrs.totalMs)
+  if (
+    !sourceCount ||
+    !uploadedCount ||
+    !preparationMs ||
+    !transferMs ||
+    !completionMs ||
+    !totalMs
+  ) {
+    return
+  }
+
+  const uploadId =
+    attrs.uploadId && safeIdPattern.test(attrs.uploadId)
+      ? attrs.uploadId
+      : undefined
+  const diagnosticId =
+    attrs.diagnosticId && diagnosticIdPattern.test(attrs.diagnosticId)
+      ? attrs.diagnosticId
+      : undefined
+  const reason =
+    attrs.reason && uploadReasons.has(attrs.reason) ? attrs.reason : undefined
+
+  return {
+    name: uploadEventName,
+    timestamp,
+    attributes: {
+      ...context,
+      event: uploadEventName,
+      level: outcome === 'success' ? 'info' : 'warn',
+      operation: 'browser.upload',
+      route: pageRoute,
+      kind,
+      outcome,
+      stage,
+      sourceCount,
+      uploadedCount,
+      preparationMs,
+      transferMs,
+      completionMs,
+      totalMs,
+      ...(uploadId && { uploadId }),
+      ...(diagnosticId && { diagnosticId }),
+      ...(reason && { reason }),
     },
   }
 }
@@ -332,8 +495,11 @@ function prepareBrowserItems(
       let payload: TransportItem['payload'] | undefined
       if (type === TransportItemType.EXCEPTION)
         payload = prepareException(item, context, route)
-      if (type === TransportItemType.EVENT && resourceSampled)
-        payload = prepareResource(item, context, origin)
+      if (type === TransportItemType.EVENT) {
+        payload =
+          prepareUploadEvent(item, context, route) ??
+          (resourceSampled ? prepareResource(item, context, origin) : undefined)
+      }
       if (type === TransportItemType.TRACE && traceSampled)
         payload = prepareTrace(item, context, origin)
       return payload ? { type, meta, payload } : null

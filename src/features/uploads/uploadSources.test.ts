@@ -33,7 +33,6 @@ const complete = {
   receiptId: 'receipt-1',
   recipeId: null,
   queued: true,
-  jobId: 'job-1',
 }
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status })
@@ -226,7 +225,6 @@ describe('uploadSources', () => {
       json({
         ...complete,
         queued: false,
-        jobId: null,
         reason: 'queue unavailable',
       }),
     )
@@ -286,5 +284,101 @@ describe('uploadSources', () => {
       uploadSources([first, second], 'recipe', { context, session }),
     ).rejects.toThrow('Sources changed')
     expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('strips unrecognized completion fields including legacy jobId and records safe stage timings without filenames or URLs', async () => {
+    const fetchMock = stub(
+      json(presign),
+      new Response(null),
+      new Response(null),
+      json({
+        ...complete,
+        jobId: 'lease:secret-token-value',
+        extraDebug: 'must-be-stripped',
+      }),
+    )
+    const events: unknown[] = []
+    const result = await uploadSources([first, second], 'receipt', {
+      context,
+      onTelemetry: (event) => events.push(event),
+    })
+
+    expect(result).toEqual(complete)
+    expect('jobId' in result).toBe(false)
+    expect('extraDebug' in result).toBe(false)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      kind: 'receipt',
+      outcome: 'success',
+      stage: 'completion',
+      uploadId: 'group-1',
+      sourceCount: 2,
+      uploadedCount: 2,
+    })
+    const serialized = JSON.stringify(events)
+    expect(serialized).not.toContain('first.jpg')
+    expect(serialized).not.toContain('second.pdf')
+    expect(serialized).not.toContain('https://storage.test')
+    expect(serialized).not.toContain('lease:secret-token-value')
+  })
+
+  it('classifies interrupted transfers and optional queue unavailability cleanly without leaking file or URL details', async () => {
+    const controller = new AbortController()
+    const abortError = new DOMException('Aborted', 'AbortError')
+    const abortFetch = vi
+      .fn<(path: string, options?: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(json({ ...presign, sources: [sources[0]] }))
+      .mockImplementationOnce(() => {
+        controller.abort()
+        return Promise.reject(abortError)
+      })
+    installFetch(abortFetch)
+
+    const interruptedEvents: unknown[] = []
+    await expect(
+      uploadSources([first], 'receipt', {
+        context,
+        signal: controller.signal,
+        onTelemetry: (event) => interruptedEvents.push(event),
+      }),
+    ).rejects.toThrow('Upload failed')
+    expect(interruptedEvents).toHaveLength(1)
+    expect(interruptedEvents[0]).toMatchObject({
+      kind: 'receipt',
+      outcome: 'interrupted',
+      stage: 'transfer',
+      reason: 'aborted',
+      uploadId: 'group-1',
+      sourceCount: 1,
+      uploadedCount: 0,
+    })
+    expect(JSON.stringify(interruptedEvents)).not.toContain('first.jpg')
+    expect(JSON.stringify(interruptedEvents)).not.toContain(
+      'https://storage.test',
+    )
+
+    stub(
+      json({ ...presign, sources: [sources[0]] }),
+      new Response(null),
+      json({ ...complete, queued: false, reason: 'queue_unavailable' }),
+    )
+    const queueEvents: unknown[] = []
+    await expect(
+      uploadSources([first], 'receipt', {
+        context,
+        onTelemetry: (event) => queueEvents.push(event),
+      }),
+    ).rejects.toThrow('Upload failed')
+    expect(queueEvents).toHaveLength(1)
+    expect(queueEvents[0]).toMatchObject({
+      kind: 'receipt',
+      outcome: 'queue_unavailable',
+      stage: 'completion',
+      reason: 'queue_unavailable',
+      uploadId: 'group-1',
+      sourceCount: 1,
+      uploadedCount: 1,
+    })
   })
 })

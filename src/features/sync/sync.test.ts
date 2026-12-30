@@ -1635,7 +1635,6 @@ describe('local-first persistence and synchronization', () => {
             uploadId: scan.id,
             receiptId: id,
             recipeId: null,
-            jobId: 'job',
           }
         }
         if (path === '/uploads/presign')
