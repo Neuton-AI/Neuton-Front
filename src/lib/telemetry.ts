@@ -1,0 +1,478 @@
+import {
+  BaseInstrumentation,
+  type BeforeSendHook,
+  type EventAttributes,
+  FetchTransport,
+  getTransportBody,
+  type Instrumentation,
+  InternalLoggerLevel,
+  initializeFaro,
+  type MetaApp,
+  type TraceEvent,
+  type TransportItem,
+  TransportItemType,
+} from '@grafana/faro-web-sdk'
+import {
+  getDefaultOTELInstrumentations,
+  TracingInstrumentation,
+} from '@grafana/faro-web-tracing'
+import { matchPath } from 'react-router-dom'
+
+export const browserFailure = {
+  render: {
+    type: 'ReactRenderError',
+    event: 'browser_render_failed',
+    message: 'React render failed',
+  },
+  chunk: {
+    type: 'ChunkLoadError',
+    event: 'browser_chunk_load_failed',
+    message: 'Application chunk failed to load',
+  },
+} as const
+
+const pageRoutes = [
+  '/',
+  '/landing',
+  '/error',
+  '/dashboard',
+  '/catalog',
+  '/orders',
+  '/orders/new',
+  '/orders/:id',
+  '/catalog/recipes/:id',
+  '/catalog/recipes/:id/edit',
+  '/catalog/receipts/:id',
+  '/settings',
+  '/settings/shop',
+  '/settings/team',
+  '/settings/plan',
+  '/settings/invites',
+  '/settings/security',
+  '/capture',
+]
+const sensitivePage = /^\/+(?:auth|signin|signup)(?:\/|$)/i
+const completionPage = /^\/+auth\/complete\/*$/i
+const apiPath =
+  /^\/api\/v1\/(orders|recipes|receipts|inventory|inventory-adjustments|items|uploads|analytics|sync|billing|shop-settings|shops|team|catalog)(?:[/?#]|$)/
+const httpMethod = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/
+const isoTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+const traceId = /^(?!0{32}$)[a-f0-9]{32}$/
+const spanId = /^(?!0{16}$)[a-f0-9]{16}$/
+const traceTime = /^\d{1,20}$/
+const resourceEventName = 'faro.performance.resource'
+const maxBatchBytes = 48_000
+
+type ResourceSpans = NonNullable<TraceEvent['resourceSpans']>[number]
+type Span = NonNullable<ResourceSpans['scopeSpans'][number]['spans']>[number]
+
+function parseUrl(value: unknown, base?: string): URL | undefined {
+  if (typeof value !== 'string' || value.length > 4096) return
+  try {
+    return new URL(value, base)
+  } catch {
+    return undefined
+  }
+}
+
+function decodePath(pathname: string): string | undefined {
+  try {
+    return decodeURIComponent(pathname)
+  } catch {
+    return undefined
+  }
+}
+
+export function getPageRoute(pathname: string): string | undefined {
+  const path = decodePath(pathname)
+  if (path === undefined || sensitivePage.test(path)) return
+  return pageRoutes.find((route) => matchPath(route, pathname)) ?? '/unmatched'
+}
+
+function getResourceRoute(raw: unknown, origin: string): string | undefined {
+  const url = parseUrl(raw, origin)
+  if (!url || url.origin !== origin || url.username || url.password) return
+  const capability = apiPath.exec(url.pathname)?.[1]
+  return capability ? `/api/v1/${capability}` : undefined
+}
+
+function getResourceStatus(raw: unknown): number | undefined {
+  const status =
+    typeof raw === 'string' && /^[1-5]\d\d$/.test(raw) ? Number(raw) : raw
+  if (
+    typeof status === 'number' &&
+    Number.isInteger(status) &&
+    status >= 100 &&
+    status <= 599
+  ) {
+    return status
+  }
+  return undefined
+}
+
+function getDuration(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !/^\d{1,7}$/.test(raw)) return
+  return String(Number(raw))
+}
+
+function readUtcTimestamp(value: unknown): string | undefined {
+  if (
+    typeof value === 'string' &&
+    isoTimestamp.test(value) &&
+    Number.isFinite(Date.parse(value))
+  ) {
+    return value
+  }
+  return undefined
+}
+
+function makeEventContext(
+  app: Required<Pick<MetaApp, 'name' | 'environment' | 'version'>>,
+): EventAttributes {
+  return {
+    schemaVersion: '1',
+    service: app.name,
+    environment: app.environment,
+    version: app.version,
+    entryPoint: 'browser',
+  }
+}
+
+function prepareResource(
+  item: TransportItem,
+  context: EventAttributes,
+  origin: string,
+) {
+  const { payload } = item
+  if (!('name' in payload) || payload.name !== resourceEventName) return
+  const timestamp = readUtcTimestamp(payload.timestamp)
+  if (!timestamp) return
+
+  const attributes = payload.attributes
+  const route = getResourceRoute(attributes?.name, origin)
+  const status = getResourceStatus(attributes?.responseStatus)
+  if (!route || (status !== undefined && status >= 200 && status < 300)) return
+
+  const durationMs = getDuration(attributes?.duration)
+  return {
+    name: resourceEventName,
+    timestamp,
+    attributes: {
+      ...context,
+      event: 'browser_api_resource_observed',
+      level: 'warn',
+      operation: 'browser.api_resource',
+      outcome: status !== undefined && status >= 400 ? 'failed' : 'unknown',
+      name: route,
+      ...(status !== undefined && { responseStatus: String(status) }),
+      ...(durationMs !== undefined && { durationMs }),
+    },
+  }
+}
+
+function prepareException(
+  item: TransportItem,
+  context: EventAttributes,
+  pageRoute: string,
+) {
+  const { payload } = item
+  if (!('type' in payload) || !('value' in payload)) return
+  const timestamp = readUtcTimestamp(payload.timestamp)
+  if (!timestamp) return
+
+  const failure = Object.values(browserFailure).find(
+    (candidate) => candidate.type === payload.type,
+  )
+  if (!failure || payload.value !== failure.message) return
+
+  return {
+    timestamp,
+    type: failure.type,
+    value: failure.message,
+    context: {
+      ...context,
+      level: 'error',
+      event: failure.event,
+      operation: 'browser.render',
+      outcome: 'failed',
+      route: pageRoute,
+    },
+  }
+}
+
+function prepareSpan(span: Span, origin: string): Span | undefined {
+  const kind: unknown = span.kind
+  const statusCode: unknown = span.status.code
+  if (
+    kind !== 3 ||
+    typeof span.traceId !== 'string' ||
+    !traceId.test(span.traceId)
+  )
+    return
+  if (statusCode !== 0 && statusCode !== 1 && statusCode !== 2) return
+  if (typeof span.spanId !== 'string' || !spanId.test(span.spanId)) return
+
+  const { startTimeUnixNano, endTimeUnixNano } = span
+  if (
+    typeof startTimeUnixNano !== 'string' ||
+    !traceTime.test(startTimeUnixNano)
+  )
+    return
+  if (typeof endTimeUnixNano !== 'string' || !traceTime.test(endTimeUnixNano))
+    return
+
+  const source = span.attributes.slice(0, 64)
+  const url = source.find(({ key }) => key === 'url.full' || key === 'http.url')
+  const method = source.find(
+    ({ key }) => key === 'http.request.method' || key === 'http.method',
+  )?.value.stringValue
+  const route = getResourceRoute(url?.value.stringValue, origin)
+  if (!route || typeof method !== 'string' || !httpMethod.test(method)) return
+
+  const status = source.find(
+    ({ key }) =>
+      key === 'http.response.status_code' || key === 'http.status_code',
+  )
+  const httpStatus = getResourceStatus(status?.value.intValue)
+  const attributes: Span['attributes'] = [
+    { key: 'http.request.method', value: { stringValue: method } },
+    { key: 'http.route', value: { stringValue: route } },
+  ]
+  if (httpStatus !== undefined) {
+    attributes.push({
+      key: 'http.response.status_code',
+      value: { intValue: httpStatus },
+    })
+  }
+
+  return {
+    traceId: span.traceId,
+    spanId: span.spanId,
+    ...(typeof span.parentSpanId === 'string' &&
+      spanId.test(span.parentSpanId) && { parentSpanId: span.parentSpanId }),
+    kind: span.kind,
+    name: `${method} ${route}`,
+    startTimeUnixNano,
+    endTimeUnixNano,
+    status: { code: span.status.code },
+    attributes,
+    events: [],
+    links: [],
+    droppedAttributesCount: 0,
+    droppedEventsCount: 0,
+    droppedLinksCount: 0,
+  }
+}
+
+function prepareTrace(
+  item: TransportItem,
+  context: EventAttributes,
+  origin: string,
+): TraceEvent | undefined {
+  if (!('resourceSpans' in item.payload)) return
+  const spans: Span[] = []
+  for (const resource of item.payload.resourceSpans?.slice(0, 4) ?? []) {
+    for (const scope of resource.scopeSpans.slice(0, 4)) {
+      for (const rawSpan of scope.spans?.slice(0, 30) ?? []) {
+        const span = prepareSpan(rawSpan, origin)
+        if (span) spans.push(span)
+        if (spans.length === 30) break
+      }
+      if (spans.length === 30) break
+    }
+    if (spans.length === 30) break
+  }
+  if (!spans.length) return
+
+  return {
+    resourceSpans: [
+      {
+        resource: {
+          attributes: [
+            { key: 'service.name', value: { stringValue: context.service } },
+            { key: 'service.version', value: { stringValue: context.version } },
+            {
+              key: 'deployment.environment.name',
+              value: { stringValue: context.environment },
+            },
+          ],
+          droppedAttributesCount: 0,
+        },
+        scopeSpans: [{ scope: { name: 'neuton.browser.http' }, spans }],
+      },
+    ],
+  }
+}
+
+function sample(rate: unknown, defaultRate: number): boolean {
+  if (rate !== undefined && typeof rate !== 'string') return false
+  const probability = rate === undefined ? defaultRate : Number(rate)
+  return probability > 0 && probability <= 1 && Math.random() < probability
+}
+
+function prepareBrowserItems(
+  app: ReturnType<typeof getApp>,
+  resourceSampled: boolean,
+  traceSampled: boolean,
+): BeforeSendHook {
+  const { origin } = location
+  const context = makeEventContext(app)
+
+  return (item) => {
+    try {
+      if (!getPageRoute(location.pathname)) return null
+      const page = parseUrl(item.meta.page?.url)
+      if (!page || page.origin !== origin || page.username || page.password)
+        return null
+      const route = getPageRoute(page.pathname)
+      if (!route) return null
+      const meta = { app, page: { url: origin + route } }
+
+      const { type } = item
+      let payload: TransportItem['payload'] | undefined
+      if (type === TransportItemType.EXCEPTION)
+        payload = prepareException(item, context, route)
+      if (type === TransportItemType.EVENT && resourceSampled)
+        payload = prepareResource(item, context, origin)
+      if (type === TransportItemType.TRACE && traceSampled)
+        payload = prepareTrace(item, context, origin)
+      return payload ? { type, meta, payload } : null
+    } catch {
+      return null
+    }
+  }
+}
+
+function getApp() {
+  const mode = import.meta.env.MODE
+  return {
+    name: 'Neuton-Front',
+    environment: /^(?:development|production|preview|test)$/.test(mode)
+      ? mode
+      : 'development',
+    version: import.meta.env.VITE_APP_VERSION ?? 'dev',
+  }
+}
+
+function getCollectorUrl(): string | undefined {
+  const collector = parseUrl(import.meta.env.VITE_FARO_COLLECTOR_URL)
+  const publicKey: unknown = import.meta.env.VITE_FARO_TOKEN
+  if (
+    collector?.protocol !== 'https:' ||
+    collector.username ||
+    collector.password
+  ) {
+    return
+  }
+  if (
+    collector.search ||
+    collector.hash ||
+    typeof publicKey !== 'string' ||
+    !/^[a-z\d_-]{1,128}$/i.test(publicKey)
+  )
+    return
+  return `${collector.href.replace(/\/$/, '')}/${publicKey}`
+}
+
+class ApiResourceInstrumentation extends BaseInstrumentation {
+  readonly name = 'neuton.browser.api_resource'
+  readonly version = '1'
+  private observer?: PerformanceObserver
+
+  initialize() {
+    if (!('PerformanceObserver' in window)) return
+    if (!PerformanceObserver.supportedEntryTypes.includes('resource')) return
+
+    this.observer = new PerformanceObserver((list) => {
+      if (!getPageRoute(location.pathname)) return
+
+      for (const entry of list.getEntriesByType('resource')) {
+        const route = getResourceRoute(entry.name, location.origin)
+        if (!route) continue
+        const status =
+          'responseStatus' in entry
+            ? getResourceStatus(entry.responseStatus)
+            : undefined
+        if (status !== undefined && status >= 200 && status < 300) continue
+        this.api.pushEvent(resourceEventName, {
+          name: route,
+          responseStatus: status === undefined ? '' : String(status),
+          duration: String(Math.round(entry.duration)),
+        })
+      }
+    })
+    this.observer.observe({ type: 'resource', buffered: true })
+  }
+
+  destroy() {
+    this.observer?.disconnect()
+  }
+}
+
+class BoundedFetchTransport extends FetchTransport {
+  override async send(items: TransportItem[]) {
+    const body = JSON.stringify(getTransportBody(items))
+    if (new TextEncoder().encode(body).byteLength > maxBatchBytes) return
+    await super.send(items)
+  }
+}
+
+export function initializeBrowserTelemetry() {
+  const path = decodePath(location.pathname)
+  if (path === undefined || completionPage.test(path)) return
+  const url = getCollectorUrl()
+  if (!url) return
+
+  try {
+    const app = getApp()
+    const resourceSampled = sample(
+      import.meta.env.VITE_FARO_RESOURCE_SAMPLE_RATE,
+      1,
+    )
+    const traceSampled = sample(
+      import.meta.env.VITE_FARO_TRACE_SAMPLE_RATE,
+      0.1,
+    )
+    const instrumentations: Instrumentation[] = []
+    if (resourceSampled) instrumentations.push(new ApiResourceInstrumentation())
+    if (traceSampled) {
+      const origin = location.origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const apiPrefix = apiPath.source.slice(1)
+      const ignoreOtherDestinations = new RegExp(`^(?!${origin}${apiPrefix})`)
+      instrumentations.push(
+        new TracingInstrumentation({
+          instrumentations: getDefaultOTELInstrumentations({
+            ignoreUrls: [url, ignoreOtherDestinations],
+          }),
+          omitTraceContextForUnsampledSessions: true,
+        }),
+      )
+    }
+
+    return initializeFaro({
+      app,
+      transports: [
+        new BoundedFetchTransport({
+          url,
+          requestOptions: {
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            redirect: 'error',
+          },
+        }),
+      ],
+      beforeSend: prepareBrowserItems(app, resourceSampled, traceSampled),
+      batching: { itemLimit: 3 },
+      internalLoggerLevel: InternalLoggerLevel.OFF,
+      preventGlobalExposure: true,
+      ignoreUrls: [url],
+      sessionTracking: {
+        enabled: false,
+        ...(traceSampled && { session: { attributes: { isSampled: 'true' } } }),
+      },
+      instrumentations,
+    })
+  } catch {
+    return undefined
+  }
+}

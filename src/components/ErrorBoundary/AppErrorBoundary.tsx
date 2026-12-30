@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type PropsWithChildren } from 'react'
+import { Component, type PropsWithChildren } from 'react'
 import { ErrorPage } from '@/pages/ErrorPage/ErrorPage'
 import { useAppErrorBoundaryLocation } from './AppErrorBoundary.module'
 import { reportRenderError } from './reportRenderError'
@@ -26,8 +26,8 @@ class RenderErrorBoundary extends Component<BoundaryProps, BoundaryState> {
     return { hasError: false, locationKey: location.key }
   }
 
-  override componentDidCatch(_error: Error, { componentStack }: ErrorInfo) {
-    reportRenderError(this.props.location.pathname, componentStack)
+  override componentDidCatch(error: Error) {
+    reportRenderError(this.props.location.pathname, error)
   }
 
   override render() {

@@ -40,8 +40,12 @@ function requireApiUpstream(mode: string): string {
   return upstream;
 }
 
+const pagesCommit = process.env.CF_PAGES_COMMIT_SHA;
+const appVersion = pagesCommit && /^[a-f0-9]{40}$/.test(pagesCommit) ? pagesCommit : 'dev';
+
 export default defineConfig({
   envDir: process.env.NEUTON_SKIP_ENV_FILES === '1' ? false : undefined,
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion) },
   plugins: [
     react(),
     {

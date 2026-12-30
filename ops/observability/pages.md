@@ -1,6 +1,6 @@
 # Pages release and browser collection
 
-T03 inspected Front revision `5ed1ec82f4a39dbe198cc6b732800fdba91eb4cb`. The repository has no tracked Wrangler configuration. Its `.github/workflows/ci.yml` and `quality-gates.yml` run verification and contain no Pages deploy step. `vite.config.ts` configures the local and preview `/api` proxy, PWA output and the Google completion document. The Pages project can supply the Git build SHA as `CF_PAGES_COMMIT_SHA`. The current Faro bootstrap in `index.html` reads `VITE_APP_VERSION` and falls back to `dev`. T16 owns wiring the public build SHA into that variable. [Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/)
+T03 inspected Front revision `5ed1ec82f4a39dbe198cc6b732800fdba91eb4cb`. The repository has no tracked Wrangler configuration. Its `.github/workflows/ci.yml` and `quality-gates.yml` run verification and contain no Pages deploy step. `vite.config.ts` configures the local and preview `/api` proxy, PWA output and the Google completion document. Vite embeds the full SHA from `CF_PAGES_COMMIT_SHA` as the browser version and uses `dev` when a valid SHA is unavailable. [Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/)
 
 ## Host evidence and release verification
 
@@ -52,6 +52,8 @@ Where browser spans are required, the pinned sampler supports ID-less local `ses
 The installed SDK was exercised in a browser-like process with a mocked fetch and no bound port. The default control delivered an event with both session body and header fields present. Disabling tracking and omitting the session instrumentation still delivered the event without either field. Adding the ID-less local sampling flag plus a `beforeSend` scrub delivered an event and a real sampled span through Faro's exporter. The captured span request contained no session body, header or trace attribute, and neither browser storage held a session.
 
 ## Local checks and live acceptance
+
+The browser samples API resource timings and traces independently per document. `VITE_FARO_RESOURCE_SAMPLE_RATE` defaults to `1` and `VITE_FARO_TRACE_SAMPLE_RATE` defaults to `0.1`. Set either rate to `0` to disable that signal. Classified render and chunk errors remain eligible when the collector is configured. The transport allows only approved event fields, drops successful resource timing events, and caps each trace item at 30 spans and each Faro batch at three items and 48,000 encoded bytes. Session and navigation identifiers, console capture, replay, and automatic exception capture are disabled. Verify sessionless ingestion and accounting on the approved isolated Grafana tenant before enabling collection there.
 
 - `npm test -- functions/api-proxy.test.ts` reported `Test Files 1 passed (1)` and `Tests 13 passed (13)`.
 - `npm run build` succeeded with 992 modules transformed. Vite reported annotation warnings in Zod and mixed static/dynamic import of Paddle. The build used `NEUTON_SKIP_ENV_FILES=1`.
