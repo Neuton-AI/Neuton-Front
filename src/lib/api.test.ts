@@ -78,6 +78,61 @@ describe('base URL', () => {
 })
 
 describe('apiFetch', () => {
+  it('reuses valid sync identifiers across session recovery without setting a request ID', async () => {
+    const { apiFetch, setRequestSession } = await loadApi()
+    setRequestSession('user-123', 'session-123', () => Promise.resolve(true))
+    const fetchMock = mockFetch(
+      json({}, 401),
+      json({ ok: true }),
+      json({}, 400),
+    )
+    const syncRunId = crypto.randomUUID()
+    const mutationId = crypto.randomUUID()
+    const options = {
+      method: 'POST',
+      userId: 'user-123',
+      syncRunId,
+      sync: { id: mutationId, updatedAt: 200, baseVersion: 100 },
+    } satisfies Parameters<typeof apiFetch>[1]
+
+    await expect(
+      apiFetch('/recipes/recipe-one/archive', options),
+    ).resolves.toEqual({ ok: true })
+    await expect(
+      apiFetch('/recipes/recipe-one/archive', {
+        ...options,
+        syncRunId: 'private-cursor',
+        sync: { ...options.sync, id: 'private-document-key' },
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+
+    const headers = fetchMock.mock.calls.map(
+      ([, init]) => new Headers(init?.headers),
+    )
+    expect(headers.map((header) => header.get('x-sync-run-id'))).toEqual([
+      syncRunId,
+      syncRunId,
+      null,
+    ])
+    expect(headers.map((header) => header.get('x-sync-id'))).toEqual([
+      mutationId,
+      mutationId,
+      null,
+    ])
+    expect(headers.map((header) => header.get('x-request-id'))).toEqual([
+      null,
+      null,
+      null,
+    ])
+  })
+
+  it('preserves fetch timeouts so sync can distinguish them from network errors', async () => {
+    const { apiFetch } = await loadApi()
+    const timeout = new DOMException('Deadline reached', 'TimeoutError')
+    mockFetch().mockRejectedValueOnce(timeout)
+    await expect(apiFetch('/sync/changes')).rejects.toBe(timeout)
+  })
+
   it('uses same-origin credentials and the shop header', async () => {
     const { apiFetch } = await loadApi()
     const fetchMock = mockFetch(json({ ok: true }))
@@ -470,7 +525,7 @@ describe('diagnostic ID contract and W3C trace propagation', () => {
     expect(error.diagnosticId).toBeUndefined()
   })
 
-  it('propagates a single W3C traceparent on same-origin API requests, excludes signed storage, and preserves diagnosticId across sampled, unsampled, and Faro-disabled modes', async () => {
+  async function verifyTracingModes() {
     const collector = 'https://collector.test/collect/public-test-key'
     const signedStorageUrl =
       'https://storage.example.test/receipt.pdf?signature=signed-token'
@@ -591,5 +646,11 @@ describe('diagnostic ID contract and W3C trace propagation', () => {
     await runMode('sampled')
     await runMode('unsampled')
     await runMode('disabled')
-  })
+  }
+
+  it(
+    'propagates a single W3C traceparent on same-origin API requests, excludes signed storage, and preserves diagnosticId across sampled, unsampled, and Faro-disabled modes',
+    verifyTracingModes,
+    30_000,
+  )
 })

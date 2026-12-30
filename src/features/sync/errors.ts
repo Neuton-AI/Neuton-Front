@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { quotaRejection, quotaRejectionMessage } from '@/features/billing/usage'
 import { ApiError, parseDiagnosticId } from '@/lib/api'
+import { SyncStorageError } from './diagnostics'
 import * as store from './store'
 import type { Kind, PendingWrite, Scope } from './types'
 
@@ -266,6 +267,7 @@ function classifySyncError(
       : undefined
   if (
     (phase === 'local-persistence' && !(error instanceof ApiError)) ||
+    error instanceof SyncStorageError ||
     (name !== undefined &&
       ['QuotaExceededError', 'InvalidStateError', 'NotFoundError'].includes(
         name,
@@ -311,6 +313,7 @@ export function normalizeError(
   error: unknown,
   context: ErrorContext,
   previous?: SyncError,
+  browserDiagnosticId?: string,
 ): SyncError | null {
   if (
     (error instanceof Error || error instanceof DOMException) &&
@@ -330,6 +333,7 @@ export function normalizeError(
   const now = Date.now()
   const attempts = (previous?.attempts ?? 0) + 1
   const approvedMessage = api?.code ? approvedCodes[api.code] : undefined
+  const original = error instanceof SyncStorageError ? error.cause : error
   let message = selected.message
   if (quota) {
     message = quotaRejectionMessage(quota)
@@ -339,8 +343,8 @@ export function normalizeError(
   ) {
     message = approvedMessage
   } else if (
-    (error instanceof Error || error instanceof DOMException) &&
-    error.name === 'QuotaExceededError'
+    (original instanceof Error || original instanceof DOMException) &&
+    original.name === 'QuotaExceededError'
   ) {
     message = 'Storage full'
   }
@@ -362,13 +366,11 @@ export function normalizeError(
         error instanceof Error || error instanceof DOMException
           ? redact(error.name)
           : 'UnknownError',
-      message:
-        error instanceof Error || error instanceof DOMException
-          ? redact(error.message)
-          : 'Unknown failure',
+      message: browserDiagnosticId ? message : technicalMessage(error),
       status: status ?? null,
       code: api?.code ? redact(api.code) : null,
-      diagnosticId: parseDiagnosticId(api?.diagnosticId) ?? null,
+      diagnosticId:
+        parseDiagnosticId(api?.diagnosticId ?? browserDiagnosticId) ?? null,
     },
     firstOccurrence: previous?.firstOccurrence ?? now,
     lastOccurrence: now,
@@ -378,6 +380,12 @@ export function normalizeError(
       : null,
     state: 'unresolved',
   }
+}
+
+function technicalMessage(error: unknown) {
+  return error instanceof Error || error instanceof DOMException
+    ? redact(error.message)
+    : 'Unknown failure'
 }
 
 const fallback = new Map<string, SyncError>()
@@ -396,11 +404,15 @@ export async function errorsFor(scope: string): Promise<SyncError[]> {
     ).values(),
   ]
 }
-export async function recordError(error: unknown, context: ErrorContext) {
+export async function recordError(
+  error: unknown,
+  context: ErrorContext,
+  browserDiagnosticId?: string,
+) {
   const previous = (await errorsFor(context.scope.key)).find(
     (row) => row.key === errorKey(context),
   )
-  const record = normalizeError(error, context, previous)
+  const record = normalizeError(error, context, previous, browserDiagnosticId)
   if (!record) return
   try {
     await store.transaction(['syncErrors'], (tx) => {

@@ -18,6 +18,7 @@ import {
   TracingInstrumentation,
 } from '@grafana/faro-web-tracing'
 import { matchPath } from 'react-router-dom'
+import { z } from 'zod'
 import { ApiError, parseDiagnosticId } from './api'
 
 export const browserFailure = {
@@ -65,6 +66,7 @@ const traceTime = /^\d{1,20}$/
 const resourceEventName = 'faro.performance.resource'
 const uploadEventName = 'browser_upload_completed'
 const customerActionEventName = 'neuton.customer_action'
+const syncEventName = 'browser_sync_run'
 const maxBatchBytes = 48_000
 const safeIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const diagnosticIdPattern =
@@ -189,6 +191,39 @@ type CustomerAction = {
   diagnosticId?: string | undefined
 }
 
+const syncEventFields = z.object({
+  operation: z.enum([
+    'browser.sync',
+    'browser.sync.changes',
+    'browser.sync.mutation',
+    'browser.sync.pull',
+    'browser.sync.persistence',
+  ]),
+  outcome: z.enum(['succeeded', 'failed', 'deferred']),
+  reason: z.enum([
+    'none',
+    'offline',
+    'timeout',
+    'network',
+    'storage',
+    'reconciliation',
+    'http_error',
+    'conflict',
+    'unknown',
+  ]),
+  owner: z.enum(['browser', 'http']),
+})
+
+export type BrowserSyncEventInput = z.infer<typeof syncEventFields> & {
+  syncRunId?: string
+  mutationId?: string
+  diagnosticId?: string
+  pageCount?: number
+  resetCount?: number
+  documentCount?: number
+  httpStatus?: number
+}
+
 type ResourceSpans = NonNullable<TraceEvent['resourceSpans']>[number]
 type Span = NonNullable<ResourceSpans['scopeSpans'][number]['spans']>[number]
 
@@ -290,8 +325,69 @@ function getResourceStatus(raw: unknown): number | undefined {
 }
 
 function getDuration(raw: unknown): string | undefined {
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0) {
+    return raw <= 9_999_999 ? String(raw) : undefined
+  }
   if (typeof raw !== 'string' || !/^\d{1,7}$/.test(raw)) return
   return String(Number(raw))
+}
+
+function syncAttributes(
+  raw?: Partial<Record<keyof BrowserSyncEventInput, unknown>>,
+): EventAttributes | undefined {
+  const { data: fields } = syncEventFields.safeParse(raw)
+  if (!fields) return
+  const syncRunId = parseDiagnosticId(raw?.syncRunId)
+  const mutationId = z.guid().safeParse(raw?.mutationId).data
+  const diagnosticId =
+    fields.reason === 'offline'
+      ? undefined
+      : parseDiagnosticId(raw?.diagnosticId)
+  const pageCount = getDuration(raw?.pageCount)
+  const resetCount = getDuration(raw?.resetCount)
+  const documentCount = getDuration(raw?.documentCount)
+  const httpStatus = getResourceStatus(raw?.httpStatus)
+  return {
+    ...fields,
+    ...(syncRunId !== undefined && { syncRunId }),
+    ...(mutationId !== undefined && { mutationId }),
+    ...(diagnosticId !== undefined && { diagnosticId }),
+    ...(pageCount !== undefined && { pageCount }),
+    ...(resetCount !== undefined && { resetCount }),
+    ...(documentCount !== undefined && { documentCount }),
+    ...(httpStatus !== undefined && { httpStatus: String(httpStatus) }),
+  }
+}
+
+function prepareSyncEvent(item: TransportItem, context: EventAttributes) {
+  const { payload } = item
+  if (!('name' in payload) || payload.name !== syncEventName) return
+  const timestamp = readUtcTimestamp(payload.timestamp)
+  const attributes = syncAttributes(payload.attributes)
+  if (!timestamp || !attributes) return
+  const level =
+    attributes.outcome === 'succeeded'
+      ? 'info'
+      : attributes.outcome === 'deferred'
+        ? 'warn'
+        : 'error'
+
+  return {
+    name: syncEventName,
+    timestamp,
+    attributes: { ...context, ...attributes, event: syncEventName, level },
+  }
+}
+
+export function reportSyncEvent(input: BrowserSyncEventInput) {
+  if (!getPageRoute(location.pathname) || !Object.hasOwn(faro, 'api')) return
+
+  try {
+    const attributes = syncAttributes(input)
+    if (attributes) faro.api.pushEvent(syncEventName, attributes)
+  } catch {
+    return
+  }
 }
 
 function readUtcTimestamp(value: unknown): string | undefined {
@@ -639,6 +735,7 @@ function prepareBrowserItems(
       else if (type === TransportItemType.EVENT) {
         payload =
           prepareUploadEvent(item, context, route) ??
+          prepareSyncEvent(item, context) ??
           (resourceSampled ? prepareResource(item, context, origin) : undefined)
       }
       if (type === TransportItemType.TRACE && traceSampled)

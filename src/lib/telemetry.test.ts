@@ -2,7 +2,11 @@ import { STORAGE_KEY, type TraceEvent } from '@grafana/faro-web-sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { reportRenderError } from '@/components/ErrorBoundary/reportRenderError'
-import { initializeBrowserTelemetry, recordCustomerAction } from './telemetry'
+import {
+  initializeBrowserTelemetry,
+  recordCustomerAction,
+  reportSyncEvent,
+} from './telemetry'
 
 const collector = 'https://collector.test/collect/public-test-key'
 const privateValue = 'private-faro-canary'
@@ -185,6 +189,31 @@ describe('browser telemetry over Faro FetchTransport', () => {
     sdk.api.pushError(new Error(privateValue))
     sdk.api.pushEvent('faro.navigation', { name: apiUrl })
     sdk.api.pushEvent('faro.tracing.fetch', { 'url.full': apiUrl })
+    const syncRunId = crypto.randomUUID()
+    const diagnosticId = crypto.randomUUID()
+    const mutationId = crypto.randomUUID()
+    reportSyncEvent({
+      operation: 'browser.sync.persistence',
+      outcome: 'failed',
+      owner: 'browser',
+      reason: 'storage',
+      syncRunId,
+      diagnosticId,
+    })
+    sdk.api.pushEvent('browser_sync_run', {
+      operation: 'browser.sync.mutation',
+      outcome: 'deferred',
+      reason: 'offline',
+      owner: 'browser',
+      diagnosticId,
+      mutationId,
+      syncRunId: privateValue,
+      accessKey: privateValue,
+      cursor: privateValue,
+      document: privateValue,
+      storageKey: privateValue,
+      pageCount: '10000000',
+    })
     for (const [url, status] of [
       [apiUrl, '503'],
       [apiUrl, '204'],
@@ -256,7 +285,10 @@ describe('browser telemetry over Faro FetchTransport', () => {
         page: { url: `${location.origin}/orders/:id` },
       })),
     )
-    const events = bodies.flatMap(({ events }) => events ?? [])
+    const allEvents = bodies.flatMap(({ events }) => events ?? [])
+    const events = allEvents.filter(
+      ({ name }) => name === 'faro.performance.resource',
+    )
     expect(events).toHaveLength(1)
     expect(events[0]?.name).toBe('faro.performance.resource')
     expect(events[0]?.attributes).toMatchObject({
@@ -265,6 +297,29 @@ describe('browser telemetry over Faro FetchTransport', () => {
       durationMs: '25',
       outcome: 'failed',
     })
+    const syncEvents = allEvents.filter(
+      ({ name }) => name === 'browser_sync_run',
+    )
+    expect(syncEvents.map(({ attributes }) => attributes)).toEqual([
+      expect.objectContaining({
+        operation: 'browser.sync.persistence',
+        outcome: 'failed',
+        owner: 'browser',
+        reason: 'storage',
+        diagnosticId,
+        syncRunId,
+      }),
+      expect.objectContaining({
+        operation: 'browser.sync.mutation',
+        outcome: 'deferred',
+        owner: 'browser',
+        reason: 'offline',
+        mutationId,
+      }),
+    ])
+    expect(syncEvents[1]?.attributes).not.toHaveProperty('diagnosticId')
+    expect(syncEvents[1]?.attributes).not.toHaveProperty('syncRunId')
+    expect(syncEvents[1]?.attributes).not.toHaveProperty('pageCount')
     expect(bodies.flatMap(({ exceptions }) => exceptions ?? [])).toEqual([
       expect.objectContaining({
         type: 'ReactRenderError',
@@ -301,7 +356,7 @@ describe('browser telemetry over Faro FetchTransport', () => {
       false,
     )
 
-    const diagnosticId = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
+    const actionDiagnosticId = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
     const customerAction = 'neuton.customer_action'
     const rejectedSignIn = {
       operation: 'auth.sign_in',
@@ -309,7 +364,7 @@ describe('browser telemetry over Faro FetchTransport', () => {
       outcome: 'rejected',
       httpStatus: '401',
       durationMs: '12',
-      diagnosticId,
+      diagnosticId: actionDiagnosticId,
     }
     history.replaceState(
       null,

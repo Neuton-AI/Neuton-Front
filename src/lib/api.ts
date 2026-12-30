@@ -154,6 +154,7 @@ type RequestOptions = {
   sessionId?: string | null
   shopId?: string | null
   signal?: AbortSignal
+  syncRunId?: string
   syncSnapshot?: boolean
   sync?: { id: string; updatedAt: number; baseVersion?: number }
 }
@@ -248,6 +249,7 @@ async function send(
     sessionId: expectedSession,
     shopId: targetShop,
     signal,
+    syncRunId,
     sync,
     syncSnapshot,
   }: RequestOptions,
@@ -263,9 +265,12 @@ async function send(
     headers['X-CSRF-Token'] = await csrfProof()
   abortSignal?.throwIfAborted()
   if (targetShop) headers['x-shop-id'] = targetShop
+  const validatedSyncRunId = parseDiagnosticId(syncRunId)
+  if (validatedSyncRunId) headers['X-Sync-Run-Id'] = validatedSyncRunId
   if (syncSnapshot) headers['x-sync-snapshot'] = 'true'
   if (sync) {
-    headers['x-sync-id'] = sync.id
+    const mutationId = z.guid().safeParse(sync.id).data
+    if (mutationId) headers['x-sync-id'] = mutationId
     headers['x-sync-version'] = String(sync.updatedAt)
     if (sync.baseVersion !== undefined)
       headers['x-sync-base-version'] = String(sync.baseVersion)
@@ -282,7 +287,10 @@ async function send(
     })
   } catch (error) {
     abortSignal?.throwIfAborted()
-    if (error instanceof DOMException && error.name === 'AbortError')
+    if (
+      error instanceof DOMException &&
+      (error.name === 'AbortError' || error.name === 'TimeoutError')
+    )
       throw error
     throw new ApiError(
       'Cannot reach the server. Check your connection and try again.',
