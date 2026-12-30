@@ -62,14 +62,22 @@ describe('signed download response', () => {
     },
   )
 
-  it('preserves the API error for a denied download', async () => {
+  it('preserves the API error and validated diagnostic ID for a denied download without sending x-trace-id', async () => {
+    const diagnosticId = 'c723aaa6-6ce3-4251-8601-050bb5dd5c17'
     server.use(
-      http.post(apiPath(path), () =>
-        HttpResponse.json(
-          { error: { code: 'FORBIDDEN', message: 'Download denied' } },
-          { status: 403, headers: { 'x-trace-id': 'download-trace' } },
-        ),
-      ),
+      http.post(apiPath(path), ({ request }) => {
+        expect(request.headers.has('x-trace-id')).toBe(false)
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'FORBIDDEN',
+              message: 'Download denied',
+              diagnosticId,
+            },
+          },
+          { status: 403, headers: { 'x-trace-id': 'legacy-download-trace' } },
+        )
+      }),
     )
 
     await expect(requestDownload()).rejects.toMatchObject({
@@ -77,7 +85,7 @@ describe('signed download response', () => {
       status: 403,
       code: 'FORBIDDEN',
       message: 'Download denied',
-      traceId: 'download-trace',
+      diagnosticId,
     })
   })
 })

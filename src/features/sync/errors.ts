@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { quotaRejection, quotaRejectionMessage } from '@/features/billing/usage'
-import { ApiError } from '@/lib/api'
+import { ApiError, parseDiagnosticId } from '@/lib/api'
 import * as store from './store'
 import type { Kind, PendingWrite, Scope } from './types'
 
@@ -70,7 +70,7 @@ export type SyncError = Omit<ErrorContext, 'scope' | 'savedLocally'> & {
     message: string
     status: number | null
     code: string | null
-    traceId: string | null
+    diagnosticId: string | null
   }
   firstOccurrence: number
   lastOccurrence: number
@@ -142,13 +142,18 @@ const storedSyncError = storedSyncErrorState.extend({
   ]),
   messageKey: z.string(),
   message: z.string(),
-  technical: z.object({
-    name: z.string(),
-    message: z.string(),
-    status: z.number().nullable(),
-    code: z.string().nullable(),
-    traceId: z.string().nullable(),
-  }),
+  technical: z
+    .object({
+      name: z.string(),
+      message: z.string(),
+      status: z.number().nullable(),
+      code: z.string().nullable(),
+      diagnosticId: z.string().nullable().optional(),
+    })
+    .transform(({ diagnosticId, ...rest }) => ({
+      ...rest,
+      diagnosticId: parseDiagnosticId(diagnosticId) ?? null,
+    })),
   firstOccurrence: z.number(),
   lastOccurrence: z.number(),
   attempts: z.number(),
@@ -363,8 +368,7 @@ export function normalizeError(
           : 'Unknown failure',
       status: status ?? null,
       code: api?.code ? redact(api.code) : null,
-      traceId:
-        api?.traceId && /^[\w-]{1,100}$/.test(api.traceId) ? api.traceId : null,
+      diagnosticId: parseDiagnosticId(api?.diagnosticId) ?? null,
     },
     firstOccurrence: previous?.firstOccurrence ?? now,
     lastOccurrence: now,
