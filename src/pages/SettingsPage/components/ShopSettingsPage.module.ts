@@ -12,6 +12,7 @@ import {
   useShopSettings,
   useUpdateShop,
 } from '@/features/shops/shopsApi'
+import { useLeaveShop } from '@/features/shops/shopTeamApi'
 import { toNumber } from '@/lib/format'
 import { runInBackground } from '@/lib/runInBackground'
 
@@ -103,10 +104,12 @@ export function useShopSettingsPage() {
   )?.role
   const canEditSettings = hasPermission('settings.edit')
   const canDelete = role === 'owner' && Boolean(activeShopId)
+  const canLeave = Boolean(activeShopId) && Boolean(role) && role !== 'owner'
 
   const shopQuery = useShopSettings(userId, activeShopId)
   const updateShop = useUpdateShop(userId, activeShopId)
   const deleteShop = useDeleteShop(userId, activeShopId)
+  const leaveShop = useLeaveShop(userId, activeShopId)
 
   const headingRef = useRef<HTMLHeadingElement>(null)
   const seededShopIdRef = useRef<string | null>(null)
@@ -115,6 +118,8 @@ export function useShopSettingsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [typedName, setTypedName] = useState('')
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null)
+  const [leaveOpen, setLeaveOpen] = useState(false)
+  const [leaveMessage, setLeaveMessage] = useState<string | null>(null)
 
   const [formValues, setFormValues] = useState<ShopSettingsFormValues>({
     storeAddress: '',
@@ -232,6 +237,31 @@ export function useShopSettingsPage() {
     }
   }
 
+  const openLeave = () => {
+    setLeaveMessage(null)
+    setLeaveOpen(true)
+  }
+
+  const closeLeave = () => {
+    if (leaveShop.isPending) return
+    setLeaveOpen(false)
+    setLeaveMessage(null)
+  }
+
+  const confirmLeave = async () => {
+    if (leaveShop.isPending || !canLeave) return
+    try {
+      await leaveShop.mutateAsync()
+      setLeaveOpen(false)
+      setLeaveMessage(null)
+      navigate('/settings', { replace: true })
+    } catch (cause) {
+      setLeaveMessage(
+        cause instanceof Error ? cause.message : 'Could not leave this shop.',
+      )
+    }
+  }
+
   return {
     activeShopId,
     headingRef,
@@ -242,6 +272,7 @@ export function useShopSettingsPage() {
     currencySymbol,
     canEditSettings,
     canDelete,
+    canLeave,
     formValues,
     handleFieldChange,
     notice,
@@ -260,5 +291,11 @@ export function useShopSettingsPage() {
     openDelete,
     closeDelete,
     confirmDelete,
+    leaveOpen,
+    leaveMessage,
+    leavePending: leaveShop.isPending,
+    openLeave,
+    closeLeave,
+    confirmLeave,
   }
 }
