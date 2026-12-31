@@ -10,6 +10,8 @@ import {
   type RequestOptions,
   requestScopeSignal,
 } from '@/lib/api'
+import { recordMutationOutcome, reportSyncEvent } from '@/lib/telemetry'
+import { reportSyncFailure } from './diagnostics'
 import { syncDocuments } from './engine'
 import {
   type ErrorContext,
@@ -224,6 +226,7 @@ async function mutate(
     revision: 0,
   }
   let response: unknown
+  let queuedMutationId: string | undefined
   try {
     await store.transaction(['documents', 'writes'], async (tx) => {
       const docs = tx.objectStore('documents')
@@ -288,6 +291,7 @@ async function mutate(
         body: context.body,
         baseVersion,
       } satisfies PendingWrite)
+      queuedMutationId = mutationId
       if (operation === 'archive') {
         response = { ok: true }
       } else if (kind === 'receipt' && operation === 'verify') {
@@ -306,7 +310,15 @@ async function mutate(
     })
   } catch (error) {
     context.signal?.throwIfAborted()
-    await recordError(error, identity)
+    const diagnosticId =
+      error instanceof ApiError
+        ? undefined
+        : reportSyncFailure(
+            error,
+            { operation: 'browser.sync.persistence' },
+            true,
+          )
+    await recordError(error, identity, diagnosticId)
     throw new Error(
       error instanceof ApiError ? error.message : localSaveFailure(error),
       { cause: error },
@@ -315,7 +327,35 @@ async function mutate(
   await supersedeLocalErrors({ ...identity, revision: Date.now() })
   context.signal?.throwIfAborted()
   store.changed()
-  void syncDocuments(scope, context).catch(() => undefined)
+  if (queuedMutationId && operation === 'verify') {
+    if (kind === 'order') {
+      recordMutationOutcome({
+        operation: 'order.deliver',
+        stage: 'queued_local',
+        outcome: 'queued',
+        mutationId: queuedMutationId,
+        orderId: id,
+      })
+    } else if (kind === 'receipt') {
+      recordMutationOutcome({
+        operation: 'inventory.change',
+        stage: 'queued_local',
+        outcome: 'queued',
+        mutationId: queuedMutationId,
+      })
+    }
+  }
+  if (navigator.onLine) {
+    void syncDocuments(scope, context).catch(() => undefined)
+  } else if (queuedMutationId) {
+    reportSyncEvent({
+      operation: 'browser.sync.mutation',
+      outcome: 'deferred',
+      owner: 'browser',
+      reason: 'offline',
+      mutationId: queuedMutationId,
+    })
+  }
   return response
 }
 

@@ -3,7 +3,6 @@ export type UploadCompleteResponse = {
   receiptId: string | null
   recipeId: string | null
   queued: boolean
-  jobId: string | null
   reason?: string
 }
 

@@ -875,9 +875,23 @@ it('surfaces bad credentials and distinguishes restore outage from anonymous', a
     ),
   )
   const auth = await import('./auth')
+  const actions = vi.spyOn(
+    await import('@/lib/telemetry'),
+    'recordCustomerAction',
+  )
   await expect(
     auth.signIn({ ...credentials, password: 'wrong' }),
   ).rejects.toThrow('Invalid email or password')
+  expect(actions).toHaveBeenCalledExactlyOnceWith(
+    {
+      operation: 'auth.sign_in',
+      stage: 'submit',
+      outcome: 'rejected',
+      httpStatus: 401,
+      diagnosticId: undefined,
+    },
+    expect.any(Number),
+  )
   const { result } = renderHookWithProviders(auth.useAuth)
   await waitFor(() => {
     expect(result.current.unavailable).toBe(true)
@@ -889,8 +903,18 @@ it('surfaces bad credentials and distinguishes restore outage from anonymous', a
       code: 'SESSION_CONFIRMATION_FAILED',
     })
   })
+  expect(actions).toHaveBeenNthCalledWith(
+    2,
+    { operation: 'auth.sign_in', stage: 'confirm', outcome: 'unconfirmed' },
+    expect.any(Number),
+  )
   server.use(http.get(apiPath('/session'), authorized))
   await act(() => auth.signIn(credentials))
+  expect(actions).toHaveBeenNthCalledWith(
+    3,
+    { operation: 'auth.sign_in', stage: 'confirm', outcome: 'succeeded' },
+    expect.any(Number),
+  )
   expect(result.current.user).toEqual(user)
 })
 

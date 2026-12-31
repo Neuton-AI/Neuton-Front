@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { kindSchema } from '@/features/sync/responseSchemas'
 import { type RequestOptions, refreshDeniedShopAccess } from '@/lib/api'
-import { apiFetchJson } from '@/lib/apiResponse'
+import { reportSyncEvent } from '@/lib/telemetry'
+import {
+  fetchSyncJson,
+  SyncReconciliationError,
+  syncStorageFailure,
+} from './diagnostics'
 import * as store from './store'
 import type { Kind, Scope } from './types'
 
@@ -57,6 +62,8 @@ type ChangesResult =
       page: Page | null
     })
 
+const maxResetRetries = 2
+
 export async function readChanges(
   scope: Scope,
   context: RequestOptions,
@@ -65,43 +72,64 @@ export async function readChanges(
   let page: Page | null = null
   let accessKey = checkpoint?.accessKey
   let cursor = checkpoint?.cursor
-  let refreshAll = false
+  let resetCount = 0
+  let pageCount = 0
+  let documentCount = 0
   const documents: DocumentChange[] = []
-  for (;;) {
-    const result: ChangesResult = await apiFetchJson(
-      '/sync/changes',
-      {
-        ...context,
-        method: 'POST',
-        body: { cursor, accessKey, page: page ?? undefined },
-      },
-      changesResponseSchema,
-    )
-    if (result.status === 'reset') {
-      await refreshDeniedShopAccess(true)
-      context.signal?.throwIfAborted()
-      await store.removeUnreadableDocuments(
-        scope.key,
-        result.kinds,
-        context.signal,
+  try {
+    for (;;) {
+      const result: ChangesResult = await fetchSyncJson(
+        '/sync/changes',
+        {
+          ...context,
+          method: 'POST',
+          body: { cursor, accessKey, page: page ?? undefined },
+        },
+        changesResponseSchema,
       )
-      if (refreshAll) throw new Error('Shop permissions changed during sync')
-      documents.length = 0
-      page = null
-      cursor = undefined
-      accessKey = result.accessKey
-      refreshAll = true
-      continue
-    }
-    documents.push(...result.documents)
-    if (!result.page) {
-      return {
-        documents,
-        refreshAll,
-        checkpoint: { cursor: result.cursor, accessKey: result.accessKey },
+      if (result.status === 'reset') {
+        resetCount++
+        await refreshDeniedShopAccess(true)
+        context.signal?.throwIfAborted()
+        await store
+          .removeUnreadableDocuments(scope.key, result.kinds, context.signal)
+          .catch(syncStorageFailure)
+        if (resetCount > maxResetRetries) {
+          throw new SyncReconciliationError(
+            'Shop permissions changed during sync',
+          )
+        }
+        documents.length = 0
+        page = null
+        cursor = undefined
+        accessKey = result.accessKey
+        continue
       }
+      pageCount++
+      documentCount += result.documents.length
+      documents.push(...result.documents)
+      if (!result.page) {
+        return {
+          documents,
+          refreshAll: resetCount > 0,
+          checkpoint: { cursor: result.cursor, accessKey: result.accessKey },
+        }
+      }
+      page = result.page
+      accessKey = result.accessKey
     }
-    page = result.page
-    accessKey = result.accessKey
+  } finally {
+    if (pageCount || resetCount) {
+      reportSyncEvent({
+        operation: 'browser.sync.changes',
+        outcome: 'succeeded',
+        owner: 'http',
+        reason: 'none',
+        syncRunId: context.syncRunId,
+        pageCount,
+        resetCount,
+        documentCount,
+      })
+    }
   }
 }

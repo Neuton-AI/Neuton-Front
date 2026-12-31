@@ -1,9 +1,18 @@
-import { screen, waitFor } from '@testing-library/react'
+import 'fake-indexeddb/auto'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReceiptDetail, ReceiptStatus } from '@/features/receipts/types'
+import type * as documentsModule from '@/features/sync/documentsApi'
+import { transaction, writes } from '@/features/sync/store'
+import {
+  documentKey,
+  type LocalDocument,
+  scopeFor,
+} from '@/features/sync/types'
 import type * as apiModule from '@/lib/api'
+import { ApiError } from '@/lib/api'
 import { asyncMock } from '@/test/asyncMock'
 import { buildReceiptDetail } from '@/test/factories/receipts.factory'
 import { renderWithRouter } from '@/test/render'
@@ -18,6 +27,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 
 const state = vi.hoisted(() => ({
   role: 'owner',
+  useLocalDocuments: false,
 }))
 
 vi.mock('@/features/auth/auth', async () => {
@@ -81,6 +91,7 @@ function mockApi() {
 beforeEach(() => {
   api.apiFetch.mockReset()
   state.role = 'owner'
+  state.useLocalDocuments = false
 })
 
 it('saves a merchant correction during review and retains the filename in details', async () => {
@@ -138,13 +149,13 @@ it('saves a merchant correction during review and retains the filename in detail
   expect(screen.getByText('Unverified')).toBeInTheDocument()
 })
 
-function renderDetail() {
+function renderDetail(id = 'rc-1') {
   return renderWithRouter(
     <Routes>
       <Route path="/catalog" element={<h1>Catalog destination</h1>} />
       <Route path="/catalog/receipts/:id" element={<ReceiptDetailPage />} />
     </Routes>,
-    { route: '/catalog/receipts/rc-1' },
+    { route: `/catalog/receipts/${id}` },
   )
 }
 
@@ -246,6 +257,82 @@ describe('ReceiptDetailPage verification', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Verify Receipt' })).toBeEnabled()
   })
+
+  it('queues one confirmation and keeps a server rejection copyable after the local save', async () => {
+    const user = userEvent.setup()
+    const copy = vi.spyOn(navigator.clipboard, 'writeText')
+    const id = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
+    const diagnosticId = 'c723aaa6-6ce3-4251-8601-050bb5dd5c17'
+    const scope = scopeFor('userId-1', 'shop-1')
+    const data = buildReceiptDetail({ id, status: 'unverified' })
+    await transaction(['documents'], (tx) => {
+      tx.objectStore('documents').put({
+        key: documentKey(scope, 'receipt', id),
+        scope: scope.key,
+        kind: 'receipt',
+        id,
+        updatedAt: 100,
+        serverVersion: 100,
+        data,
+        deleted: false,
+        syncStatus: 'synced',
+      } satisfies LocalDocument)
+    })
+    state.useLocalDocuments = true
+    const verifyPath = `/receipts/${id}/verify`
+    api.apiFetch.mockImplementation(
+      asyncMock((path: string) => {
+        if (path === verifyPath) {
+          throw new ApiError(
+            'Private receipt value',
+            422,
+            'INVALID_ITEMS',
+            undefined,
+            diagnosticId,
+          )
+        }
+        if (path === '/sync/changes') {
+          return {
+            status: 'changes',
+            cursor: 'cursor',
+            accessKey: 'key',
+            kinds: ['receipt'],
+            documents: [],
+            page: null,
+          }
+        }
+        return { url: 'https://cdn.test/receipt.png', expiresIn: 60 }
+      }),
+    )
+
+    renderDetail(id)
+    const verify = await screen.findByRole('button', { name: 'Verify Receipt' })
+    act(() => {
+      fireEvent.click(verify)
+      fireEvent.click(verify)
+    })
+
+    const diagnostic = await screen.findByRole('button', {
+      name: 'Copy diagnostic ID',
+    })
+    expect(screen.getByText('Review document')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verify Receipt' })).toBeNull()
+    expect(screen.queryByText('Private receipt value')).toBeNull()
+    diagnostic.focus()
+    await user.keyboard('{Enter}')
+    expect(copy).toHaveBeenCalledExactlyOnceWith(diagnosticId)
+    const queued = (await writes(scope.key)).filter(
+      ({ path }) => path === verifyPath,
+    )
+    expect(queued).toHaveLength(1)
+    const attempts = api.apiFetch.mock.calls.filter(
+      ([path]) => path === verifyPath,
+    )
+    expect(attempts).toHaveLength(1)
+    expect(attempts[0]?.[1]).toMatchObject({
+      sync: { id: requireTestValue(queued[0]).id },
+    })
+  })
 })
 
 describe('ReceiptDetailPage correction controls', () => {
@@ -315,6 +402,13 @@ describe('ReceiptDetailPage when VITE_ENABLE_INVENTORY is false', () => {
   })
 })
 
-vi.mock('@/features/sync/documentsApi', async () => ({
-  documentFetch: (await import('@/lib/api')).apiFetch,
-}))
+vi.mock('@/features/sync/documentsApi', async (importOriginal) => {
+  const original = await importOriginal<typeof documentsModule>()
+  const { apiFetch } = await import('@/lib/api')
+  return {
+    documentFetch: (...args: Parameters<typeof original.documentFetch>) =>
+      state.useLocalDocuments
+        ? original.documentFetch(...args)
+        : apiFetch(...args),
+  }
+})

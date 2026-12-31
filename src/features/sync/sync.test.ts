@@ -17,6 +17,7 @@ import {
   readUploadPolicy,
 } from '@/features/shops/uploadPolicy'
 import { ApiError, type RequestOptions } from '@/lib/api'
+import * as telemetry from '@/lib/telemetry'
 import { buildReceiptDetail } from '@/test/factories/receipts.factory'
 import { buildRecipe } from '@/test/factories/recipes.factory'
 import { renderHookWithProviders } from '@/test/render'
@@ -273,6 +274,160 @@ const online = () =>
     configurable: true,
   })
 
+it('correlates two resets and subsequent pages with a separate IndexedDB failure', async () => {
+  const reset = (accessKey: string) => ({
+    status: 'reset',
+    accessKey,
+    kinds: ['recipe'],
+  })
+  const document = {
+    kind: 'recipe',
+    id,
+    updatedAt: 200,
+    name: 'private-document',
+  }
+  const changes = {
+    ...changePage([document], 'private-cursor'),
+    accessKey: 'private-access-2',
+  }
+  const page = {
+    through: changes.cursor,
+    after: { revision: '200', kind: 'recipe', id },
+  }
+  api.fetch
+    .mockResolvedValueOnce(reset('private-access-1'))
+    .mockResolvedValueOnce(reset(changes.accessKey))
+    .mockResolvedValueOnce({ ...changes, page })
+    .mockResolvedValueOnce({ ...changes, documents: [] })
+    .mockResolvedValueOnce(changePage([]))
+
+  online()
+  const report = vi.spyOn(telemetry, 'reportSyncEvent')
+  const originalPut = prototypeMethod(IDBObjectStore.prototype, 'put')
+  const put = vi
+    .spyOn(IDBObjectStore.prototype, 'put')
+    .mockImplementation(function (
+      this: IDBObjectStore,
+      value: unknown,
+      key?: IDBValidKey,
+    ) {
+      if (this.name === 'pulls')
+        throw new DOMException('private-storage-key', 'QuotaExceededError')
+      return originalPut.call(this, value, key)
+    })
+  try {
+    await expect(syncDocuments(scope, context)).rejects.toThrow(
+      'private-storage-key',
+    )
+    expect(await store.get('settings', scope.key)).toBeUndefined()
+    const requests = api.fetch.mock.calls.map(([path, options]) => ({
+      path,
+      ...options,
+    }))
+    expect(requests.map(({ path }) => path)).toEqual(
+      Array.from({ length: 4 }, () => '/sync/changes'),
+    )
+    const runId = requests[0]?.syncRunId
+    expect(z.uuid().safeParse(runId).success).toBe(true)
+    expect(requests.map(({ syncRunId }) => syncRunId)).toEqual([
+      runId,
+      runId,
+      runId,
+      runId,
+    ])
+    expect(requests.map(({ body }) => body)).toEqual([
+      { cursor: undefined, accessKey: undefined, page: undefined },
+      { cursor: undefined, accessKey: 'private-access-1', page: undefined },
+      { cursor: undefined, accessKey: changes.accessKey, page: undefined },
+      { cursor: undefined, accessKey: changes.accessKey, page },
+    ])
+
+    const failure = requireTestValue((await errorsFor(scope.key)).at(0))
+    const diagnosticId = failure.technical.diagnosticId
+    expect(z.uuid().safeParse(diagnosticId).success).toBe(true)
+    expect(report.mock.calls.map(([event]) => event)).toEqual([
+      {
+        operation: 'browser.sync.changes',
+        outcome: 'succeeded',
+        owner: 'http',
+        reason: 'none',
+        syncRunId: runId,
+        resetCount: 2,
+        pageCount: 2,
+        documentCount: 1,
+      },
+      {
+        operation: 'browser.sync.persistence',
+        outcome: 'failed',
+        owner: 'browser',
+        reason: 'storage',
+        syncRunId: runId,
+        mutationId: undefined,
+        diagnosticId,
+      },
+    ])
+    expect(failure.technical.message).toBe('Storage full')
+
+    put.mockRestore()
+    await syncDocuments(scope, context, { force: true })
+    const newRunId = api.fetch.mock.calls.at(-1)?.[1].syncRunId
+    expect(z.uuid().safeParse(newRunId).success).toBe(true)
+    expect(newRunId).not.toBe(runId)
+    expect(await store.get('settings', scope.key)).toMatchObject({
+      checkpoint: { cursor: '42', accessKey },
+    })
+  } finally {
+    put.mockRestore()
+    report.mockRestore()
+  }
+})
+
+it.each([
+  {
+    response: {},
+    reason: 'reconciliation',
+    message: 'Sync response is missing the document',
+  },
+  {
+    response: new DOMException('deadline', 'TimeoutError'),
+    reason: 'timeout',
+    message: 'deadline',
+  },
+])(
+  'records $reason separately from a successful changes response',
+  async ({ response, reason, message }) => {
+    online()
+    const report = vi.spyOn(telemetry, 'reportSyncEvent')
+    api.fetch.mockResolvedValueOnce(
+      changePage([{ kind: 'recipe', id, updatedAt: 200 }]),
+    )
+    if (response instanceof DOMException)
+      api.fetch.mockRejectedValueOnce(response)
+    else api.fetch.mockResolvedValueOnce(response)
+    try {
+      await expect(syncDocuments(scope, context)).rejects.toThrow(message)
+      const syncRunId = api.fetch.mock.calls[0]?.[1].syncRunId
+      expect(api.fetch.mock.calls[1]?.[1].syncRunId).toBe(syncRunId)
+      const failure = requireTestValue((await errorsFor(scope.key)).at(0))
+      expect(report).toHaveBeenLastCalledWith({
+        operation: 'browser.sync.pull',
+        outcome: 'failed',
+        owner: 'browser',
+        reason,
+        syncRunId,
+        mutationId: undefined,
+        diagnosticId: failure.technical.diagnosticId,
+      })
+      expect(z.uuid().safeParse(failure.technical.diagnosticId).success).toBe(
+        true,
+      )
+      expect(await store.get('settings', scope.key)).toBeUndefined()
+    } finally {
+      report.mockRestore()
+    }
+  },
+)
+
 it('keeps the saved cursor until all downloads succeed and then applies a permission reset', async () => {
   const revokedId = 'restricted-order'
   const revokedKey = documentKey(scope, 'order', revokedId)
@@ -343,8 +498,28 @@ it('archives a recipe offline and replays the same mutation after losing its res
   })
   const detailPath = `/recipes/${id}`
   const archivePath = `${detailPath}/archive`
-  await documentFetch(archivePath, { ...context, method: 'POST' })
-  await documentFetch(archivePath, { ...context, method: 'POST' })
+  const report = vi.spyOn(telemetry, 'reportSyncEvent')
+  try {
+    await documentFetch(archivePath, { ...context, method: 'POST' })
+    await documentFetch(archivePath, { ...context, method: 'POST' })
+    const pendingArchive = requireTestValue(
+      (await store.writes(scope.key)).at(0),
+    )
+    expect(report.mock.calls).toEqual([
+      [
+        {
+          operation: 'browser.sync.mutation',
+          outcome: 'deferred',
+          owner: 'browser',
+          reason: 'offline',
+          mutationId: pendingArchive.id,
+        },
+      ],
+    ])
+    expect(api.fetch).not.toHaveBeenCalled()
+  } finally {
+    report.mockRestore()
+  }
 
   expect(await documentFetch(detailPath, context)).toMatchObject({
     recipe: {
@@ -401,6 +576,11 @@ it('archives a recipe offline and replays the same mutation after losing its res
   }
 
   expect(replay).toHaveBeenCalledTimes(2)
+  expect(z.uuid().safeParse(archive.id).success).toBe(true)
+  const runIds = replay.mock.calls.map(([options]) =>
+    z.uuid().parse(options.syncRunId),
+  )
+  expect(new Set(runIds).size).toBe(2)
   for (const [options] of replay.mock.calls) {
     expect(options).toMatchObject({
       method: 'POST',
@@ -1635,7 +1815,6 @@ describe('local-first persistence and synchronization', () => {
             uploadId: scan.id,
             receiptId: id,
             recipeId: null,
-            jobId: 'job',
           }
         }
         if (path === '/uploads/presign')

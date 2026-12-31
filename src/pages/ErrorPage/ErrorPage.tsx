@@ -1,3 +1,4 @@
+import { DiagnosticId } from '@/components/ErrorBoundary/DiagnosticId'
 import { Button, ButtonLink } from '@/components/ui'
 import rottenOnion from './rotten-onion.svg'
 
@@ -5,8 +6,10 @@ export function ErrorPage({
   onRetry = () => {
     window.location.reload()
   },
+  diagnosticId,
 }: {
   onRetry?: () => void
+  diagnosticId?: string | null
 }) {
   return (
     <div className="shell">
@@ -44,6 +47,7 @@ export function ErrorPage({
           >
             Back to Dashboard
           </ButtonLink>
+          {diagnosticId && <DiagnosticId diagnosticId={diagnosticId} />}
           <span className="pt-1.5 text-label font-medium text-ink-muted underline">
             Contact support
           </span>

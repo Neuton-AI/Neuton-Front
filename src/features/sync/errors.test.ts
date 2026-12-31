@@ -141,6 +141,7 @@ describe('safe sync error policy', () => {
   })
 
   it('redacts credentials, signed URLs, document bodies and email addresses from scalar diagnostics', () => {
+    const diagnosticId = 'c723aaa6-6ce3-4251-8601-050bb5dd5c17'
     const record = requireTestValue(
       normalizeError(
         new ApiError(
@@ -148,7 +149,7 @@ describe('safe sync error policy', () => {
           500,
           'SERVER',
           undefined,
-          'trace-123',
+          diagnosticId,
         ),
         context,
       ),
@@ -162,8 +163,60 @@ describe('safe sync error policy', () => {
       'token=secret',
     ])
       expect(persisted).not.toContain(secret)
-    expect(record.technical.traceId).toBe('trace-123')
+    expect(record.technical.diagnosticId).toBe(diagnosticId)
+    expect('traceId' in record.technical).toBe(false)
     expect(record.technical.status).toBe(500)
+  })
+
+  it('stores only validated diagnostic IDs and upgrades legacy persisted sync errors', async () => {
+    const validId = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
+    const invalidRecord = requireTestValue(
+      normalizeError(
+        new ApiError(
+          'Server failed',
+          502,
+          'BAD_GATEWAY',
+          undefined,
+          'trace-123',
+        ),
+        context,
+      ),
+    )
+    expect(invalidRecord.technical.diagnosticId).toBeNull()
+
+    await recordError(
+      new ApiError('Server failed', 502, 'BAD_GATEWAY', undefined, validId),
+      context,
+    )
+    const persisted = await errorsFor(scope.key)
+    expect(persisted).toHaveLength(1)
+    expect(persisted[0]?.technical.diagnosticId).toBe(validId)
+
+    const legacyContext = {
+      ...context,
+      operationId: 'legacy-mutation',
+      revision: 12,
+    }
+    const baseRecord = requireTestValue(
+      normalizeError(
+        new ApiError('Old error', 503, 'UNAVAILABLE'),
+        legacyContext,
+      ),
+    )
+    const { diagnosticId: _omitted, ...legacyTechnical } = baseRecord.technical
+    await store.transaction(['syncErrors'], (tx) => {
+      tx.objectStore('syncErrors').put({
+        ...baseRecord,
+        technical: { ...legacyTechnical, traceId: 'legacy-trace-123' },
+      })
+    })
+
+    const loaded = await errorsFor(scope.key)
+    const legacyRow = loaded.find(
+      (row) => row.operationId === 'legacy-mutation',
+    )
+    expect(legacyRow?.technical.diagnosticId).toBeNull()
+    expect(legacyRow && 'traceId' in legacyRow.technical).toBe(false)
   })
 
   it('persists deduplicated attempts, isolates scopes and resolves only matching revisions', async () => {

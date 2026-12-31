@@ -28,9 +28,11 @@ afterEach(() => {
 
 const loadApi = () => import('@/lib/api')
 
+const apiDiagnosticId = 'c723aaa6-6ce3-4251-8601-050bb5dd5c17'
+
 describe('base URL', () => {
   it.each(['90', 'Wed, 21 Oct 2026 12:01:30 GMT'])(
-    'preserves Retry-After %s and the response trace ID for classification',
+    'preserves Retry-After %s and the validated diagnostic ID for classification',
     async (retryAfter) => {
       const { apiFetch } = await loadApi()
       const clock = vi
@@ -39,11 +41,18 @@ describe('base URL', () => {
       mockFetch(
         new Response(
           JSON.stringify({
-            error: { code: 'LIMITED', message: 'Rate limited' },
+            error: {
+              code: 'LIMITED',
+              message: 'Rate limited',
+              diagnosticId: apiDiagnosticId,
+            },
           }),
           {
             status: 429,
-            headers: { 'Retry-After': retryAfter, 'x-trace-id': 'trace-123' },
+            headers: {
+              'Retry-After': retryAfter,
+              'x-trace-id': 'legacy-trace-123',
+            },
           },
         ),
       )
@@ -51,7 +60,7 @@ describe('base URL', () => {
         status: 429,
         code: 'LIMITED',
         retryAfterMs: 90_000,
-        traceId: 'trace-123',
+        diagnosticId: apiDiagnosticId,
       })
       clock.mockRestore()
     },
@@ -69,6 +78,61 @@ describe('base URL', () => {
 })
 
 describe('apiFetch', () => {
+  it('reuses valid sync identifiers across session recovery without setting a request ID', async () => {
+    const { apiFetch, setRequestSession } = await loadApi()
+    setRequestSession('user-123', 'session-123', () => Promise.resolve(true))
+    const fetchMock = mockFetch(
+      json({}, 401),
+      json({ ok: true }),
+      json({}, 400),
+    )
+    const syncRunId = crypto.randomUUID()
+    const mutationId = crypto.randomUUID()
+    const options = {
+      method: 'POST',
+      userId: 'user-123',
+      syncRunId,
+      sync: { id: mutationId, updatedAt: 200, baseVersion: 100 },
+    } satisfies Parameters<typeof apiFetch>[1]
+
+    await expect(
+      apiFetch('/recipes/recipe-one/archive', options),
+    ).resolves.toEqual({ ok: true })
+    await expect(
+      apiFetch('/recipes/recipe-one/archive', {
+        ...options,
+        syncRunId: 'private-cursor',
+        sync: { ...options.sync, id: 'private-document-key' },
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+
+    const headers = fetchMock.mock.calls.map(
+      ([, init]) => new Headers(init?.headers),
+    )
+    expect(headers.map((header) => header.get('x-sync-run-id'))).toEqual([
+      syncRunId,
+      syncRunId,
+      null,
+    ])
+    expect(headers.map((header) => header.get('x-sync-id'))).toEqual([
+      mutationId,
+      mutationId,
+      null,
+    ])
+    expect(headers.map((header) => header.get('x-request-id'))).toEqual([
+      null,
+      null,
+      null,
+    ])
+  })
+
+  it('preserves fetch timeouts so sync can distinguish them from network errors', async () => {
+    const { apiFetch } = await loadApi()
+    const timeout = new DOMException('Deadline reached', 'TimeoutError')
+    mockFetch().mockRejectedValueOnce(timeout)
+    await expect(apiFetch('/sync/changes')).rejects.toBe(timeout)
+  })
+
   it('uses same-origin credentials and the shop header', async () => {
     const { apiFetch } = await loadApi()
     const fetchMock = mockFetch(json({ ok: true }))
@@ -278,7 +342,7 @@ describe('ALLOWED_CONTENT_TYPES', () => {
 })
 
 describe('bounded error details', () => {
-  it('preserves nested review data with status, code and trace metadata', async () => {
+  it('preserves nested review data with status, code and validated diagnostic ID', async () => {
     const { apiFetch } = await loadApi()
     const details = {
       reasons: ['PRICE_CHANGED'],
@@ -292,6 +356,7 @@ describe('bounded error details', () => {
           error: {
             code: 'ORDER_REVIEW_REQUIRED',
             message: 'Review the updated order.',
+            diagnosticId: apiDiagnosticId,
             details,
           },
         }),
@@ -304,7 +369,7 @@ describe('bounded error details', () => {
       status: 409,
       code: 'ORDER_REVIEW_REQUIRED',
       message: 'Review the updated order.',
-      traceId: 'review-trace',
+      diagnosticId: apiDiagnosticId,
       details,
     })
   })
@@ -381,4 +446,214 @@ it('keeps the no-available-items conflict as a typed API error without fabricate
   }
   expect(error).toMatchObject({ status: 409, code: 'NO_AVAILABLE_ITEMS' })
   expect(error.details).toBeUndefined()
+})
+
+describe('diagnostic ID contract and W3C trace propagation', () => {
+  it('never injects x-trace-id and ignores legacy x-trace-id response headers', async () => {
+    const { apiFetch, ApiError } = await loadApi()
+    const fetchMock = mockFetch(
+      new Response(
+        JSON.stringify({
+          error: { code: 'INTERNAL_ERROR', message: 'Failed' },
+        }),
+        { status: 500, headers: { 'x-trace-id': 'legacy-header-trace' } },
+      ),
+    )
+
+    const error = await apiFetch('/orders').catch((cause: unknown) => cause)
+    const init = requireTestValue(fetchMock.mock.calls[0])[1]
+    const requestHeaders = new Headers(init?.headers)
+    expect(requestHeaders.has('x-trace-id')).toBe(false)
+
+    expect(error).toBeInstanceOf(ApiError)
+    if (!(error instanceof ApiError)) throw new Error('Expected ApiError')
+    expect(error.diagnosticId).toBeUndefined()
+    expect('traceId' in error).toBe(false)
+  })
+
+  it.each([
+    'not-a-uuid',
+    'trace-123',
+    '',
+    '00000000-0000-0000-0000-000000000000',
+    ` ${apiDiagnosticId} `,
+    12345,
+  ])(
+    'drops invalid error.diagnosticId value %j without losing code or message',
+    async (badId) => {
+      const { apiFetch, ApiError } = await loadApi()
+      mockFetch(
+        json(
+          {
+            error: {
+              code: 'BAD_GATEWAY',
+              message: 'The service could not be reached.',
+              diagnosticId: badId,
+            },
+          },
+          502,
+        ),
+      )
+
+      const error = await apiFetch('/orders').catch((cause: unknown) => cause)
+      expect(error).toBeInstanceOf(ApiError)
+      if (!(error instanceof ApiError)) throw new Error('Expected ApiError')
+      expect(error).toMatchObject({
+        status: 502,
+        code: 'BAD_GATEWAY',
+        message: 'The service could not be reached.',
+      })
+      expect(error.diagnosticId).toBeUndefined()
+    },
+  )
+
+  it('ignores top-level diagnosticId outside the canonical error envelope', async () => {
+    const { apiFetch, ApiError } = await loadApi()
+    mockFetch(
+      json(
+        {
+          diagnosticId: apiDiagnosticId,
+          error: { code: 'FORBIDDEN', message: 'Denied' },
+        },
+        403,
+      ),
+    )
+
+    const error = await apiFetch('/orders').catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(ApiError)
+    if (!(error instanceof ApiError)) throw new Error('Expected ApiError')
+    expect(error.diagnosticId).toBeUndefined()
+  })
+
+  async function verifyTracingModes() {
+    const collector = 'https://collector.test/collect/public-test-key'
+    const signedStorageUrl =
+      'https://storage.example.test/receipt.pdf?signature=signed-token'
+    const edgeDiagnosticId = '40f4f825-5265-4e65-9a75-6b4c9425f89a'
+
+    async function runMode(mode: 'sampled' | 'unsampled' | 'disabled') {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+      vi.resetModules()
+      history.replaceState(null, '', '/orders')
+
+      const recorded: { url: string; headers: Headers }[] = []
+      vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input)
+        const headers = new Headers(
+          input instanceof Request ? input.headers : init?.headers,
+        )
+        recorded.push({ url, headers })
+        if (url === collector) {
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        if (url === signedStorageUrl) {
+          return Promise.resolve(new Response(null, { status: 200 }))
+        }
+        if (url.endsWith('/api/v1/orders/edge-fail')) {
+          return Promise.resolve(
+            json(
+              {
+                error: {
+                  code: 'BAD_GATEWAY',
+                  message: 'The service could not be reached.',
+                  diagnosticId: edgeDiagnosticId,
+                },
+              },
+              502,
+            ),
+          )
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'INTERNAL_ERROR',
+                message: 'The request could not be completed.',
+                diagnosticId: apiDiagnosticId,
+              },
+            }),
+            {
+              status: 500,
+              headers: {
+                'Content-Type': 'application/json',
+                'x-trace-id': 'legacy-should-be-ignored',
+              },
+            },
+          ),
+        )
+      })
+
+      if (mode !== 'disabled') {
+        vi.stubEnv(
+          'VITE_BROWSER_FARO_COLLECTOR_URL',
+          'https://collector.test/collect',
+        )
+        vi.stubEnv('VITE_BROWSER_FARO_APP_KEY', 'public-test-key')
+        vi.stubEnv('VITE_BROWSER_FARO_API_RESOURCE_SAMPLE_RATE', '0')
+        vi.stubEnv(
+          'VITE_BROWSER_FARO_TRACE_SAMPLE_RATE',
+          mode === 'sampled' ? '1' : '0',
+        )
+      }
+
+      const { initializeBrowserTelemetry } = await import('@/lib/telemetry')
+      const sdk = initializeBrowserTelemetry()
+      const { apiFetch, ApiError } = await loadApi()
+
+      const apiErr = await apiFetch('/orders/api-fail').catch(
+        (cause: unknown) => cause,
+      )
+      const edgeErr = await apiFetch('/orders/edge-fail').catch(
+        (cause: unknown) => cause,
+      )
+      await fetch(signedStorageUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/pdf' },
+        body: 'pdf-bytes',
+      })
+
+      for (const instrumentation of sdk?.instrumentations.instrumentations ??
+        []) {
+        instrumentation.destroy?.()
+      }
+
+      expect(apiErr).toBeInstanceOf(ApiError)
+      expect(edgeErr).toBeInstanceOf(ApiError)
+      if (!(apiErr instanceof ApiError) || !(edgeErr instanceof ApiError)) {
+        throw new Error('Expected ApiError instances')
+      }
+      expect(apiErr.diagnosticId).toBe(apiDiagnosticId)
+      expect(edgeErr.diagnosticId).toBe(edgeDiagnosticId)
+
+      const apiReq = recorded.find(({ url }) =>
+        url.endsWith('/api/v1/orders/api-fail'),
+      )
+      const storageReq = recorded.find(({ url }) => url === signedStorageUrl)
+      expect(apiReq).toBeDefined()
+      expect(storageReq).toBeDefined()
+
+      expect(apiReq?.headers.has('x-trace-id')).toBe(false)
+      expect(storageReq?.headers.has('x-trace-id')).toBe(false)
+      expect(storageReq?.headers.has('traceparent')).toBe(false)
+
+      const traceparent = apiReq?.headers.get('traceparent')
+      if (mode === 'sampled') {
+        expect(traceparent).toMatch(/^00-[\da-f]{32}-[\da-f]{16}-01$/)
+        expect(traceparent?.includes(',')).toBe(false)
+      } else {
+        expect(traceparent).toBeNull()
+      }
+    }
+
+    await runMode('sampled')
+    await runMode('unsampled')
+    await runMode('disabled')
+  }
+
+  it(
+    'propagates a single W3C traceparent on same-origin API requests, excludes signed storage, and preserves diagnosticId across sampled, unsampled, and Faro-disabled modes',
+    verifyTracingModes,
+    30_000,
+  )
 })

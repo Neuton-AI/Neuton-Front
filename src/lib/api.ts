@@ -1,8 +1,15 @@
-import { faro } from '@grafana/faro-web-sdk'
 import { z } from 'zod'
 import { boundedErrorDetails } from './apiErrorDetails'
 
 const API_BASE_URL = '/api/v1'
+const diagnosticIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export function parseDiagnosticId(value: unknown): string | undefined {
+  return typeof value === 'string' && diagnosticIdPattern.test(value)
+    ? value
+    : undefined
+}
 let csrf: Promise<string> | undefined
 let userId: string | null | undefined
 let sessionId: string | null = null
@@ -119,7 +126,7 @@ export class ApiError extends Error {
   readonly status: number
   readonly code?: string
   readonly retryAfterMs?: number
-  readonly traceId?: string
+  readonly diagnosticId?: string
   readonly details?: unknown
 
   constructor(
@@ -127,14 +134,14 @@ export class ApiError extends Error {
     status: number,
     code?: string,
     retryAfterMs?: number,
-    traceId?: string,
+    diagnosticId?: string,
     details?: unknown,
   ) {
     super(message)
     this.status = status
     this.code = code
     this.retryAfterMs = retryAfterMs
-    this.traceId = traceId
+    this.diagnosticId = parseDiagnosticId(diagnosticId)
     this.details = details
     this.name = 'ApiError'
   }
@@ -147,6 +154,7 @@ type RequestOptions = {
   sessionId?: string | null
   shopId?: string | null
   signal?: AbortSignal
+  syncRunId?: string
   syncSnapshot?: boolean
   sync?: { id: string; updatedAt: number; baseVersion?: number }
 }
@@ -154,7 +162,12 @@ type RequestOptions = {
 function readError(
   payload: unknown,
   status: number,
-): { message: string; code?: string; details?: unknown } {
+): {
+  message: string
+  code?: string
+  diagnosticId?: string
+  details?: unknown
+} {
   if (typeof payload === 'object' && payload !== null && 'error' in payload) {
     const error = payload.error
     if (
@@ -167,9 +180,13 @@ function readError(
       typeof error.code === 'string' &&
       error.code.trim()
     ) {
+      const diagnosticId =
+        'diagnosticId' in error
+          ? parseDiagnosticId(error.diagnosticId)
+          : undefined
       const details =
         'details' in error ? boundedErrorDetails(error.details) : undefined
-      return { message: error.message, code: error.code, details }
+      return { message: error.message, code: error.code, diagnosticId, details }
     }
   }
   return { message: `Request failed (${status})` }
@@ -232,6 +249,7 @@ async function send(
     sessionId: expectedSession,
     shopId: targetShop,
     signal,
+    syncRunId,
     sync,
     syncSnapshot,
   }: RequestOptions,
@@ -247,15 +265,16 @@ async function send(
     headers['X-CSRF-Token'] = await csrfProof()
   abortSignal?.throwIfAborted()
   if (targetShop) headers['x-shop-id'] = targetShop
+  const validatedSyncRunId = parseDiagnosticId(syncRunId)
+  if (validatedSyncRunId) headers['X-Sync-Run-Id'] = validatedSyncRunId
   if (syncSnapshot) headers['x-sync-snapshot'] = 'true'
   if (sync) {
-    headers['x-sync-id'] = sync.id
+    const mutationId = z.guid().safeParse(sync.id).data
+    if (mutationId) headers['x-sync-id'] = mutationId
     headers['x-sync-version'] = String(sync.updatedAt)
     if (sync.baseVersion !== undefined)
       headers['x-sync-base-version'] = String(sync.baseVersion)
   }
-  const traceId = faro.api.getTraceContext()?.trace_id
-  if (traceId) headers['x-trace-id'] = traceId
 
   let response: Response
   try {
@@ -268,7 +287,10 @@ async function send(
     })
   } catch (error) {
     abortSignal?.throwIfAborted()
-    if (error instanceof DOMException && error.name === 'AbortError')
+    if (
+      error instanceof DOMException &&
+      (error.name === 'AbortError' || error.name === 'TimeoutError')
+    )
       throw error
     throw new ApiError(
       'Cannot reach the server. Check your connection and try again.',
@@ -282,7 +304,7 @@ async function send(
   const text = await response.text()
   abortSignal?.throwIfAborted()
   const payload = decodeResponse(text)
-  if (!response.ok) throw responseError(response, payload, traceId)
+  if (!response.ok) throw responseError(response, payload)
   return payload
 }
 
@@ -296,12 +318,11 @@ function decodeResponse(text: string): unknown {
   }
 }
 
-function responseError(
-  response: Response,
-  payload: unknown,
-  traceId: string | undefined,
-): ApiError {
-  const { message, code, details } = readError(payload, response.status)
+function responseError(response: Response, payload: unknown): ApiError {
+  const { message, code, diagnosticId, details } = readError(
+    payload,
+    response.status,
+  )
   const retryAfter = response.headers.get('Retry-After')
   const seconds = retryAfter === null ? NaN : Number(retryAfter)
   let retryAfterMs: number | undefined
@@ -315,7 +336,7 @@ function responseError(
     response.status,
     code,
     Number.isFinite(retryAfterMs) ? retryAfterMs : undefined,
-    response.headers.get('x-trace-id') ?? traceId,
+    diagnosticId,
     details,
   )
 }

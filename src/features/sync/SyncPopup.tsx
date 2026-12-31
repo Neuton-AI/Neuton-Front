@@ -1,6 +1,7 @@
 import type React from 'react'
 import type { Ref } from 'react'
 import { Link } from 'react-router-dom'
+import { DiagnosticId } from '@/components/ErrorBoundary/DiagnosticId'
 import { runInBackground } from '@/lib/runInBackground'
 import type { SyncError } from './errors'
 import { useSyncPopup } from './SyncPopup.module'
@@ -189,6 +190,9 @@ export const SyncPopup: React.FC<ISyncPopup> = ({
             >
               Export work
             </button>
+          )}
+          {selected.technical.diagnosticId && (
+            <DiagnosticId diagnosticId={selected.technical.diagnosticId} />
           )}
         </div>
       )}

@@ -20,10 +20,62 @@ import {
 } from '@/lib/api'
 import { apiFetchJson } from '@/lib/apiResponse'
 import {
+  recordDocumentConfirmation,
+  recordMutationOutcome,
+  reportSyncEvent,
+} from '@/lib/telemetry'
+
+function reportVerifyMutation(
+  write: PendingWrite,
+  documentId: string | null | undefined,
+  startedAt: number,
+  result: { conflicted: boolean } | { error: unknown },
+): void {
+  if (write.operation !== 'verify') return
+  const isOrder = write.path.startsWith('/orders/')
+  const isReceipt = write.path.startsWith('/receipts/')
+  if (!isOrder && !isReceipt) return
+  const operation = isOrder ? 'order.deliver' : 'inventory.change'
+  const orderId = isOrder ? (documentId ?? undefined) : undefined
+  const durationMs = Date.now() - startedAt
+  if ('conflicted' in result) {
+    recordMutationOutcome({
+      operation,
+      stage: result.conflicted ? 'rejected' : 'confirmed',
+      outcome: result.conflicted ? 'rejected' : 'succeeded',
+      mutationId: write.id,
+      orderId,
+      durationMs,
+    })
+    return
+  }
+  const { error } = result
+  const isRejected =
+    error instanceof ApiError && error.status >= 400 && error.status < 500
+  recordMutationOutcome({
+    operation,
+    stage: isRejected ? 'rejected' : 'failed',
+    outcome: isRejected ? 'rejected' : 'failed',
+    mutationId: write.id,
+    orderId,
+    diagnosticId: error instanceof ApiError ? error.diagnosticId : undefined,
+    httpStatus: error instanceof ApiError ? error.status : undefined,
+    durationMs,
+  })
+}
+
+import {
   type DocumentChange as Meta,
   readChanges,
   type SyncCheckpoint,
 } from './changes'
+import {
+  fetchSyncJson,
+  reportSyncFailure,
+  SyncReconciliationError,
+  SyncStorageError,
+  syncStorageFailure,
+} from './diagnostics'
 import {
   type ErrorContext,
   errorsFor,
@@ -99,7 +151,15 @@ export function syncDocuments(
       ),
     )
   }
-  if (!navigator.onLine) return Promise.resolve()
+  if (!navigator.onLine) {
+    reportSyncEvent({
+      operation: 'browser.sync',
+      outcome: 'deferred',
+      owner: 'browser',
+      reason: 'offline',
+    })
+    return Promise.resolve()
+  }
   let signal: AbortSignal | undefined
   try {
     signal = requestScopeSignal(scope.userId, scope.shopId, context.signal)
@@ -137,11 +197,12 @@ export function syncDocuments(
     authenticatedSessions.get(scope.key) !== sessionId
   authenticatedSessions.set(scope.key, sessionId)
   const run = (async () => {
+    const syncRunId = crypto.randomUUID()
     let retryQuotaOperationId = options.retryQuotaOperationId
     do {
       await synchronize(
         scope,
-        { userId: context.userId, shopId: context.shopId, signal },
+        { userId: context.userId, shopId: context.shopId, signal, syncRunId },
         options.force ?? false,
         reauthenticated,
         retryQuotaOperationId,
@@ -165,12 +226,62 @@ async function synchronize(
   reauthenticated: boolean,
   retryQuotaOperationId?: string,
 ) {
-  if (!navigator.onLine) return
+  if (!navigator.onLine) {
+    reportSyncEvent({
+      operation: 'browser.sync',
+      outcome: 'deferred',
+      owner: 'browser',
+      reason: 'offline',
+      syncRunId: context.syncRunId,
+    })
+    return
+  }
   const perform = () =>
     transfer(scope, context, force, reauthenticated, retryQuotaOperationId)
   const locks = browserLocks()
   if (locks) await locks.request(`neuton-sync:${scope.key}`, perform)
   else await perform()
+}
+
+function reportAttemptFailure(
+  error: unknown,
+  identity: ErrorContext,
+  syncRunId?: string,
+) {
+  const operation = {
+    'metadata-check': 'browser.sync.changes',
+    push: 'browser.sync.mutation',
+    pull: 'browser.sync.pull',
+    'local-persistence': 'browser.sync.persistence',
+    completion: undefined,
+    presign: undefined,
+    'storage-put': undefined,
+    processing: undefined,
+  } as const
+  const name = operation[identity.phase]
+  if (!name) return
+  const mutationId = identity.savedLocally ? identity.operationId : undefined
+  return reportSyncFailure(
+    error,
+    { operation: name, syncRunId, mutationId },
+    identity.phase === 'local-persistence',
+  )
+}
+
+async function recordPersistenceFailure(
+  error: unknown,
+  metadata: ErrorContext,
+  context: RequestOptions,
+) {
+  const persistence: ErrorContext = { ...metadata, phase: 'local-persistence' }
+  const diagnosticId = reportAttemptFailure(
+    error,
+    persistence,
+    context.syncRunId,
+  )
+  if (!context.signal?.aborted || diagnosticId) {
+    await recordError(error, persistence, diagnosticId)
+  }
 }
 
 function projectCommittedGallery(
@@ -283,7 +394,14 @@ async function transfer(
           sourceIndex: failure.sourceIndex,
           sourceId: failure.sourceId,
         })
-    } else await recordError(upload?.cause ?? error, identity)
+    } else {
+      const diagnosticId = reportAttemptFailure(
+        error,
+        identity,
+        context.syncRunId,
+      )
+      await recordError(upload?.cause ?? error, identity, diagnosticId)
+    }
     if (denied && rejectWork) await rejectWork(currentSignal)
     if (
       (error instanceof ApiError && error.status === 401) ||
@@ -291,7 +409,7 @@ async function transfer(
     ) {
       authenticationFailed = true
     }
-    failures.push(error)
+    failures.push(error instanceof SyncStorageError ? error.cause : error)
     return false
   }
 
@@ -373,6 +491,16 @@ async function transfer(
       )
         continue
       const identity = writeContext(scope, write)
+      const confirmation =
+        write.operation === 'verify' &&
+        (identity.entity === 'receipt' || identity.entity === 'recipe') &&
+        identity.documentId
+          ? {
+              kind: identity.entity,
+              documentId: identity.documentId,
+              actionId: write.id,
+            }
+          : null
       const outcome: { galleryFullError?: ApiError; conflicted: boolean } = {
         conflicted: false,
       }
@@ -402,8 +530,9 @@ async function transfer(
               })
             }
           }
+          const startedAt = Date.now()
           try {
-            const response = await apiFetchJson(
+            const response = await fetchSyncJson(
               write.path,
               {
                 ...context,
@@ -419,7 +548,33 @@ async function transfer(
             )
             outcome.conflicted = response.syncConflict === true
             committedRecipe = response.recipe
+            reportSyncEvent({
+              operation: 'browser.sync.mutation',
+              owner: 'http',
+              outcome: outcome.conflicted ? 'failed' : 'succeeded',
+              reason: outcome.conflicted ? 'conflict' : 'none',
+              syncRunId: context.syncRunId,
+              mutationId: write.id,
+            })
+            if (confirmation) {
+              recordDocumentConfirmation(confirmation, startedAt, {
+                status:
+                  confirmation.kind === 'receipt'
+                    ? response.status
+                    : response.recipe?.status,
+                conflicted: outcome.conflicted,
+              })
+            }
+            reportVerifyMutation(write, identity.documentId, startedAt, {
+              conflicted: outcome.conflicted,
+            })
           } catch (error) {
+            if (confirmation) {
+              recordDocumentConfirmation(confirmation, startedAt, { error })
+            }
+            reportVerifyMutation(write, identity.documentId, startedAt, {
+              error,
+            })
             if (
               write.operation === 'gallery' &&
               error instanceof ApiError &&
@@ -597,7 +752,7 @@ async function transfer(
       const toPull: Meta[] = []
       for (const meta of result.documents) {
         const key = documentKey(scope, meta.kind, meta.id)
-        const local = await store.getDocument(key)
+        const local = await store.getDocument(key).catch(syncStorageFailure)
         if (
           !local ||
           local.localOnly ||
@@ -654,13 +809,20 @@ async function transfer(
           checkpoint: final.checkpoint,
         })
       })
+      reportSyncEvent({
+        operation: 'browser.sync.persistence',
+        owner: 'browser',
+        outcome: 'succeeded',
+        reason: 'none',
+        syncRunId: context.syncRunId,
+      })
     }
     if (lastSuccess) syncActivity.set(scope.key, lastSuccess)
     if (acknowledged) store.changed()
     await pruneErrors(scope.key)
   } catch (error) {
-    if (!context.signal?.aborted && !failures.includes(error))
-      await recordError(error, { ...metadata, phase: 'local-persistence' })
+    if (!failures.includes(error))
+      await recordPersistenceFailure(error, metadata, context)
     throw error
   }
   if (failures.length) throw failures[0]
@@ -742,12 +904,12 @@ function replayPendingGallery(
 
 async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
   const key = documentKey(scope, meta.kind, meta.id)
-  const before = await store.getDocument(key)
+  const before = await store.getDocument(key).catch(syncStorageFailure)
   let data: DocumentData = before?.data ?? { id: meta.id }
   let deleted = Boolean(meta.deleted)
   if (!deleted) {
     try {
-      const response = await apiFetchJson(
+      const response = await fetchSyncJson(
         `/${plural[meta.kind]}/${meta.id}`,
         { ...context, syncSnapshot: true },
         z.looseObject({
@@ -758,7 +920,10 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
         }),
       )
       const snapshot = response[meta.kind]
-      if (!snapshot) throw new Error('Sync response is missing the document')
+      if (!snapshot)
+        throw new SyncReconciliationError(
+          'Sync response is missing the document',
+        )
       data = snapshot
       if (response.syncVersion !== undefined)
         meta = { ...meta, updatedAt: response.syncVersion }
@@ -923,7 +1088,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
     }
   }
 
-  const updated = await store.transaction(
+  const saving = store.transaction(
     ['documents', 'writes', 'pulls', 'syncErrors', 'blobs'],
     async (tx) => {
       const docs = tx.objectStore('documents')
@@ -998,6 +1163,7 @@ async function pull(scope: Scope, context: RequestOptions, meta: Meta) {
       return true
     },
   )
+  const updated = await saving.catch(syncStorageFailure)
   if (updated) store.changed()
   if (updated && !deleted && data.status === 'failed') {
     await recordError(

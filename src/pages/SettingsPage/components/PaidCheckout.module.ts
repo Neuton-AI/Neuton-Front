@@ -8,6 +8,7 @@ import {
 } from '@/features/billing/checkout'
 import type { CheckoutOptions, PaidPlan } from '@/features/billing/usage'
 import { runInBackground } from '@/lib/runInBackground'
+import { recordCustomerAction } from '@/lib/telemetry'
 
 type CheckoutAction = { controller: AbortController; close?: () => void }
 
@@ -49,6 +50,8 @@ export function usePaidCheckout({
     const action: CheckoutAction = { controller }
     actions.current = action
     const scope = { userId, shopId, signal: controller.signal }
+    const operation = 'billing.checkout'
+    let launchStartedAt: number | undefined
     const finish = () => {
       if (actions.current !== action) return
       actions.current = null
@@ -81,9 +84,18 @@ export function usePaidCheckout({
         finish()
         return
       }
+      launchStartedAt = performance.now()
+      let overlayStartedAt = launchStartedAt
+      let completed = false
       const paddle = await loadCheckout(result, (event) => {
         if (controller.signal.aborted || actions.current !== action) return
         if (event.name === CheckoutEventNames.CHECKOUT_COMPLETED) {
+          if (completed) return
+          completed = true
+          recordCustomerAction(
+            { operation, stage: 'overlay', outcome: 'completed' },
+            overlayStartedAt,
+          )
           setConfirming(true)
           void requestCheckout(scope, plan, undefined, true)
             .catch(() => {
@@ -102,8 +114,17 @@ export function usePaidCheckout({
           event.name === CheckoutEventNames.CHECKOUT_ERROR ||
           event.name === CheckoutEventNames.CHECKOUT_FAILED
         ) {
-          if (event.name !== CheckoutEventNames.CHECKOUT_CLOSED)
-            setError('Checkout could not open. Try again.')
+          const dismissed = event.name === CheckoutEventNames.CHECKOUT_CLOSED
+          if (!dismissed || !completed)
+            recordCustomerAction(
+              {
+                operation,
+                stage: 'overlay',
+                outcome: dismissed ? 'dismissed' : 'failed',
+              },
+              overlayStartedAt,
+            )
+          if (!dismissed) setError('Checkout could not open. Try again.')
           runInBackground(refresh())
           finish()
         }
@@ -112,12 +133,27 @@ export function usePaidCheckout({
       action.close = () => {
         paddle.Checkout.close()
       }
+      overlayStartedAt = performance.now()
       paddle.Checkout.open({
         transactionId: result.transactionId,
         settings: { displayMode: 'overlay', allowLogout: false },
       })
+      recordCustomerAction(
+        { operation, stage: 'launch', outcome: 'launched' },
+        launchStartedAt,
+      )
+      launchStartedAt = undefined
       runInBackground(refresh())
     } catch (failure) {
+      if (launchStartedAt !== undefined)
+        recordCustomerAction(
+          {
+            operation,
+            stage: 'launch',
+            outcome: controller.signal.aborted ? 'canceled' : 'failed',
+          },
+          launchStartedAt,
+        )
       if (!controller.signal.aborted) {
         setError(checkoutErrorMessage(failure))
         runInBackground(refresh())
