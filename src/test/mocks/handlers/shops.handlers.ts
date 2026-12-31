@@ -10,4 +10,9 @@ export const shopsHandlers = [
     ({ request }) =>
       requireContext(request) ?? HttpResponse.json({ shop: buildShop() }),
   ),
+  http.post(
+    apiPath('/shop/team/leave'),
+    ({ request }) =>
+      requireContext(request) ?? new HttpResponse(null, { status: 204 }),
+  ),
 ]

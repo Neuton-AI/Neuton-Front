@@ -4,6 +4,7 @@ import { HttpResponse, http } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { restoreSession } from '@/features/auth/auth'
 import { authState, resetAuth } from '@/test/auth'
 import { buildShop } from '@/test/factories/shops.factory'
 import { apiPath } from '@/test/mocks/handlers/context'
@@ -290,6 +291,10 @@ describe('ShopSettingsPage', () => {
     expect(
       within(dangerSection).getByText('Permanently remove this shop and data'),
     ).toBeInTheDocument()
+    expect(screen.queryByText('Leave shop')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Leave' }),
+    ).not.toBeInTheDocument()
 
     await user.click(
       within(dangerSection).getByRole('button', { name: 'Delete' }),
@@ -318,6 +323,73 @@ describe('ShopSettingsPage', () => {
       expect(deleteSpy).toHaveBeenCalledTimes(1)
     })
     expect(await screen.findByText('Settings Hub Landing')).toBeInTheDocument()
+  })
+
+  it('allows non-owner member to leave the shop via LeaveShopDialog and navigates to /settings', async () => {
+    authState.role = 'member'
+    const leaveSpy = vi.fn(() => new HttpResponse(null, { status: 204 }))
+    server.use(http.post(apiPath('/shop/team/leave'), leaveSpy))
+    vi.mocked(restoreSession).mockClear()
+
+    const user = userEvent.setup()
+    renderShopSettingsPage()
+
+    const leaveSection = await screen.findByRole('region', {
+      name: 'Leave shop',
+    })
+    expect(
+      within(leaveSection).getByText('Remove yourself from this shop'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Delete shop')).not.toBeInTheDocument()
+
+    await user.click(
+      within(leaveSection).getByRole('button', { name: 'Leave' }),
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Leave this shop?' })
+    expect(
+      within(dialog).getByText(/lose access to testShop/i),
+    ).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Leave shop' }))
+
+    await waitFor(() => {
+      expect(leaveSpy).toHaveBeenCalledTimes(1)
+    })
+    expect(restoreSession).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Settings Hub Landing')).toBeInTheDocument()
+  })
+
+  it('keeps LeaveShopDialog open with inline error when leave request fails', async () => {
+    authState.role = 'admin'
+    server.use(
+      http.post(apiPath('/shop/team/leave'), () =>
+        HttpResponse.json(
+          { error: { code: 'FORBIDDEN', message: 'Could not leave shop.' } },
+          { status: 403 },
+        ),
+      ),
+    )
+
+    const user = userEvent.setup()
+    renderShopSettingsPage()
+
+    const leaveSection = await screen.findByRole('region', {
+      name: 'Leave shop',
+    })
+    await user.click(
+      within(leaveSection).getByRole('button', { name: 'Leave' }),
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Leave this shop?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Leave shop' }))
+
+    expect(
+      await within(dialog).findByText('Could not leave shop.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('dialog', { name: 'Leave this shop?' }),
+    ).toBeInTheDocument()
   })
 
   it('shows empty state when no active shop is selected', () => {

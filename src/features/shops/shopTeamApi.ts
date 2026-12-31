@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
+import { restoreSession } from '@/features/auth/auth'
 import { ApiError } from '@/lib/api'
 import { apiFetchJson, apiFetchNoContent } from '@/lib/apiResponse'
+import type { ShopId, UserId } from '@/lib/queryTypes'
+import { runInBackground } from '@/lib/runInBackground'
 
 const teamMembersSchema = z.looseObject({
   members: z.array(
@@ -130,6 +133,28 @@ export function useRemoveShopTeamMember(userId: string, shopId: string) {
       }),
     onSettled: () =>
       client.invalidateQueries({ queryKey: teamKey(userId, shopId) }),
+  })
+}
+
+export function useLeaveShop(userId: UserId, shopId: ShopId) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => {
+      if (!userId || !shopId) {
+        return Promise.reject(new Error('No active shop selected.'))
+      }
+      return apiFetchNoContent(`${teamPath}/leave`, {
+        method: 'POST',
+        userId,
+        shopId,
+      })
+    },
+    onSuccess: () => {
+      if (userId && shopId) {
+        client.removeQueries({ queryKey: teamKey(userId, shopId) })
+      }
+      runInBackground(restoreSession())
+    },
   })
 }
 

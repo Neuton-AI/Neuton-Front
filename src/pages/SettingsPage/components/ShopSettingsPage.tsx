@@ -5,6 +5,7 @@ import { Layout } from '@/components/Layout/Layout'
 import { Button, Field, Input } from '@/components/ui'
 import { runInBackground } from '@/lib/runInBackground'
 import { DeleteShopDialog } from './DeleteShopDialog'
+import { LeaveShopDialog } from './LeaveShopDialog'
 import { SettingsSubpageHeader } from './SettingsSubpageHeader'
 import { useShopSettingsPage } from './ShopSettingsPage.module'
 
@@ -27,6 +28,7 @@ export const ShopSettingsPage: React.FC = () => {
     currencySymbol,
     canEditSettings,
     canDelete,
+    canLeave,
     formValues,
     handleFieldChange,
     notice,
@@ -45,6 +47,12 @@ export const ShopSettingsPage: React.FC = () => {
     openDelete,
     closeDelete,
     confirmDelete,
+    leaveOpen,
+    leaveMessage,
+    leavePending,
+    openLeave,
+    closeLeave,
+    confirmLeave,
   } = useShopSettingsPage()
 
   let content: React.ReactNode
@@ -274,6 +282,32 @@ export const ShopSettingsPage: React.FC = () => {
           </section>
         ) : null}
 
+        {canLeave ? (
+          <section
+            aria-labelledby="leave-shop-heading"
+            className="flex items-center justify-between gap-3 border-t border-hairline pt-3"
+          >
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h2
+                id="leave-shop-heading"
+                className="text-14 font-semibold leading-18 text-surface-dark"
+              >
+                Leave shop
+              </h2>
+              <p className="text-12 leading-16 text-ink-muted">
+                Remove yourself from this shop
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openLeave}
+              className="pressable flex h-8.5 shrink-0 items-center justify-center rounded-chip border border-semantic-error/30 bg-semantic-error-soft px-3.5 text-13 font-semibold text-semantic-error-strong"
+            >
+              Leave
+            </button>
+          </section>
+        ) : null}
+
         <DeleteShopDialog
           open={deleteOpen}
           shopName={shopName}
@@ -286,6 +320,17 @@ export const ShopSettingsPage: React.FC = () => {
             runInBackground(confirmDelete())
           }}
           onCancel={closeDelete}
+        />
+
+        <LeaveShopDialog
+          open={leaveOpen}
+          shopName={shopName}
+          message={leaveMessage}
+          pending={leavePending}
+          onConfirm={() => {
+            runInBackground(confirmLeave())
+          }}
+          onCancel={closeLeave}
         />
       </div>
     )
