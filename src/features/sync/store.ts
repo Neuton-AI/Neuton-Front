@@ -275,14 +275,6 @@ export const pulls = (scope: string) => rows('pulls', scope, pullSchema)
 const scanBlob = z.object({ files: z.array(storedBlob) })
 export const getScanBlob = (key: string) => get('blobs', key, scanBlob)
 
-const exportBlob = z.object({
-  key: z.string(),
-  files: z.array(storedBlob).optional(),
-  file: storedBlob.optional(),
-})
-export const blobsForExport = (scope: string) =>
-  rows('blobs', scope, exportBlob)
-
 export function projectStoredOrder(
   row: LocalDocument,
   access = currentOrderCacheAccess(row.scope),
@@ -318,14 +310,6 @@ export async function writes(scope: string) {
   )
 }
 export const scans = (scope: string) => rows('scans', scope, pendingScan)
-const rejectedSyncWork = z.looseObject({
-  key: z.string(),
-  scope: z.string(),
-  work: z.union([pendingWrite, pendingScan]),
-  reason: z.enum(['permission_denied', 'depends_on_denied_write']),
-}) satisfies z.ZodType<RejectedSyncWork>
-export const rejectedWork = (scope: string) =>
-  rows('rejected', scope, rejectedSyncWork)
 
 export async function removeUnreadableDocuments(
   scope: string,
