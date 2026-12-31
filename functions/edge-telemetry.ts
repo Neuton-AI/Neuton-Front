@@ -1,7 +1,7 @@
 export type EdgeTelemetryEnv = {
-  EDGE_OTLP_LOGS_ENDPOINT?: string
-  EDGE_OTLP_AUTHORIZATION?: string
-  EDGE_TELEMETRY_ENVIRONMENT?: string
+  PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT?: string
+  PAGES_PROXY_GRAFANA_OTLP_LOGS_AUTHORIZATION?: string
+  PAGES_PROXY_LOGS_DEPLOYMENT_ENVIRONMENT?: string
   CF_PAGES_COMMIT_SHA?: string
 }
 
@@ -54,7 +54,8 @@ function otlpRecord(env: EdgeTelemetryEnv, failure: EdgeFailure) {
   const now = new Date()
   const revision = env.CF_PAGES_COMMIT_SHA ?? ''
   const version = /^[0-9a-f]{40}$/.test(revision) ? revision : 'unknown'
-  const configuredEnvironment = env.EDGE_TELEMETRY_ENVIRONMENT ?? ''
+  const configuredEnvironment =
+    env.PAGES_PROXY_LOGS_DEPLOYMENT_ENVIRONMENT ?? ''
   const environment = approvedEnvironments.has(configuredEnvironment)
     ? configuredEnvironment
     : 'unknown'
@@ -112,8 +113,8 @@ export async function exportEdgeFailure(
   failure: EdgeFailure,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
-  const authorization = env.EDGE_OTLP_AUTHORIZATION
-  const endpoint = collectorEndpoint(env.EDGE_OTLP_LOGS_ENDPOINT)
+  const authorization = env.PAGES_PROXY_GRAFANA_OTLP_LOGS_AUTHORIZATION
+  const endpoint = collectorEndpoint(env.PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT)
   if (inFlight >= maxInFlight || !endpoint || !authorization?.trim()) return
 
   const controller = new AbortController()

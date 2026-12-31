@@ -39,7 +39,7 @@ The Front names-only Actions secret query returned `[]`. Wrangler and an existin
 
 - `public/_routes.json` includes `/api` and `/api/*`. `functions/api/[[path]].ts` delegates to `functions/api-proxy.ts`, which reads `context.env.VITE_API_BASE_URL` as a runtime binding. It accepts a bare HTTPS origin and forwards the request to that origin with the incoming headers (except `host`). It preserves streaming, aborts and manual redirects. The current request-header copy carries W3C trace headers when present. Deployed W3C propagation remains a live check.
 - Pages Functions can read encrypted secret bindings through `context.env`. Configure Production and Preview independently. A build-time `VITE_*` variable referenced from client code can be inlined into public assets. The same `VITE_API_BASE_URL` spelling is used by the local Vite proxy and the deployed Function, with the upstream origin configured in the applicable environment. Keep provider write credentials in trusted runtime bindings and out of all client build inputs. [Pages Functions bindings](https://developers.cloudflare.com/pages/functions/bindings/) · [Vite environment variables](https://vite.dev/guide/env-and-mode.html)
-- The pinned `index.html` sends Faro directly to the URL assembled from `VITE_FARO_COLLECTOR_URL` and `VITE_FARO_TOKEN` when both are supplied, after excluding the Google completion document. Both of those build inputs are browser-visible when configured. The general API proxy currently forwards to the API and has no dedicated collector relay or edge telemetry writer.
+- At the inspected baseline, `index.html` sent Faro directly to the URL assembled from `VITE_FARO_COLLECTOR_URL` and `VITE_FARO_TOKEN` when both were supplied, after excluding the Google completion document. Both build inputs were browser-visible. The baseline API proxy forwarded to the API. The rollout settings for browser collection and proxy logging are listed below.
 - A same-origin test can validate browser-to-API trace handoff and separately validate an approved collection route under the Pages origin. If a relay is needed, give it a dedicated POST handler with a fixed collector destination, bounded accepted payloads and server-side credentials where required. Strip incoming cookies and user authorization before forwarding to the collector and keep the relay request out of network instrumentation. Verify the relay and the API route separately, including their destination, headers, payload, failure behavior and actual ingestion.
 
 ## Faro 2.12.1 session suppression
@@ -62,7 +62,17 @@ The installed SDK was exercised in a browser-like process with a mocked fetch an
 
 ## Local checks and live acceptance
 
-The browser samples API resource timings and traces independently per document. `VITE_FARO_RESOURCE_SAMPLE_RATE` defaults to `1` and `VITE_FARO_TRACE_SAMPLE_RATE` defaults to `0.1`. Set either rate to `0` to disable that signal. Classified render and chunk errors remain eligible when the collector is configured. The transport allows only approved event fields, drops successful resource timing events, and caps each trace item at 30 spans and each Faro batch at three items and 48,000 encoded bytes. Session and navigation identifiers, console capture, replay, and automatic exception capture are disabled. Verify sessionless ingestion and accounting on the approved isolated Grafana tenant before enabling collection there.
+Configure the rollout variables in the Pages project for each environment you use.
+
+| Variable | Reader and value |
+| --- | --- |
+| `VITE_BROWSER_FARO_COLLECTOR_URL` | Browser build. Faro collector URL through `/collect`. |
+| `VITE_BROWSER_FARO_APP_KEY` | Browser build. Final segment of the Faro URL in Web SDK Config. |
+| `PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT` | API proxy at runtime. Grafana OTLP gateway URL through `/v1/logs`. |
+| `PAGES_PROXY_GRAFANA_OTLP_LOGS_AUTHORIZATION` | API proxy at runtime. Pages Secret containing the full Authorization header value, with `Basic ` followed by the Base64-encoded Grafana OTLP username and logs-only token joined with a colon. |
+| `PAGES_PROXY_LOGS_DEPLOYMENT_ENVIRONMENT` | API proxy at runtime. Deployment label, such as `production` for the live app. |
+
+The browser samples API resource timings and traces independently per document. `VITE_BROWSER_FARO_API_RESOURCE_SAMPLE_RATE` defaults to `1` and `VITE_BROWSER_FARO_TRACE_SAMPLE_RATE` defaults to `0.1`. Set either rate to `0` to disable that signal. Classified render and chunk errors remain eligible when the collector is configured. The transport allows only approved event fields, drops successful resource timing events, and caps each trace item at 30 spans and each Faro batch at three items and 48,000 encoded bytes. Session and navigation identifiers, console capture, replay, and automatic exception capture are disabled. Verify sessionless ingestion and accounting on the approved isolated Grafana tenant before enabling collection there.
 
 - `npm test -- functions/api-proxy.test.ts` reported `Test Files 1 passed (1)` and `Tests 13 passed (13)`.
 - `npm run build` succeeded with 992 modules transformed. Vite reported annotation warnings in Zod and mixed static/dynamic import of Paddle. The build used `NEUTON_SKIP_ENV_FILES=1`.

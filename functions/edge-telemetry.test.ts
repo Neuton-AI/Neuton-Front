@@ -3,9 +3,10 @@ import { z } from 'zod'
 import { type EdgeFailure, exportEdgeFailure } from './edge-telemetry'
 
 const env = {
-  EDGE_OTLP_LOGS_ENDPOINT: 'https://collector.example.test/otlp/v1/logs',
-  EDGE_OTLP_AUTHORIZATION: 'Bearer synthetic-edge-token',
-  EDGE_TELEMETRY_ENVIRONMENT: 'test',
+  PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT:
+    'https://collector.example.test/otlp/v1/logs',
+  PAGES_PROXY_GRAFANA_OTLP_LOGS_AUTHORIZATION: 'Bearer synthetic-edge-token',
+  PAGES_PROXY_LOGS_DEPLOYMENT_ENVIRONMENT: 'test',
   CF_PAGES_COMMIT_SHA: 'b4cc74bc9505bbe5d1aaccc97a9cc05b9c0778a0',
 }
 
@@ -44,13 +45,13 @@ describe('Pages edge log export', () => {
     assert(call)
     const [destination, init] = call
     assert(destination instanceof URL)
-    expect(destination.href).toBe(env.EDGE_OTLP_LOGS_ENDPOINT)
+    expect(destination.href).toBe(env.PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT)
     expect(init).toMatchObject({
       method: 'POST',
       redirect: 'error',
       headers: {
         'content-type': 'application/json',
-        authorization: env.EDGE_OTLP_AUTHORIZATION,
+        authorization: env.PAGES_PROXY_GRAFANA_OTLP_LOGS_AUTHORIZATION,
       },
     })
     const body = init?.body
@@ -111,15 +112,18 @@ describe('Pages edge log export', () => {
   })
 
   it.each([
-    { EDGE_OTLP_AUTHORIZATION: '' },
-    { EDGE_OTLP_LOGS_ENDPOINT: '' },
-    { EDGE_OTLP_LOGS_ENDPOINT: 'http://collector.example.test/otlp/v1/logs' },
+    { PAGES_PROXY_GRAFANA_OTLP_LOGS_AUTHORIZATION: '' },
+    { PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT: '' },
     {
-      EDGE_OTLP_LOGS_ENDPOINT:
+      PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT:
+        'http://collector.example.test/otlp/v1/logs',
+    },
+    {
+      PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT:
         'https://synthetic:credential@collector.example.test/otlp/v1/logs',
     },
     {
-      EDGE_OTLP_LOGS_ENDPOINT:
+      PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT:
         'https://collector.example.test/otlp/v1/logs?synthetic=private',
     },
   ])(

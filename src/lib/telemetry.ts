@@ -980,8 +980,8 @@ function getApp() {
 }
 
 function getCollectorUrl(): string | undefined {
-  const collector = parseUrl(import.meta.env.VITE_FARO_COLLECTOR_URL)
-  const publicKey: unknown = import.meta.env.VITE_FARO_TOKEN
+  const collector = parseUrl(import.meta.env.VITE_BROWSER_FARO_COLLECTOR_URL)
+  const publicKey: unknown = import.meta.env.VITE_BROWSER_FARO_APP_KEY
   if (
     collector?.protocol !== 'https:' ||
     collector.username ||
@@ -1051,11 +1051,11 @@ export function initializeBrowserTelemetry() {
   try {
     const app = getApp()
     const resourceSampled = sample(
-      import.meta.env.VITE_FARO_RESOURCE_SAMPLE_RATE,
+      import.meta.env.VITE_BROWSER_FARO_API_RESOURCE_SAMPLE_RATE,
       1,
     )
     const traceSampled = sample(
-      import.meta.env.VITE_FARO_TRACE_SAMPLE_RATE,
+      import.meta.env.VITE_BROWSER_FARO_TRACE_SAMPLE_RATE,
       0.1,
     )
     const instrumentations: Instrumentation[] = []

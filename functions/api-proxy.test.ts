@@ -47,9 +47,11 @@ function withEdgeExport(requestContext: ReturnType<typeof context>) {
       ...requestContext,
       env: {
         ...requestContext.env,
-        EDGE_OTLP_LOGS_ENDPOINT: 'https://collector.example.test/otlp/v1/logs',
-        EDGE_OTLP_AUTHORIZATION: 'Bearer synthetic-edge-token',
-        EDGE_TELEMETRY_ENVIRONMENT: 'test',
+        PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT:
+          'https://collector.example.test/otlp/v1/logs',
+        PAGES_PROXY_GRAFANA_OTLP_LOGS_AUTHORIZATION:
+          'Bearer synthetic-edge-token',
+        PAGES_PROXY_LOGS_DEPLOYMENT_ENVIRONMENT: 'test',
       },
       waitUntil,
     },
@@ -438,7 +440,9 @@ describe('Pages API proxy', () => {
     const event = await edge.event()
     const destination = edge.collector.mock.calls[0]?.[0]
     assert(destination instanceof URL)
-    expect(destination.href).toBe(edge.context.env.EDGE_OTLP_LOGS_ENDPOINT)
+    expect(destination.href).toBe(
+      edge.context.env.PAGES_PROXY_GRAFANA_OTLP_LOGS_ENDPOINT,
+    )
     expect(event).toMatchObject({
       diagnosticId: error.diagnosticId,
       reason: 'invalid_origin',

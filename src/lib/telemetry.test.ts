@@ -46,10 +46,13 @@ const bodySchema = z.object({
 })
 
 function configureTelemetry() {
-  vi.stubEnv('VITE_FARO_COLLECTOR_URL', 'https://collector.test/collect')
-  vi.stubEnv('VITE_FARO_TOKEN', 'public-test-key')
-  vi.stubEnv('VITE_FARO_RESOURCE_SAMPLE_RATE', '1')
-  vi.stubEnv('VITE_FARO_TRACE_SAMPLE_RATE', '1')
+  vi.stubEnv(
+    'VITE_BROWSER_FARO_COLLECTOR_URL',
+    'https://collector.test/collect',
+  )
+  vi.stubEnv('VITE_BROWSER_FARO_APP_KEY', 'public-test-key')
+  vi.stubEnv('VITE_BROWSER_FARO_API_RESOURCE_SAMPLE_RATE', '1')
+  vi.stubEnv('VITE_BROWSER_FARO_TRACE_SAMPLE_RATE', '1')
 }
 
 function captureNetwork() {
