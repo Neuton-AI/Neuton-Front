@@ -117,16 +117,6 @@ const plural = { receipt: 'receipts', recipe: 'recipes', order: 'orders' }
 const running = new Map<string, Promise<void>>()
 const queued = new Map<string, Promise<void>>()
 const rerun = new Set<string>()
-export const syncActivity = new Map<
-  string,
-  {
-    running: boolean
-    entity: string
-    operation: string
-    message: string
-    completedAt?: number
-  }
->()
 const authenticatedSessions = new Map<string, string | null | undefined>()
 
 export function syncDocuments(
@@ -211,8 +201,6 @@ export function syncDocuments(
     } while (rerun.delete(scope.key))
   })().finally(() => {
     running.delete(scope.key)
-    const activity = syncActivity.get(scope.key)
-    if (activity) syncActivity.set(scope.key, { ...activity, running: false })
     store.changed()
   })
   running.set(scope.key, run)
@@ -325,7 +313,6 @@ async function transfer(
 ) {
   context.signal?.throwIfAborted()
   const failures: unknown[] = []
-  let lastSuccess: ReturnType<typeof syncActivity.get>
   let authenticationFailed = false
   const metadata: ErrorContext = {
     scope,
@@ -417,10 +404,8 @@ async function transfer(
     identity: ErrorContext,
     work: () => Promise<void>,
     {
-      notify = true,
       rejectWork,
     }: {
-      notify?: boolean
       rejectWork?: (signal?: AbortSignal) => Promise<void>
     } = {},
   ) => {
@@ -443,32 +428,10 @@ async function transfer(
       return false
     }
     if (shouldDeferAttempt(identity, blocked)) return false
-    if (notify) {
-      syncActivity.set(scope.key, {
-        running: true,
-        entity: identity.entity,
-        operation: identity.operation,
-        message: 'In progress',
-      })
-      store.changed()
-    }
     try {
       context.signal?.throwIfAborted()
       await work()
       await resolveErrors(identity)
-      if (notify) {
-        lastSuccess = {
-          running: true,
-          entity: identity.entity,
-          operation: identity.operation,
-          message:
-            identity.operation === 'upload'
-              ? 'Upload succeeded'
-              : 'Sync succeeded',
-          completedAt: Date.now(),
-        }
-        syncActivity.set(scope.key, lastSuccess)
-      }
       return true
     } catch (error) {
       return recordAttemptFailure(error, identity, rejectWork)
@@ -714,7 +677,6 @@ async function transfer(
           revision: meta.updatedAt,
         },
         () => pull(scope, context, meta),
-        { notify: false },
       )
       if (!applied) pullsComplete = false
     }
@@ -766,13 +728,9 @@ async function transfer(
       return { toPull, checkpoint: result.checkpoint }
     }
     let pulls: PullBatch | undefined
-    await attempt(
-      metadata,
-      async () => {
-        pulls = await findPulls()
-      },
-      { notify: false },
-    )
+    await attempt(metadata, async () => {
+      pulls = await findPulls()
+    })
     if (!pulls) {
       if (failures.length) throw failures[0]
       return
@@ -781,13 +739,9 @@ async function transfer(
       await pushPendingWrites()
     let final = pulls
     if (attemptedWrite) {
-      const checked = await attempt(
-        metadata,
-        async () => {
-          final = await findPulls()
-        },
-        { notify: false },
-      )
+      const checked = await attempt(metadata, async () => {
+        final = await findPulls()
+      })
       if (!checked) {
         if (failures.length) throw failures[0]
         return
@@ -817,7 +771,6 @@ async function transfer(
         syncRunId: context.syncRunId,
       })
     }
-    if (lastSuccess) syncActivity.set(scope.key, lastSuccess)
     if (acknowledged) store.changed()
     await pruneErrors(scope.key)
   } catch (error) {

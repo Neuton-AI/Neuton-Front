@@ -22,7 +22,7 @@ import { buildReceiptDetail } from '@/test/factories/receipts.factory'
 import { buildRecipe } from '@/test/factories/recipes.factory'
 import { renderHookWithProviders } from '@/test/render'
 import { documentFetch, saveScan } from './documentsApi'
-import { syncActivity, syncDocuments } from './engine'
+import { syncDocuments } from './engine'
 import { errorsFor, recordError, writeContext } from './errors'
 import * as store from './store'
 import { documentKey, type LocalDocument, scopeFor } from './types'
@@ -847,36 +847,6 @@ it('recipe Save completes offline and persists a pending edit before reconnect',
 })
 
 describe('classified queue recovery', () => {
-  it('keeps the success activity visible through a follow-up metadata check', async () => {
-    syncActivity.delete(scope.key)
-    await documentFetch(`/recipes/${id}`, {
-      ...context,
-      method: 'PATCH',
-      body: { name: 'Synced edit' },
-    })
-    api.fetch.mockImplementation(
-      asyncMock((path: string, options?: { method?: string }) => {
-        if (path === '/sync/changes') return changePage([])
-        if (options?.method === 'PATCH') return { recipe: { id } }
-        return {
-          recipe: { id, name: 'Synced edit', costing: { ingredients: [] } },
-        }
-      }),
-    )
-    online()
-    await syncDocuments(scope, context)
-    const success = syncActivity.get(scope.key)
-    expect(success?.completedAt).toEqual(expect.any(Number))
-    expect(success?.message).toBe('Sync succeeded')
-
-    await syncDocuments(scope, context)
-    expect(syncActivity.get(scope.key)).toMatchObject({
-      completedAt: requireTestValue(success).completedAt,
-      message: 'Sync succeeded',
-      running: false,
-    })
-  })
-
   it.each([false, true])(
     'refreshes calculated recipe costs after an acknowledged edit (already pushed: %s)',
     async (alreadyPushed) => {
