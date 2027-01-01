@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog'
 import { ErrorState, InlineNotice, Skeleton } from '@/components/feedback'
 import { IconPlus } from '@/components/icons'
 import { Button } from '@/components/ui'
+import { planUsagePath } from '@/features/billing/usage'
 import { runInBackground } from '@/lib/runInBackground'
 import { SettingsSubpageHeader } from '../SettingsSubpageHeader'
 import { InviteTeammateSheet } from './InviteTeammateSheet'
@@ -79,6 +81,8 @@ export function ShopTeam({
     outgoing,
     canViewInvitations,
     inviteRoles,
+    canInvite,
+    needsTeamPlanUpgrade,
     pickerOpen,
     setPickerOpen,
     invite,
@@ -102,7 +106,6 @@ export function ShopTeam({
   } = useShopTeam(userId, shopId)
   const members = roster.data?.members ?? []
   const invitations = outgoing.data?.invitations ?? []
-  const canInvite = inviteRoles.length > 0
 
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 pb-28 pt-[calc(var(--safe-top)+26px)]">
@@ -125,6 +128,28 @@ export function ShopTeam({
           ) : undefined
         }
       />
+      {needsTeamPlanUpgrade && (
+        <section
+          aria-label="Team plan upgrade"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-hairline bg-surface-card p-3.5"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-body font-semibold text-ink">
+              Upgrade to the Team plan to invite teammates
+            </p>
+            <p className="text-13 text-ink-muted">
+              Existing team members and pending invitations can still be managed
+              below.
+            </p>
+          </div>
+          <Link
+            to={planUsagePath}
+            className="pressable inline-flex min-h-11 shrink-0 items-center rounded-input bg-brand-primary-active px-3.5 text-label font-semibold text-ink-on-primary"
+          >
+            Upgrade plan
+          </Link>
+        </section>
+      )}
       {notice && (
         <InlineNotice tone={notice.tone}>{notice.message}</InlineNotice>
       )}

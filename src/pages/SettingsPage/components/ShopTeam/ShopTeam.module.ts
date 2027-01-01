@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useShopMemberships } from '@/features/auth/auth'
+import { useShopUsage } from '@/features/billing/usage'
 import {
   type InviteRole,
   isStaleTeamAction,
@@ -37,6 +38,12 @@ export function useShopTeam(userId: string, shopId: string) {
     )
   const roster = useShopTeamMembers(userId, shopId)
   const outgoing = useOutgoingInvitations(userId, shopId, canViewInvitations)
+  const usage = useShopUsage(userId, shopId)
+  const plan = usage.data?.plan
+  const hasInvitePermission = inviteRoles.length > 0
+  const canInvite = hasInvitePermission && plan === 'team'
+  const needsTeamPlanUpgrade =
+    hasInvitePermission && plan !== undefined && plan !== 'team'
   const send = useSendShopInvitation(userId, shopId)
   const cancel = useCancelShopInvitation(userId, shopId)
   const changeRole = useChangeShopTeamRole(userId, shopId)
@@ -64,11 +71,11 @@ export function useShopTeam(userId: string, shopId: string) {
     }
   }, [removalTarget])
 
-  async function invite(recipientId: string, role: InviteRole) {
+  async function invite(email: string, role: InviteRole) {
     if (!inviteRoles.includes(role)) {
       throw new Error('Your shop permissions have changed.')
     }
-    const invitation = await send(recipientId, role)
+    const invitation = await send(email, role)
     setNotice({
       tone: 'success',
       message: `Invitation sent to ${invitation.fullName?.trim() || invitation.email}`,
@@ -171,6 +178,8 @@ export function useShopTeam(userId: string, shopId: string) {
     outgoing,
     canViewInvitations,
     inviteRoles,
+    canInvite,
+    needsTeamPlanUpgrade,
     pickerOpen,
     setPickerOpen,
     invite,

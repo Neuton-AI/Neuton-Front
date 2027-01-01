@@ -21,7 +21,7 @@ const team = '/shop/team'
 const invite = {
   id: 'invite-1',
   recipientId: 'candidate',
-  fullName: 'Dana Levin',
+  fullName: null,
   email: 'dana@example.test',
   offeredRole: 'admin',
   createdAt: '2026-11-26T00:00:00Z',
@@ -36,15 +36,30 @@ const memberInvite = {
   ...invite,
   id: 'invite-2',
   recipientId: 'second',
-  fullName: 'Sam Levi',
+  fullName: null,
   email: 'sam@example.test',
   offeredRole: 'member',
+}
+
+function usageResponse(plan: 'free' | 'solo' | 'team') {
+  return HttpResponse.json({
+    plan,
+    canManageBilling: true,
+    recipes: { used: 1, reserved: 0, limit: 100 },
+    receipts: {
+      used: 0,
+      reserved: 0,
+      limit: 100,
+      resetsAt: '2026-12-01T00:00:00Z',
+    },
+  })
 }
 
 function renderTeamPage(route = '/settings/team') {
   return renderWithRouter(
     <Routes>
       <Route path="/settings" element={<h1>Settings hub</h1>} />
+      <Route path="/settings/plan" element={<h1>Plan & Billing</h1>} />
       <Route path="/settings/team" element={<ShopTeamPage />} />
     </Routes>,
     { route },
@@ -74,9 +89,10 @@ describe('ShopTeamPage', () => {
     ).toBeVisible()
   })
 
-  it('renders Settings back header, manages roster and invitations, and omits Sign out', async () => {
+  it('renders Settings back header, manages roster and direct-email invitations on Team plan, and omits Sign out', async () => {
     let pending = false
     server.use(
+      http.get(apiPath('/billing/usage'), () => usageResponse('team')),
       http.get(apiPath(`${team}/members`), ({ request }) => {
         expect(request.headers.get('x-shop-id')).toBe('shop-1')
         return HttpResponse.json({
@@ -94,24 +110,10 @@ describe('ShopTeamPage', () => {
       http.get(apiPath(`${team}/invitations`), () =>
         HttpResponse.json({ invitations: pending ? [invite] : [] }),
       ),
-      http.post(apiPath(`${team}/accounts/search`), () =>
-        HttpResponse.json({
-          accounts: [
-            {
-              id: 'candidate',
-              fullName: invite.fullName,
-              email: invite.email,
-              eligibility: 'eligible',
-            },
-          ],
-          page: 1,
-          pageCount: 1,
-        }),
-      ),
       http.post(apiPath(`${team}/invitations`), async ({ request }) => {
         expect(request.headers.get('x-shop-id')).toBe('shop-1')
         expect(await request.json()).toEqual({
-          recipientId: 'candidate',
+          email: 'dana@example.test',
           offeredRole: 'admin',
         })
         pending = true
@@ -147,20 +149,18 @@ describe('ShopTeamPage', () => {
       await screen.findByText('No pending invitations'),
     ).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Invite teammate' }))
-    const picker = screen.getByRole('dialog', { name: 'Invite teammate' })
-    await user.type(within(picker).getByRole('searchbox'), 'Dana')
     await user.click(
-      await within(picker).findByRole('button', {
-        name: 'Dana Levin dana@example.test',
-      }),
+      await screen.findByRole('button', { name: 'Invite teammate' }),
     )
-    await user.click(within(picker).getByRole('radio', { name: 'Admin' }))
-    await user.click(
-      within(picker).getByRole('button', { name: 'Send invite' }),
+    const sheet = screen.getByRole('dialog', { name: 'Invite teammate' })
+    await user.type(
+      within(sheet).getByLabelText('Email address'),
+      'dana@example.test',
     )
+    await user.click(within(sheet).getByRole('radio', { name: 'Admin' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Send invite' }))
     expect(
-      await screen.findByText('Invitation sent to Dana Levin'),
+      await screen.findByText('Invitation sent to dana@example.test'),
     ).toBeInTheDocument()
 
     const pendingList = await screen.findByRole('list', {
@@ -183,16 +183,15 @@ describe('ShopTeamPage', () => {
     ).toBeVisible()
   })
 
-  it('opens the Member roster without requesting invitations or account search', async () => {
+  it('opens the Member roster without requesting invitations', async () => {
     authState.role = 'member'
     authState.permissions = ['team.view']
     const roster = vi.fn(() => HttpResponse.json({ members: [shopOwner] }))
     const outgoing = vi.fn(() => new HttpResponse(null, { status: 403 }))
-    const search = vi.fn(() => new HttpResponse(null, { status: 403 }))
     server.use(
+      http.get(apiPath('/billing/usage'), () => usageResponse('team')),
       http.get(apiPath(`${team}/members`), roster),
       http.get(apiPath(`${team}/invitations`), outgoing),
-      http.post(apiPath(`${team}/accounts/search`), search),
     )
 
     renderTeamPage()
@@ -204,10 +203,9 @@ describe('ShopTeamPage', () => {
     ).toBeNull()
     expect(roster).toHaveBeenCalledOnce()
     expect(outgoing).not.toHaveBeenCalled()
-    expect(search).not.toHaveBeenCalled()
   })
 
-  it('lets an Admin search, send and cancel Member invitations only', async () => {
+  it('lets an Admin send and cancel Member invitations only on Team plan', async () => {
     authState.role = 'admin'
     authState.permissions = [
       'team.view',
@@ -215,36 +213,28 @@ describe('ShopTeamPage', () => {
       'team.invite_member',
       'team.cancel_member_invitation',
     ]
-    const candidate = {
-      id: 'new',
-      fullName: 'New Baker',
-      email: 'baker@example.test',
-      eligibility: 'eligible',
-    }
     const sentInvite = {
       ...memberInvite,
       id: 'invite-3',
-      recipientId: candidate.id,
-      fullName: candidate.fullName,
-      email: candidate.email,
+      recipientId: 'new',
+      fullName: null,
+      email: 'baker@example.test',
     }
     const send = vi.fn(async ({ request }: { request: Request }) => {
       expect(await request.json()).toEqual({
-        recipientId: candidate.id,
+        email: 'baker@example.test',
         offeredRole: 'member',
       })
-      return HttpResponse.json({ invitation: sentInvite })
+      return HttpResponse.json({ invitation: sentInvite }, { status: 201 })
     })
     const cancel = vi.fn(() => new HttpResponse(null, { status: 204 }))
     server.use(
+      http.get(apiPath('/billing/usage'), () => usageResponse('team')),
       http.get(apiPath(`${team}/members`), () =>
         HttpResponse.json({ members: [shopOwner] }),
       ),
       http.get(apiPath(`${team}/invitations`), () =>
         HttpResponse.json({ invitations: [invite, memberInvite] }),
-      ),
-      http.post(apiPath(`${team}/accounts/search`), () =>
-        HttpResponse.json({ accounts: [candidate], page: 1, pageCount: 1 }),
       ),
       http.post(apiPath(`${team}/invitations`), send),
       http.delete(apiPath(`${team}/invitations/${memberInvite.id}`), cancel),
@@ -267,23 +257,134 @@ describe('ShopTeamPage', () => {
     expect(await screen.findByText('Invitation canceled')).toBeVisible()
     expect(cancel).toHaveBeenCalledOnce()
 
-    await user.click(screen.getByRole('button', { name: 'Invite teammate' }))
-    const picker = within(
+    await user.click(
+      await screen.findByRole('button', { name: 'Invite teammate' }),
+    )
+    const sheet = within(
       screen.getByRole('dialog', { name: 'Invite teammate' }),
     )
-    await user.type(picker.getByRole('searchbox'), 'Baker')
-    await user.click(
-      await picker.findByRole('button', {
-        name: 'New Baker baker@example.test',
-      }),
-    )
-    expect(picker.getByRole('radio', { name: 'Member' })).toBeChecked()
-    expect(picker.queryByRole('radio', { name: 'Admin' })).toBeNull()
-    await user.click(picker.getByRole('button', { name: 'Send invite' }))
+    await user.type(sheet.getByLabelText('Email address'), 'baker@example.test')
+    expect(sheet.getByRole('radio', { name: 'Member' })).toBeChecked()
+    expect(sheet.queryByRole('radio', { name: 'Admin' })).toBeNull()
+    await user.click(sheet.getByRole('button', { name: 'Send invite' }))
     expect(
-      await screen.findByText('Invitation sent to New Baker'),
+      await screen.findByText('Invitation sent to baker@example.test'),
     ).toBeVisible()
     expect(send).toHaveBeenCalledOnce()
+  })
+
+  it('surfaces clear error messages for 404, 409, and 429 in InviteTeammateSheet', async () => {
+    let status = 404
+    server.use(
+      http.get(apiPath('/billing/usage'), () => usageResponse('team')),
+      http.get(apiPath(`${team}/members`), () =>
+        HttpResponse.json({ members: [shopOwner] }),
+      ),
+      http.get(apiPath(`${team}/invitations`), () =>
+        HttpResponse.json({ invitations: [] }),
+      ),
+      http.post(apiPath(`${team}/invitations`), () => {
+        if (status === 404) {
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'NOT_FOUND',
+                message: 'Recipient account not found',
+              },
+            },
+            { status: 404 },
+          )
+        }
+        if (status === 409) {
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'CONFLICT',
+                message: 'This account already has a pending invitation',
+              },
+            },
+            { status: 409 },
+          )
+        }
+        return HttpResponse.json(
+          {
+            error: {
+              code: 'RATE_LIMIT_EXCEEDED',
+              message: 'Too many invitation attempts.',
+            },
+          },
+          { status: 429 },
+        )
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderTeamPage()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Invite teammate' }),
+    )
+    const sheet = within(
+      screen.getByRole('dialog', { name: 'Invite teammate' }),
+    )
+    const emailInput = sheet.getByLabelText('Email address')
+    await user.type(emailInput, 'unknown@example.test')
+    await user.click(sheet.getByRole('button', { name: 'Send invite' }))
+    expect(
+      await sheet.findByText(
+        'No Neuton account was found for that email address.',
+      ),
+    ).toBeVisible()
+
+    status = 409
+    await user.click(sheet.getByRole('button', { name: 'Send invite' }))
+    expect(
+      await sheet.findByText('This account already has a pending invitation'),
+    ).toBeVisible()
+
+    status = 429
+    await user.click(sheet.getByRole('button', { name: 'Send invite' }))
+    expect(
+      await sheet.findByText(
+        'Too many invitation attempts. Please wait a bit before trying again.',
+      ),
+    ).toBeVisible()
+  })
+
+  it('gates invitations behind a Team-plan upgrade callout on Free/Solo shops while keeping roster and cancel working', async () => {
+    const cancel = vi.fn(() => new HttpResponse(null, { status: 204 }))
+    server.use(
+      http.get(apiPath('/billing/usage'), () => usageResponse('solo')),
+      http.get(apiPath(`${team}/members`), () =>
+        HttpResponse.json({ members: [shopOwner] }),
+      ),
+      http.get(apiPath(`${team}/invitations`), () =>
+        HttpResponse.json({ invitations: [memberInvite] }),
+      ),
+      http.delete(apiPath(`${team}/invitations/${memberInvite.id}`), cancel),
+    )
+
+    const user = userEvent.setup()
+    renderTeamPage()
+
+    const upgradeLink = await screen.findByRole('link', {
+      name: 'Upgrade plan',
+    })
+    expect(upgradeLink).toHaveAttribute('href', '/settings/plan')
+    expect(screen.queryByRole('button', { name: 'Invite teammate' })).toBeNull()
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Cancel invitation for ${memberInvite.email}`,
+      }),
+    )
+    expect(await screen.findByText('Invitation canceled')).toBeVisible()
+    expect(cancel).toHaveBeenCalledOnce()
+
+    await user.click(upgradeLink)
+    expect(
+      await screen.findByRole('heading', { name: 'Plan & Billing' }),
+    ).toBeVisible()
   })
 
   it('lets an owner promote, downgrade, and remove a teammate', async () => {
@@ -300,6 +401,7 @@ describe('ShopTeamPage', () => {
       return new HttpResponse(null, { status: 204 })
     })
     server.use(
+      http.get(apiPath('/billing/usage'), () => usageResponse('team')),
       http.get(apiPath(`${team}/members`), () =>
         HttpResponse.json({ members: removed ? [] : [member] }),
       ),
