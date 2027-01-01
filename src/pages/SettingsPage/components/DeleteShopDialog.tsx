@@ -66,6 +66,7 @@ export const DeleteShopDialog: React.FC<IDeleteShopDialog> = ({
           <input
             id="delete-shop-name"
             value={typedName}
+            maxLength={120}
             autoComplete="off"
             onChange={(event) => {
               onTypedName(event.target.value)

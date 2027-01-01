@@ -47,6 +47,7 @@ export const AllergenSuggestions: React.FC<IAllergenSuggestions> = ({
           }
           autoComplete="off"
           placeholder="Search allergens"
+          maxLength={40}
           value={picker.query}
           onChange={(event) => {
             picker.changeQuery(event.target.value)

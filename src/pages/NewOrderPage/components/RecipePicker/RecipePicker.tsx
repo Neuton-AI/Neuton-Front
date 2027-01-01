@@ -92,6 +92,7 @@ export function RecipePicker({
                   }
                   placeholder="Search recipes"
                   autoComplete="off"
+                  maxLength={120}
                   value={picker.query}
                   onChange={(event) => {
                     picker.changeQuery(event.target.value)
