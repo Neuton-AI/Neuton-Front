@@ -73,7 +73,6 @@ export type RecipeGalleryDraftSave = {
 
 export type RecipeUpdate = {
   name: string
-  imageUrl: string | null
   prepTimeMinutes: number
   yieldQuantity: number
   yieldUnit: string

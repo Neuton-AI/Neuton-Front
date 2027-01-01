@@ -22,8 +22,7 @@ import {
   useShopTeamMembers,
 } from '@/features/shops/shopTeamApi'
 import type { Shop } from '@/features/shops/types'
-import { toNumber } from '@/lib/format'
-import { getCurrencySymbol } from './components/ShopSettingsPage.module'
+import { getCurrencySymbol, toNumber } from '@/lib/format'
 
 const PLAN_NAMES = { free: 'Free', solo: 'Solo', team: 'Team' } as const
 

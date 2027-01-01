@@ -5,9 +5,12 @@ import {
   formatPercent,
   formatQuantity,
   formatWeekday,
+  getCurrencySymbol,
   relativeTime,
+  safeTimeZone,
   toNumber,
 } from '@/lib/format'
+import { orderDateTimestamp, todayInShop } from '@/pages/NewOrderPage/orderForm'
 
 describe('toNumber', () => {
   it('parses the decimal strings Postgres returns for money columns', () => {
@@ -118,6 +121,30 @@ describe('relativeTime', () => {
   it('degrades to an em dash for missing or unparseable input', () => {
     expect(relativeTime(null)).toBe('—')
     expect(relativeTime('garbage')).toBe('—')
+  })
+})
+
+describe('getCurrencySymbol and safeTimeZone', () => {
+  it('returns the narrow currency symbol and falls back safely for invalid codes', () => {
+    expect(getCurrencySymbol('USD')).toBe('$')
+    expect(getCurrencySymbol('US$')).toBe('US$')
+    expect(getCurrencySymbol('')).toBe('')
+  })
+
+  it('keeps valid timezones and falls back to UTC for invalid or empty values', () => {
+    expect(safeTimeZone('UTC')).toBe('UTC')
+    expect(safeTimeZone('Asia/Jerusalem')).toBe('Asia/Jerusalem')
+    expect(safeTimeZone('Not/Valid')).toBe('UTC')
+    expect(safeTimeZone('')).toBe('UTC')
+    expect(safeTimeZone(null)).toBe('UTC')
+  })
+
+  it('keeps order date helpers safe when given a corrupted timezone', () => {
+    const fixed = new Date('2026-11-20T12:00:00Z')
+    expect(todayInShop('Not/Valid', fixed)).toBe('2026-11-20')
+    expect(orderDateTimestamp('2026-11-20', 'Not/Valid')).toBe(
+      '2026-11-20T12:00:00.000Z',
+    )
   })
 })
 

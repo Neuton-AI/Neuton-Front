@@ -58,7 +58,6 @@ type IngredientDraft = {
 }
 type Draft = {
   name: string
-  imageUrl: string
   prepTimeMinutes: string
   yieldQuantity: string
   yieldUnit: string
@@ -108,7 +107,6 @@ function revokePreviewUrls(urls: Record<string, string>) {
 function recipeDraft(recipe: Recipe): Draft {
   return {
     name: recipe.name,
-    imageUrl: recipe.imageUrl ?? '',
     prepTimeMinutes: String(recipe.prepTimeMinutes),
     yieldQuantity: recipe.yieldQuantity,
     yieldUnit: recipe.yieldUnit,
@@ -779,7 +777,6 @@ export function useRecipeEditPage() {
     }
     const body: RecipeUpdate = {
       name: draft.name.trim(),
-      imageUrl: draft.imageUrl.trim() || null,
       prepTimeMinutes: Number(draft.prepTimeMinutes),
       yieldQuantity: Number(draft.yieldQuantity),
       yieldUnit: draft.yieldUnit,

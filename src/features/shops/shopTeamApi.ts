@@ -41,29 +41,13 @@ const outgoingInvitationResponseSchema = z.looseObject({
   }),
 })
 
-const accountPageSchema = z.looseObject({
-  accounts: z.array(
-    z.looseObject({
-      id: z.string(),
-      fullName: z.string().nullable(),
-      email: z.string(),
-      eligibility: z.enum(['member', 'eligible', 'pending']),
-    }),
-  ),
-  page: z.number(),
-  pageCount: z.number(),
-}) satisfies z.ZodType<AccountPage>
-
 export type InviteRole = 'member' | 'admin'
 
-export type ShopAccountMatch = {
-  id: string
+export type AccountIdentity = {
   fullName: string | null
   email: string
-  eligibility: 'eligible' | 'member' | 'pending'
 }
 
-type AccountIdentity = Pick<ShopAccountMatch, 'fullName' | 'email'>
 export type ShopTeamMember = AccountIdentity & {
   id: string
   role: InviteRole | 'owner'
@@ -75,11 +59,6 @@ export type OutgoingInvitation = AccountIdentity & {
   createdAt: string
 }
 
-type AccountPage = {
-  accounts: ShopAccountMatch[]
-  page: number
-  pageCount: number
-}
 const teamPath = '/shop/team'
 const teamKey = (userId: string, shopId: string) =>
   ['shop-team', userId, shopId] as const
@@ -178,7 +157,7 @@ export function useOutgoingInvitations(
 
 export function useSendShopInvitation(userId: string, shopId: string) {
   const client = useQueryClient()
-  return async (recipientId: string, offeredRole: InviteRole) => {
+  return async (email: string, offeredRole: InviteRole) => {
     try {
       const { invitation } = await apiFetchJson(
         `${teamPath}/invitations`,
@@ -186,7 +165,7 @@ export function useSendShopInvitation(userId: string, shopId: string) {
           method: 'POST',
           userId,
           shopId,
-          body: { recipientId, offeredRole },
+          body: { email, offeredRole },
         },
         outgoingInvitationResponseSchema,
       )
@@ -210,32 +189,5 @@ export function useCancelShopInvitation(userId: string, shopId: string) {
       }),
     onSettled: () =>
       client.invalidateQueries({ queryKey: teamKey(userId, shopId) }),
-  })
-}
-
-export function useShopAccountSearch(
-  userId: string,
-  shopId: string,
-  query: string,
-  page: number,
-  enabled: boolean,
-) {
-  return useQuery({
-    queryKey: [...teamKey(userId, shopId), 'account-search', query, page],
-    queryFn: ({ signal }) =>
-      apiFetchJson(
-        `${teamPath}/accounts/search`,
-        {
-          method: 'POST',
-          body: { query, page },
-          userId,
-          shopId,
-          signal,
-        },
-        accountPageSchema,
-      ),
-    enabled,
-    gcTime: 0,
-    retry: false,
   })
 }

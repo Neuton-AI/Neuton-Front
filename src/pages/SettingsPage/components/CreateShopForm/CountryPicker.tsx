@@ -85,6 +85,7 @@ export function CountryPicker(props: CountryPickerProps) {
               aria-activedescendant={picker.activeOptionId}
               autoComplete="off"
               placeholder="Search countries"
+              maxLength={120}
               value={picker.query}
               onChange={(event) => {
                 picker.changeQuery(event.target.value)

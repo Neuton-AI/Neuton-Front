@@ -1,13 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
-import {
-  type InviteRole,
-  isStaleTeamAction,
-  type ShopAccountMatch,
-  useShopAccountSearch,
-} from '@/features/shops/shopTeamApi'
-import { runInBackground } from '@/lib/runInBackground'
-import { useDebouncedValue } from '@/lib/useDebouncedValue'
+import type { InviteRole } from '@/features/shops/shopTeamApi'
+import { ApiError } from '@/lib/api'
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export type InviteTeammateSheetProps = {
   userId: string
@@ -15,116 +11,93 @@ export type InviteTeammateSheetProps = {
   shopName: string
   allowedRoles: readonly InviteRole[]
   onClose: () => void
-  onInvite: (accountId: string, role: InviteRole) => Promise<void>
+  onInvite: (email: string, role: InviteRole) => Promise<void>
+}
+
+function formatInviteError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 404) {
+      return 'No Neuton account was found for that email address.'
+    }
+    if (error.status === 409) {
+      return (
+        error.message ||
+        'This account is already on the team or has a pending invitation.'
+      )
+    }
+    if (error.status === 429) {
+      return 'Too many invitation attempts. Please wait a bit before trying again.'
+    }
+    if (error.status === 403 && error.code === 'TEAM_PLAN_REQUIRED') {
+      return 'Inviting teammates requires the Team plan. Upgrade in Plan & Billing.'
+    }
+  }
+  return 'Couldn’t send the invitation. Check the pending list before trying again.'
 }
 
 export function useInviteTeammateSheet({
-  userId,
-  shopId,
   allowedRoles,
   onClose,
   onInvite,
 }: InviteTeammateSheetProps) {
-  const [input, setInput] = useState('')
-  const [page, setPage] = useState(1)
-  const [account, setAccount] = useState<ShopAccountMatch | null>(null)
+  const [email, setEmail] = useState('')
   const [preferredRole, setRole] = useState<InviteRole>('member')
+  const [validationError, setValidationError] = useState<string>()
   const role = allowedRoles.includes(preferredRole)
     ? preferredRole
     : allowedRoles.at(0)
-  const closeRef = useRef<HTMLButtonElement>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
-  const roleRef = useRef<HTMLInputElement>(null)
-  const query = input.trim()
-  const debouncedQuery = useDebouncedValue(query)
-  const settled = query === debouncedQuery
-  const search = useShopAccountSearch(
-    userId,
-    shopId,
-    debouncedQuery,
-    page,
-    allowedRoles.length > 0 && Boolean(query) && settled && !account,
-  )
+  const emailRef = useRef<HTMLInputElement>(null)
   const invite = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: InviteRole }) =>
-      onInvite(id, role),
+    mutationFn: ({ email, role }: { email: string; role: InviteRole }) =>
+      onInvite(email, role),
   })
   const inviting = invite.isPending
 
   useEffect(() => {
     const trigger = document.activeElement
-    closeRef.current?.focus()
+    emailRef.current?.focus()
     return () => {
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
     }
   }, [])
 
-  useEffect(() => {
-    if (account) roleRef.current?.focus()
-  }, [account])
-
   const close = useCallback(() => {
     if (!inviting) onClose()
   }, [inviting, onClose])
 
-  function selectAccount(candidate: ShopAccountMatch) {
-    setAccount(candidate)
-    setRole('member')
+  function changeEmail(value: string) {
+    setEmail(value)
+    if (validationError) setValidationError(undefined)
+    if (invite.isError) invite.reset()
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!account || !role || inviting) return
-    invite.mutate({ id: account.id, role }, { onSuccess: onClose })
+    if (!role || inviting) return
+    const trimmed = email.trim()
+    if (!EMAIL_PATTERN.test(trimmed)) {
+      setValidationError('Enter a valid email address.')
+      emailRef.current?.focus()
+      return
+    }
+    setValidationError(undefined)
+    invite.mutate({ email: trimmed, role }, { onSuccess: onClose })
   }
 
-  function backToSearch() {
-    invite.reset()
-    setAccount(null)
-    requestAnimationFrame(() => searchRef.current?.focus())
+  let inviteError = validationError
+  if (!inviteError && invite.isError) {
+    inviteError = formatInviteError(invite.error)
   }
 
-  function changeInput(value: string) {
-    setInput(value)
-    setPage(1)
-  }
-
-  function changePage(nextPage: number) {
-    setPage(nextPage)
-    searchRef.current?.focus()
-  }
-
-  const results = settled ? search.data : undefined
-  let inviteError: string | undefined
-  if (isStaleTeamAction(invite.error)) {
-    inviteError =
-      'This account is no longer eligible. Go back to refresh your search.'
-  } else if (invite.isError) {
-    inviteError =
-      'Couldn’t send the invitation. Check the pending list before trying again.'
-  }
   return {
-    account,
+    email,
+    changeEmail,
     role,
     setRole,
-    selectAccount,
-    input,
-    changeInput,
-    page,
-    changePage,
-    results,
-    closeRef,
-    searchRef,
-    roleRef,
+    emailRef,
     close,
     submit,
-    backToSearch,
     inviting,
     inviteError,
-    searchFailed: Boolean(query) && settled && search.isError,
-    searching: Boolean(query) && (!settled || search.isFetching) && !results,
-    retry: () => {
-      runInBackground(search.refetch())
-    },
   }
 }

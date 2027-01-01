@@ -44,7 +44,7 @@ export const PreparationPanel: React.FC<IPreparationPanel> = ({ model }) => {
               <Textarea
                 aria-label={`Preparation step ${index + 1}`}
                 rows={2}
-                maxLength={20000}
+                maxLength={2000}
                 value={instruction}
                 onChange={(event) => {
                   model.changeStep(index, event.target.value)

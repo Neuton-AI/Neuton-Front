@@ -1,4 +1,5 @@
 import type { FormField } from '@/components/FormFields/schema'
+import { safeTimeZone } from '@/lib/format'
 
 export type OrderForm = {
   customerName: string
@@ -19,7 +20,7 @@ function datePart(
 
 export function todayInShop(timeZone: string, now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en', {
-    timeZone,
+    timeZone: safeTimeZone(timeZone),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -42,7 +43,7 @@ export function orderDateTimestamp(date: string, timeZone: string): string {
   const noon = Date.parse(`${date}T12:00:00Z`)
   let instant = noon
   const formatter = new Intl.DateTimeFormat('en', {
-    timeZone,
+    timeZone: safeTimeZone(timeZone),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

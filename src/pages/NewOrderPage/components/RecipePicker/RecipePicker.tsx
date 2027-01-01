@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { IconPlus, IconSearch } from '@/components/icons'
 import type { Recipe } from '@/features/recipes/types'
 import { CatalogThumbnail } from '@/pages/CatalogPage/components/CatalogThumbnail/CatalogThumbnail'
+import { useRecipeCardThumbnail } from '@/pages/CatalogPage/components/RecipeCard/RecipeCard.module'
 import layout from '../../NewOrderPage.module.css'
 import { useRecipePicker } from './RecipePicker.module'
 import styles from './RecipePicker.module.css'
@@ -15,6 +16,17 @@ type RecipePickerProps = {
   scrollArea: RefObject<HTMLElement | null>
   itemsSection: RefObject<HTMLElement | null>
   onAdd: (recipe: Recipe) => void
+}
+
+function RecipePickerThumbnail({ recipe }: { recipe: Recipe }) {
+  const { thumbnailUrl, onImageError } = useRecipeCardThumbnail(recipe)
+  return (
+    <CatalogThumbnail
+      compact
+      imageUrl={thumbnailUrl}
+      onImageError={onImageError}
+    />
+  )
 }
 
 export function RecipePicker({
@@ -80,6 +92,7 @@ export function RecipePicker({
                   }
                   placeholder="Search recipes"
                   autoComplete="off"
+                  maxLength={120}
                   value={picker.query}
                   onChange={(event) => {
                     picker.changeQuery(event.target.value)
@@ -127,7 +140,7 @@ export function RecipePicker({
                         }
                       }}
                     >
-                      <CatalogThumbnail compact imageUrl={recipe.imageUrl} />
+                      <RecipePickerThumbnail recipe={recipe} />
                       <span title={recipe.name}>{recipe.name}</span>
                       {!selectable ? (
                         <small>Pricing requires sync</small>

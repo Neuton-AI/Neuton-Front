@@ -1,5 +1,6 @@
 import { FormFields } from '@/components/FormFields/FormFields'
 import { InlineNotice } from '@/components/feedback'
+import { getCurrencySymbol } from '@/lib/format'
 import type { NewOrderPageModel } from '../NewOrderPage.module'
 import styles from '../NewOrderPage.module.css'
 
@@ -19,10 +20,7 @@ export function OrderDetails({
   currency,
   deliveryDateError,
 }: Props) {
-  const currencyPart =
-    new Intl.NumberFormat('en-US', { style: 'currency', currency })
-      .formatToParts(0)
-      .find((part) => part.type === 'currency')?.value ?? currency
+  const currencyPart = getCurrencySymbol(currency)
   return (
     <section className={styles.details} aria-labelledby="order-details-heading">
       <h2 id="order-details-heading">Order details</h2>
