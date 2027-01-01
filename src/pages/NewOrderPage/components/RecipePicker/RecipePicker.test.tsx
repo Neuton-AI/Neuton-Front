@@ -1,10 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { HttpResponse, http } from 'msw'
 import { type ComponentProps, useRef } from 'react'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { resetAuth } from '@/test/auth'
 import { buildRecipe } from '@/test/factories/recipes.factory'
+import { apiPath } from '@/test/mocks/handlers/context'
+import { server } from '@/test/mocks/server'
+import { renderWithRouter } from '@/test/render'
 import { requireTestValue } from '../../../../test/requireTestValue'
 import { RecipePicker } from './RecipePicker'
+
+vi.mock(
+  '@/features/auth/auth',
+  async () => (await import('@/test/auth')).authMock,
+)
+beforeEach(resetAuth)
 
 const cake = buildRecipe({ name: 'Honey Cake', imageUrl: '/cake.webp' })
 const defaults = {
@@ -40,7 +51,7 @@ function PickerWithItems(
 it('dismisses on Escape and outside clicks, and leaves keyboard tab order intact', async () => {
   const user = userEvent.setup()
   const onAdd = vi.fn()
-  render(
+  renderWithRouter(
     <>
       <p>Outside</p>
       <PickerWithItems {...defaults} onAdd={onAdd} />
@@ -64,7 +75,7 @@ it('dismisses on Escape and outside clicks, and leaves keyboard tab order intact
 
 it('shows loading, error, empty and no-match states and reuses the preview fallback', async () => {
   const user = userEvent.setup()
-  const { rerender } = render(
+  const { rerender } = renderWithRouter(
     <PickerWithItems {...defaults} loading recipes={[]} />,
   )
   await user.click(screen.getByRole('button', { name: 'Add item' }))
@@ -91,7 +102,7 @@ it('restores focus to Add item without scrolling after a selection', async () =>
   const user = userEvent.setup()
   const onAdd = vi.fn()
   const reveal = vi.fn()
-  render(<PickerWithItems {...defaults} onAdd={onAdd} />)
+  renderWithRouter(<PickerWithItems {...defaults} onAdd={onAdd} />)
   const trigger = screen.getByRole('button', { name: 'Add item' })
   Object.defineProperty(trigger, 'scrollIntoView', { value: reveal })
   await user.click(trigger)
@@ -104,7 +115,7 @@ it('restores focus to Add item without scrolling after a selection', async () =>
 
 it('keeps the exiting panel mounted at its last position until the 120ms exit finishes', async () => {
   const user = userEvent.setup()
-  const { container } = render(<PickerWithItems {...defaults} />)
+  const { container } = renderWithRouter(<PickerWithItems {...defaults} />)
   const section = requireTestValue(container.querySelector('section'))
   const area = requireTestValue(section.parentElement)
   const rect = (
@@ -156,7 +167,7 @@ it('keeps the exiting panel mounted at its last position until the 120ms exit fi
 
 it('finishes the picker exit early on transitionend and cancels an exit when reopened', async () => {
   const user = userEvent.setup()
-  const { container } = render(<PickerWithItems {...defaults} />)
+  const { container } = renderWithRouter(<PickerWithItems {...defaults} />)
   const trigger = screen.getByRole('button', { name: 'Add item' })
   await user.click(trigger)
   const panel = requireTestValue(screen.getByRole('listbox').parentElement)
@@ -174,4 +185,41 @@ it('finishes the picker exit early on transitionend and cancels an exit when reo
   expect(screen.getByRole('listbox').parentElement).not.toHaveAttribute(
     'data-exiting',
   )
+})
+
+it('resolves committed recipe gallery thumbnails when imageUrl is null', async () => {
+  const galleryRecipe = buildRecipe({
+    id: 'rp-gallery',
+    name: 'Gallery Tart',
+    imageUrl: null,
+    previewPhotoId: 'photo-1',
+    photos: [
+      {
+        id: 'photo-1',
+        contentType: 'image/webp',
+        width: 800,
+        height: 600,
+        byteSize: 12000,
+        position: 0,
+        createdAt: '2026-11-20T00:00:00Z',
+      },
+    ],
+  })
+  server.use(
+    http.post(apiPath('/recipes/rp-gallery/photos/photo-1/download-url'), () =>
+      HttpResponse.json({
+        url: 'https://cdn.example.test/tart.webp',
+        expiresIn: 3600,
+      }),
+    ),
+  )
+
+  const user = userEvent.setup()
+  renderWithRouter(<PickerWithItems {...defaults} recipes={[galleryRecipe]} />)
+  await user.click(screen.getByRole('button', { name: 'Add item' }))
+  const option = screen.getByRole('option', { name: 'Gallery Tart' })
+  await waitFor(() => {
+    const image = option.querySelector('img')
+    expect(image).toHaveAttribute('src', 'https://cdn.example.test/tart.webp')
+  })
 })

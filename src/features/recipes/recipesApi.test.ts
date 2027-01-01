@@ -35,7 +35,6 @@ describe('recipes API contracts', () => {
     )
     const body = {
       name: 'Edited soup',
-      imageUrl: null,
       prepTimeMinutes: 30,
       yieldQuantity: 4,
       yieldUnit: 'portions',
