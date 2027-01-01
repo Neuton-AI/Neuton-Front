@@ -5,6 +5,7 @@ import {
   type RecipeUsageContext,
 } from '@/features/recipes/measurementUnits'
 import type { ManualProductInput } from '@/features/recipes/types'
+import { getCurrencySymbol } from '@/lib/format'
 
 export type ProductDetails = Pick<
   ManualProductInput,
@@ -35,10 +36,7 @@ export function useManualProductForm(input: {
   const usageUnits = measurementUnits[packageBaseUnit(unit)]
   const [open, setOpen] = useState(false)
   const [validation, setValidation] = useState<string | null>(null)
-  const currencySymbol =
-    new Intl.NumberFormat('en', { style: 'currency', currency })
-      .formatToParts(0)
-      .find((part) => part.type === 'currency')?.value ?? currency
+  const currencySymbol = getCurrencySymbol(currency)
 
   function changePackageUnit(next: ProductDetails['packageUnit']) {
     if (packageBaseUnit(unit) !== packageBaseUnit(next)) {

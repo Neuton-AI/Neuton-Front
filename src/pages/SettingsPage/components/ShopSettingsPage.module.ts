@@ -13,7 +13,7 @@ import {
   useUpdateShop,
 } from '@/features/shops/shopsApi'
 import { useLeaveShop } from '@/features/shops/shopTeamApi'
-import { toNumber } from '@/lib/format'
+import { getCurrencySymbol, toNumber } from '@/lib/format'
 import { runInBackground } from '@/lib/runInBackground'
 
 export type ShopSettingsFormValues = {
@@ -75,21 +75,6 @@ const SHOP_SETTINGS_FIELDS: readonly FormField<ShopSettingsFormValues>[] = [
     step: 0.01,
   },
 ]
-
-export function getCurrencySymbol(currency: string): string {
-  try {
-    const parts = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-      currencyDisplay: 'narrowSymbol',
-    }).formatToParts(0)
-    const symbol = parts.find((part) => part.type === 'currency')?.value
-    if (symbol) return symbol
-  } catch {
-    void 0
-  }
-  return currency
-}
 
 export function useShopSettingsPage() {
   const { user, userId } = useAuth()

@@ -28,6 +28,32 @@ export function formatMoney(
   }
 }
 
+export function getCurrencySymbol(currency: string): string {
+  try {
+    const parts = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+    }).formatToParts(0)
+    const symbol = parts.find((part) => part.type === 'currency')?.value
+    if (symbol) return symbol
+  } catch {
+    return currency
+  }
+  return currency
+}
+
+export function safeTimeZone(timeZone: string | null | undefined): string {
+  const trimmed = timeZone?.trim()
+  if (!trimmed) return 'UTC'
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: trimmed })
+    return trimmed
+  } catch {
+    return 'UTC'
+  }
+}
+
 export function formatQuantity(
   value: string | number | null | undefined,
   unit?: string | null,
