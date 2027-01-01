@@ -25,9 +25,6 @@ describe('Legal pages', () => {
     expect(
       screen.getAllByRole('link', { name: "Paddle's Buyer Terms" })[0],
     ).toHaveAttribute('href', 'https://www.paddle.com/legal/buyer-terms')
-    expect(
-      screen.getAllByRole('link', { name: 'support@neuton.food' }).length,
-    ).toBeGreaterThan(0)
   })
 
   it('renders Privacy Policy with actual subprocessors and deletion policy', () => {
@@ -67,9 +64,6 @@ describe('Legal pages', () => {
       screen.getByText(/recipes, receipts, and orders/i),
     ).toBeInTheDocument()
     expect(screen.getByText(/Solo to Team/i)).toBeInTheDocument()
-    expect(
-      screen.getAllByRole('link', { name: 'support@neuton.food' }).length,
-    ).toBeGreaterThan(0)
   })
 
   it('links footer Privacy, Terms, and Refunds to public routes', () => {

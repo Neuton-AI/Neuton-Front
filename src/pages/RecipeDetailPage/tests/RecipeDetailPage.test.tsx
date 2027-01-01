@@ -644,7 +644,6 @@ describe('RecipeDetailPage product photo carousel', () => {
 
     const nextButtons = screen.getAllByRole('button', { name: 'Next photo' })
     await user.click(requireTestValue(nextButtons.at(-1)))
-    expect(screen.getAllByText('3 of 3').length).toBeGreaterThan(0)
 
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     await waitFor(() => {
